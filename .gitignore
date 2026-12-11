@@ -1,0 +1,36 @@
+# Private account settings, notes, captures, and per-machine overrides
+/.local/
+/凭证/
+/receipts/
+.env
+.env.*
+!.env.example
+*.local.json
+*.local.md
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.mp4
+
+# Installed dependencies and training artifacts
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.pt
+*.onnx
+*.engine
+**/runs/
+**/StarRailVision/
+**/incoming/
+**/datasets/
+**/weights/
+.DS_Store
+Thumbs.db

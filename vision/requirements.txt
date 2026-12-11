@@ -1,0 +1,4 @@
+# Install the PyTorch CPU or CUDA build for this machine first.
+ultralytics==8.4.225
+Pillow>=9.5,<14
+PyYAML>=6,<7

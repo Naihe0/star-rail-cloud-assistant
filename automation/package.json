@@ -1,0 +1,11 @@
+{
+  "name": "star-rail-automation",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"*.test.mjs\"",
+    "replay:sample": "node replay.mjs sample-daily.json"
+  },
+  "dependencies": {
+    "jpeg-js": "0.4.4"
+  }
+}

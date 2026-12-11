@@ -1,0 +1,633 @@
+{
+  "version": "4.7",
+  "records": [
+    {
+      "id": "camera-mask",
+      "mode": "arcadian_chronicles",
+      "kind": "mask",
+      "en": "Camera Mask",
+      "fields": { "recommendedWaypointsHighlighted": true }
+    },
+    {
+      "id": "dramatis-personae-planar",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "activity": "planar-ornament-extraction",
+        "recommendedTeamLevel": 80,
+        "powerPerAttempt": 40
+      },
+      "en": "Dramatis Personae",
+      "kind": "regular-challenge",
+      "zh": "戏剧中人"
+    },
+    {
+      "id": "wealth-exit-door",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "domain": "wealth",
+        "navigationGoal": "wealthDoor",
+        "interactionPrompt": "Everywhere Door",
+        "startingObjectId": "wealth-blue-machine",
+        "opens": "waypoint selection"
+      },
+      "en": "Everywhere Door",
+      "kind": "interactable",
+      "zh": "任意门"
+    },
+    {
+      "id": "wealth",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "observedAmusementId": "wealth-blue-machine",
+        "observedExitId": "wealth-exit-door",
+        "documentedLevel": 1,
+        "chestsContain": "cosmic-fragments",
+        "hasAmusementFacilities": true,
+        "observedChestId": "wealth-precious-treasure"
+      },
+      "en": "Wealth",
+      "kind": "domain",
+      "zh": "财富"
+    },
+    {
+      "id": "wealth-blue-machine",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "domain": "wealth",
+        "navigationGoal": "wealthMachine",
+        "interactionPrompt": "Play Super Dreamy Slots",
+        "menuTitle": "Curio Wheel",
+        "prizeRows": [
+          "Special Prize",
+          "Super Big Prize",
+          "Big Prize",
+          "Program Error"
+        ]
+      },
+      "en": "Curio Wheel",
+      "kind": "interactable",
+      "aliases": [
+        "Play Super Dreamy Slots",
+        "蓝色游乐机",
+        "财富域游乐机"
+      ]
+    },
+    {
+      "id": "wealth-precious-treasure",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "domain": "wealth",
+        "interactionPrompt": "Precious Treasure",
+        "interactionKey": "F"
+      },
+      "en": "Precious Treasure",
+      "kind": "interactable"
+    },
+    {
+      "id": "9967",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "fragmentsPerDomain": 50,
+        "destructionAbove": 750,
+        "fragmentLoss": 750
+      }
+    },
+    {
+      "id": "9049",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "landmark": "goldEvent",
+        "offersSeen": [
+          {
+            "name": "Chasing excitement.",
+            "cost": 200,
+            "pulls": 5
+          },
+          {
+            "name": "Consider it as helping out the Guild's business.",
+            "cost": 50,
+            "pulls": 1
+          },
+          {
+            "name": "Leave.",
+            "cost": 0,
+            "pulls": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "4997",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "normalEnemyTechniqueConfirmed": true
+      }
+    },
+    {
+      "id": "9405",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "requiredPaths": {
+          "hunt": 4,
+          "elation": 2
+        }
+      }
+    },
+    {
+      "id": "10274",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "obtainCost": 200,
+        "discardGain": 500
+      }
+    },
+    {
+      "id": "10276",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "affectedItems": "blessings",
+        "loseOnAcquisition": 3,
+        "gainOnDiscard": 6
+      }
+    },
+    {
+      "id": "2702",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "lockedAutoBattle": true,
+        "teamDamagePercent": 30,
+        "teamMaxHpPercent": 30
+      }
+    },
+    {
+      "id": "9121",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "offersSeen": [
+          {
+            "name": "Choose Pineapple.",
+            "blessings": 3,
+            "negativeCurio": "Pineapple"
+          },
+          {
+            "name": "Choose Bread.",
+            "giveUp": true
+          },
+          {
+            "name": "Take a drink and calm down.",
+            "randomSubtleCurios": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "10001",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "offersSeen": [
+          {
+            "name": "Tell fortune.",
+            "cost": 50,
+            "chance": 0.3
+          },
+          {
+            "name": "Refuse invitation.",
+            "cost": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "window-of-fortune",
+      "mode": "arcadian_chronicles",
+      "fields": {
+        "triggerDomains": [
+          "occurrence",
+          "reward",
+          "aberration"
+        ],
+        "obtainCurios": 1,
+        "discardCurios": 1
+      },
+      "en": "Window of Fortune",
+      "kind": "curio"
+    },
+    {
+      "id": "counter",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "thresholds": [
+          2,
+          4,
+          6
+        ]
+      },
+      "en": "Counter",
+      "kind": "bond"
+    },
+    {
+      "id": "obstinate",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "goal": "immediate-coins",
+        "effect": "获得 6 枚金币。战败时保留原有连胜，但队伍额外受到 5 点伤害。"
+      },
+      "en": "Obstinate",
+      "kind": "investment"
+    },
+    {
+      "id": "trauma-team",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "goal": "damage",
+        "effect": "进战时增伤 15%，生命上限下降 30%。受到致命一击时的行动值惩罚减少 20。"
+      },
+      "en": "Trauma Team",
+      "kind": "investment"
+    },
+    {
+      "id": "market-vitality",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "goal": "low-cost-upgrades",
+        "effect": "商店有机会出现二星的 1 费或 2 费角色，出现率随等级提高。"
+      },
+      "en": "Market Vitality",
+      "kind": "investment"
+    },
+    {
+      "id": "plot-armor-selection",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "characterSelection": "候选页显示可授予光环的队员，中央框为目标角色，底部 Confirm 确认。"
+      },
+      "en": "Plot Armor",
+      "kind": "mechanic",
+      "zh": "剧情光环"
+    },
+    {
+      "id": "scapegoat",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "tags": [
+          "Failure Insurance"
+        ],
+        "trigger": "combat defeat",
+        "effect": "战败时出售佩戴者，将该场战斗计为胜利，再次选择剧情光环。",
+        "enemyDifficultyIncrease": 3
+      },
+      "en": "Scapegoat",
+      "kind": "plot-armor"
+    },
+    {
+      "id": "endfire",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "tags": [
+          "Ultimate",
+          "DPS"
+        ],
+        "trigger": "after wearer uses Ultimate",
+        "initialFireballs": 5,
+        "additionalFireballsPerUse": 1,
+        "damageType": "Fire"
+      },
+      "en": "Endfire",
+      "kind": "plot-armor"
+    },
+    {
+      "id": "overclock-gambit",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "nodeStart": {
+          "extraGoldCoins": true,
+          "extraExperience": true,
+          "interest": false
+        },
+        "rankCanIncrease": false
+      },
+      "en": "Overclock Gambit",
+      "kind": "mechanic",
+      "zh": "超频博弈"
+    },
+    {
+      "id": "supply-phase",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "selectCount": 1
+      },
+      "en": "Supply Phase",
+      "kind": "node",
+      "zh": "补给阶段"
+    },
+    {
+      "id": "currency-luocha",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "bonds": [
+          "Heal",
+          "Galactic Voyager"
+        ]
+      },
+      "en": "Luocha",
+      "kind": "lineup-character"
+    },
+    {
+      "id": "currency-trailblazer",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "bonds": [
+          "Energy",
+          "Stellaron Hunters",
+          "Trailblaze Silver Rail"
+        ]
+      },
+      "en": "Trailblazer",
+      "kind": "lineup-character"
+    },
+    {
+      "id": "currency-evanescia",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "bonds": [
+          "Energy",
+          "Phantasmoon Games"
+        ]
+      },
+      "en": "Evanescia",
+      "kind": "lineup-character"
+    },
+    {
+      "id": "currency-sparxie",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "bonds": [
+          "Elation",
+          "Girls Band",
+          "Phantasmoon Games"
+        ]
+      },
+      "en": "Sparxie",
+      "kind": "lineup-character"
+    },
+    {
+      "id": "currency-sparkle",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "bonds": [
+          "Elation",
+          "Intertwined Dreamscapes",
+          "Little Giant"
+        ]
+      },
+      "en": "Sparkle",
+      "kind": "lineup-character"
+    },
+    {
+      "id": "overclock-final-boss",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "actionAfterChallengeEnded": "Proceed to Finalization"
+      },
+      "en": "3-5 Boss",
+      "kind": "node",
+      "zh": "超频终局首领"
+    },
+    {
+      "id": "combine-like-terms",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "when": "store refresh with two identical characters",
+        "goldCoinsGained": 1,
+        "freeRefreshesGranted": 4
+      },
+      "en": "Combine Like Terms",
+      "kind": "investment"
+    },
+    {
+      "id": "economies-of-scale",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "when": "first acquisition of eight identical characters",
+        "identicalCharacters": 8,
+        "item": "Perfect Projector",
+        "quantity": 1
+      },
+      "en": "Economies of Scale",
+      "kind": "investment"
+    },
+    {
+      "id": "the-joy-of-growth",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "immediateExperience": 4,
+        "levelRequiredForDiscount": 8,
+        "purchaseExperienceGoldDiscount": 1
+      },
+      "en": "The Joy of Growth",
+      "kind": "investment"
+    },
+    {
+      "id": "role-model-gold",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "target": "member dealing the most damage during combat",
+        "roleModelOnOffFieldStrengthPercent": 40,
+        "otherMembersOnOffFieldStrengthPercent": 10
+      },
+      "en": "Role Model: Gold",
+      "kind": "investment"
+    },
+    {
+      "id": "gift-of-twin-stars",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "randomEmblems": 2
+      },
+      "en": "Gift of Twin Stars",
+      "kind": "investment"
+    },
+    {
+      "id": "expert-recruitment-plus",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "item": "Employment Contract: Cost 5",
+        "quantity": 2,
+        "goldCoinsGained": 12
+      },
+      "en": "Expert Recruitment+",
+      "kind": "investment"
+    },
+    {
+      "id": "hit-where-it-hurts-gold",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "allyLuckyStrikeRateIncreasePercent": 10,
+        "trigger": "dealing Lucky Strike damage",
+        "debuff": "Fragility",
+        "targetDamageTakenIncreasePercent": 30,
+        "durationTurns": 1
+      },
+      "en": "Hit Where It Hurts: Gold",
+      "kind": "investment"
+    },
+    {
+      "id": "small-copy-plus",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "item": "Staff Projector",
+        "quantity": 2,
+        "goldCoinsGained": 13
+      },
+      "en": "Small Copy+",
+      "kind": "investment"
+    },
+    {
+      "id": "eidolon-ascension",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "target": "on-field allies",
+        "eidolonLevelIncrease": 1,
+        "duration": "this run"
+      },
+      "en": "Eidolon Ascension",
+      "kind": "investment"
+    },
+    {
+      "id": "galactic-voyager",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2/3/4/5/6/7/8",
+        "thresholds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ]
+      },
+      "en": "Galactic Voyager",
+      "kind": "bond"
+    },
+    {
+      "id": "beast-garden",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/3"
+      },
+      "en": "Beast Garden",
+      "kind": "bond"
+    },
+    {
+      "id": "follow-up-atk",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/3"
+      },
+      "en": "Follow-Up ATK",
+      "kind": "bond"
+    },
+    {
+      "id": "aoe-atk",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2",
+        "thresholds": [
+          2,
+          4,
+          6,
+          8
+        ]
+      },
+      "en": "AoE ATK",
+      "kind": "bond"
+    },
+    {
+      "id": "astropolis-merchant-guild",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2"
+      },
+      "en": "Astropolis Merchant Guild",
+      "kind": "bond"
+    },
+    {
+      "id": "break",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2"
+      },
+      "en": "Break",
+      "kind": "bond"
+    },
+    {
+      "id": "xianzhou-fleet",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2"
+      },
+      "en": "Xianzhou Fleet",
+      "kind": "bond"
+    },
+    {
+      "id": "little-giant",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2"
+      },
+      "en": "Little Giant",
+      "kind": "bond"
+    },
+    {
+      "id": "defender",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2"
+      },
+      "en": "Defender",
+      "kind": "bond"
+    },
+    {
+      "id": "weekly-points",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sharedWith": [
+          "Simulated Universe",
+          "Divergent Universe"
+        ]
+      },
+      "en": "Weekly Points",
+      "kind": "reward",
+      "zh": "共享周积分"
+    },
+    {
+      "id": "phantasmoon-roll-call",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "thresholds": [
+          3,
+          5,
+          7,
+          10
+        ]
+      },
+      "en": "Phantasmoon Games: Roll-Call",
+      "kind": "bond",
+      "aliases": [
+        "Phantasmoon Games Roll-Call"
+      ]
+    },
+    {
+      "id": "combo",
+      "mode": "currency_overclock_voyage",
+      "fields": {
+        "sidebarMarks": "1/2"
+      },
+      "en": "Combo",
+      "kind": "bond"
+    }
+  ]
+}
