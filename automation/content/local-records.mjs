@@ -1,8 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
-import rules from './gameplay-rules.json' with { type: 'json' };
 
+const rules = JSON.parse(readFileSync(new URL('./gameplay-rules.json', import.meta.url), 'utf8'));
 const records = rules.records.map((row, index) => ({
   ...row, source: `automation/content/gameplay-rules.json#/records/${index}`, captures: [],
 }));

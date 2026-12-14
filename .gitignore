@@ -27,6 +27,8 @@ venv/
 *.pt
 *.onnx
 *.engine
+screen-model.bin
+*.npz
 **/runs/
 **/StarRailVision/
 **/incoming/

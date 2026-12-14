@@ -170,12 +170,26 @@ function activityNumber(layout) {
   return Number(text);
 }
 
+// Tiny glyphs can straddle a pixel boundary after the stream is downsampled.
+// Only repair a missing read when multiple nearby alignments agree. Tier icons
+// still have to independently match the resulting number.
+function readActivity(layout) {
+  const value = activityNumber(layout);
+  if (value !== null) return value;
+  const candidates = [];
+  for (const [dx, dy] of [[-0.6, 0], [0.6, 0], [0, -0.6], [0, 0.6]]) {
+    const alternative = activityNumber({ ...layout, left: layout.left + dx, top: layout.top + dy });
+    if (alternative !== null) candidates.push(alternative);
+  }
+  return candidates.length >= 2 && new Set(candidates).size === 1 ? candidates[0] : null;
+}
+
 export function recognizeTrainingPage(image, { readCards = false } = {}) {
   if (!image || !Number.isSafeInteger(image.width) || !Number.isSafeInteger(image.height) ||
       image.width < 380 || image.height < 220 || image.data?.length !== image.width * image.height * 4) return null;
   const layout = findPanel(image);
   if (!layout) return null;
-  const activity = activityNumber(layout);
+  const activity = readActivity(layout);
   if (activity === null) return null;
   const tiers = tierCenters.map(cx => tierIcon(layout, cx)), targets = [];
   for (const [i, state] of tiers.entries()) {

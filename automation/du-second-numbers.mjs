@@ -1,0 +1,239 @@
+// English header variants under neon signs and moonlight. Read the denominator separately.
+export const secondNumbers = {
+  "5-second-1200": [
+    7,
+    "KSlBPD85IiZVrqaoWiUoYryNh0coJl2dPCUqJytiwpSpOSclMFUzM4AnITQ8LDGBIiRIk0M7dCwaOKiipkQ2HxwxRk4iNQ=="
+  ],
+  "5-second-1120": [
+    7,
+    "JyQgMSMpLSppd3V3JyUms7uEkyYmJa+gOC4tLCizuZyjKSUgWFgvWjAwHzs1MUhALCeKpWaKKy0VSG2QjC9PGhscISUgKw=="
+  ],
+  "5-second-960": [
+    7,
+    "Jjg9PD8qJSmgraikKyIjsGlGRCQuI7BpRkQkLia5naSMLiciintSrykrGzMwLY9HMSdkVy+fODkZeamkrihrIR5GSjAyQw=="
+  ],
+  "6-second-1200": [
+    7,
+    "Ih4pNUgvMSYkL4aULDIdIjiziCgkFRxujEAuKCY4rINSIyZVnaRdeUcjcqloLkNuIlifjU5YXDg/a6+eqjlULCNKX1gtOw=="
+  ],
+  "6-second-1120": [
+    7,
+    "GyskLzUpOiUqMFhVLTUiITqtayokGTNrkTIrKihzr3lEJCFWv6BjkB4gbKlyMG0zJFSzoWSTMlEuZXumhy1oJygyLjAuKA=="
+  ],
+  "6-second-960": [
+    7,
+    "JCgpPS4sNCUeXJlKKC4TMIOGKScwEzCDhiknMCd5pF47Ii5It7efoiIkYrBKPqkpN2KwVkKkOlc/mKWlny2GJz1KXDg4SA=="
+  ],
+  "8-second-1200": [
+    7,
+    "Ix43QjkZJCVFoKevJiQxdLCAmTogR5OFLE9NKD+DoXWYSh1PipVceE0lXaJlICttLFqggEVjYDQwYKuerj5LDxU/S0gcNw=="
+  ],
+  "8-second-1120": [
+    7,
+    "Hh4dIxgXIyJHYXhpHR04qrJ9riIWTK5/J3kqHjmxsW2lHh1Mq5VbkiAma6VhIlwtLlCupGGTK0obVHWYgytaEBgYEBIeIw=="
+  ],
+  "8-second-960": [
+    7,
+    "HiI9OyMdHieDlat4IBJDsG1RpyQgQ7BtUackIDakjHaqIh8sn6SsoSUgWK44Lp4uO1+uQTylL1kyjKajmS59Eh84SCgtOw=="
+  ],
+  "7-second-1120": [
+    7,
+    "FxccJiAaHyR3c2tuHRw7uqqAsiAdNmhHK50bHRobJEewIhIeGSqXaRolHSBLpTodHBdBgXcfHE0WQGpMHSVRFh8dIBkbHA=="
+  ],
+  "reward-neon-1200": [
+    38,
+    "KEZCP0I5LDYqICwrNjA5VGdybXBqbkdRam53endxe3t3c3uQhY8xr7e2tKJfOCYhKCs8MyxOZGtvbGhwS0xfaXJ1d3Z1dnl+h7OvjzG+q5irvow6LCoiOEtCLkxmYnRwbmtVRE5fdXBxenl3dHZ6uceGMLV0MTxls0RNYF5kWnJbQGtwanCHcH96eHNujY6WloSUnp3EwocxtoNRXYOwVJCoq61vqaJLlJ50jbeFq7C4un3L0bqylcnBwtfBijTIpZDQsEJ5w6KKl3F4uXWwvJS2onCKoLW8kMmtc3F5qnl+wbyKNrRzRJi6XHq7l3l3YmOjp6qzucqLesOgqryNxKRyfH60e37JyIE1tnk0baiPa7WRUVVYW4/Rlqrcx3uDtnaZx4fAmWZ1dreLjczJf1erdTNNg6dZlrm0rV1qgsBvk8q0cm7Ft8XHiamGXm1v08S/z7yBZ3dcPDZDVlFZb3BlS1pZbTRTeXdvaoKJiYV5ZlRHWV+LlZORioQ="
+  ],
+  "reward-neon-1120": [
+    38,
+    "KCo3LTQlJykuS0g+KjxRV01JQz4+QkM/RkhAREhIQUdISklQRk1EdoF4clEzIClMRT8lLUNQUE5DQEFARUVIOUxBSUdES0JISHlWT2/IoJyttlQvMDE1LiYlNztLTEZFQjpIPUlERElFSExLSFFHo2NOb7BALE+lfCYtZl4yNEg2K1JmVWNhQGhscFZOZWV4ZEBad3qsXUZmsV9SZLN7M32fq4pIn1dAkbd9rIdblKy2m2u+payCX6avrq5TPXHCmKrPcTJlvYWXvmOEmWe0s6CPXk9yhZ61YbNNOTtjuEZEnkk9d7A4Y7GaQl+6d4SAWm6xpKqCv3Ndfa98mLhcrkY0MWC1TT2iSTWAs0M3f7RtWLVfepdZWbDImGyxaFaVsmeJtmeySTY6TqeKdaRINH6QTjBIgHZTbKajelRPepBqV4ReXm2foKSJV4NBMjcydJyXdUA3dWZbUDg+TldSQklUYVRGOkxXX1paXnFcTlA8Ojk6PzYyNi07NTk="
+  ],
+  "reward-dancer-1200": [
+    38,
+    "e5KQkJGMiIqAdm9vXUZAW15VQTxNXVtbW1tlXU1LUElFTE1gW0+G0NPMzs6giYqLf35sbFlaXWZLOj5WYV1ZYFxsZ19TR0dPW5mYTH7c2cTH0MCJiIyIi3N3Zl5hWUs4Q05gYFxgX2xtamFXSkdSrbtGfM6viZGozIqVn6mpkJSGcIVlSkVeRHuJhHlifoSFh3N/hIS6tVFp0reWo7jQjbnI0tCkycaGsKVigJpMnrG9wIDCx7CnicS4t9m7ZlLIvcDS0JSo2MO9u6SsybDP0qS4qWyGnK/CoMOjZWJml2lptrlrfriHW6jRn63UtqywlZ3Hz8TKxdCih8SmrMaaxp9fZWiiZmi+umOE0JlRhbKimtK5m6aKjbvnu8bo25+avYWZwZ/MnmBnZK98gsi4aYHJqIF4lrJusc7JzpKQqdWrrNPInaDQusnNnryZaWxlyrm2yaxpg5iNiYCQjk5ae52hkpSWqJqWrKOYlq+rqJiKjX9oZ2V7i4aEfmk="
+  ],
+  "boss-roof-1200": [
+    25,
+    "V25qdqKho6OlpqWkpK6tqbCtsLOxs7m3uFm/xcPb0rKio6SmqK2wrauusLWztLW1tLRW1Mayz9rJoKSkp6ivqqyxr7O3s7Wzsrm6XLqLbp/H1aK1vcS1q7TAx8SwsrnEy7u4uVrMpI220su81NTi2Lvd4Nfau8nb3uHKuLRTza6OuNHP19Orts281+fSyrLL3d3Yv7a+V7qFXJG92dvUoa3OqL3GxuW4vcnO2dbAvFW3kXCdwNfQ2bfG2LLEvrjbuMa6vcvZwr9Tycq709nGv9bR39rB2d3U3b7O5t/d0ru6T3BrcJeloKGtsrmzrLbDw8C0tsHBwb+3vg=="
+  ],
+  "boss-roof-1120": [
+    25,
+    "WmBUXYSgm6KgpKSmqquopKmrrLW0r7W2tVZ2lZi1vaecoJ+kp62jq62wsK+xs7e6trNVkdiuxtbftKWip6mssautq7C0tLGss7S2UIi9an2z3Lmes8C2n6+3xMjDsb3Hy8rAuFqRxY+dzM6ys9vW4b213+Hc1cDb4N/YxrdYjMuNnc7ZtcrSqs3OuuHY09K14t7V0MK3Uoq5ZWuo2MDOz6vTyrO8wtDky8XN0uPXvlGHwZSgyt25v9HO1sO71MrC0c3QxNDb0LxHeK2jq8C1o6XC08ews8jW29a91dzT18q9UUdPUGibnZ+bo6SoqLKztK6wr72zvr+5tg=="
+  ],
+  "10-moon-1200": [
+    13,
+    "WUAKEjYcGxATLDAfEpQ9P3OrWCUvh6akiBCNJWecy2EmV7GIdagWVRI/TZlaLHe3QxyTJkMTFyKWaCmBsjkcjydKDxMalmckfrQ9KI8sVhQZH5VfK3e7Sh6aK3AVEx2VXyljuHdOqCKUOhImiWIuOYKqpI4ZcEQWEyseFyAjPDojGA=="
+  ],
+  "occurrence-moon-1200": [
+    53,
+    "IyImSEg1LSQqKS0zNCgwMzg5PEE6QEdDUFJdbYuXnJyZoqSgpKOiqayrq6uqq6+xr7GtsLEjJEevrKBfNyMpKS42MTMyMjY6PT9BRUdOT1BdgpmanJifp5ygpqemqamrqa2srqups7KwsyMreYKCpo5fJy0wKC80NzI0NTxASUJFSk1LTWN9mJibnaClnKmoqqinp7CssKyxr7G2r6ysJTqoLyViqH4uSnBjSyxmcHNRN105QHNUYnx/koisrrq7oLe4wK6lvcO+wrKqucXFxba6xcwaOcIjHlC3jj2om5d5SKmjoXFJiz5UtniQvZ6jjtLRz82u1NHTzbXh49Td0Lzb4NfWv9PW3CFAryEtQ7ORTYwzMjJCZT86OkmHS06xeY6nWlNTzbqWnKbTz9TexOPAqcHgyuPDrLa159jSIkGgKyhptYBIjTIzMEJtPUA7R45BVLlxkaNWV1fGr5Saps++try038GxxNnI5ceqrrDe0cYeL4xjWJycYT6qVWdXRJRtZF5CrnF9xXuVolRSU8munpqhz8G2vq3cwqy/3cXb08bFt97RwyYfU7elpmJALpunqn5Aqa+vekK4srG2a4iSWVVXtZyfm5/Y29vMuNXBrr3Zxs7Z3NzDztneJyUlREtDIjIpO01IQCtTUVBAOVZPU2BVUlxKTU9vg5udmKutraensaanrq6wsrq3uK+wvcM="
+  ],
+  "10-moon-1120": [
+    13,
+    "MSEFDRMREw8EEQoREnQUGltmGg4IO3BaDxZZGm2xpy0gJZGGqD0WQBNBcaUiHjitPJhfJyUSF02eLBo9tTiJcDAsERVNoScbQrM6l2osMxUWSaUsHDmrS5plLVwSFlScLR8skJOiRiJyFxE8XCIZDzt0WxYaUB4RGRsVISMXJxchGQ=="
+  ],
+  "occurrence-moon-1120": [
+    53,
+    "KCEeJCAoJyklKSc3LzMyMzsyPj85REJJTExYjJecnZ2moZiloKSpqaeuqqmpsamusLKzsLAZMWOIkHM5JjAuLy4wMjAxODY8PT1CREpKT1mDm5yalpminKWfp6Gso6iqrauyrq+trK2rrCd7rYqBoow3MicvKjUxNTYwPD5AREVMSktKUX2WmZajn6Gio6Spp6emrKqpqKutsrOvs7OtO6Z1JyViqk0kbWpZKzJgcmhOZ1ZAV2tMYHZ3ipmspbyznKy+uqeqvMHIw7OuvsPEu6y3xMBAuEcrIEq8S1Gdmo9EhbWio3W0h0WBpl2QxKqTseHNyb20087Wvrrj1tDY0cbd4NrMvM3e1UCxVigiSrFQi1QxMUSxgjs5O66MQ3+yTpW9clye0byVnb/gx9zZudvDrMLd3Ny+sLG/4+nQO6twJixsp0aNUy06PKycQDc/u5BEjKxOlLtuVZPQr5iavt23ura038Cuwt7Z3riysLfm18cnd7CSgKOXM16agXhQkqGMinWrt5axqVmStm9WkMWsmpuxzsrJu7bevK3D2M7b1dPGtNXZ2yE0aISPbDUtK36LbjBMd5WHU3KLiol9UG2EXlV1k5OYnKS7zsWzrcewqrjEucTNzsevv8fQJiEkKSYnMC0xKyw5MDIrNjo4Pj9CQExDRE5LVl1ld5KemZyjoaKqqqirrK+sq7Ovta+0r7c="
+  ],
+  "11-neon-1200": [
+    13,
+    "c3s4Ol1VS0pGTWFXNLNtSnK1klpBS5vDaSzBTVyS0J1WNmG+32oZoxw7UpeBPStSaLpZGn0NDxNxgzEVFiO8Rhp1CQsKb4AvExMetTsQiBUKCXGDLwcIH61DDaUOBQFwgiUMER6zPQyqRwQNZnQlDAQZlTcTWFwEAxQcCwsPESARFA=="
+  ],
+  "11-neon-1120": [
+    13,
+    "YFNSRVdRXVdRUVtVQqc+R32MX1RMTXlwTjabNme81V1AQGOsdzk0ZSZKZsBLMCxKfmArJ1MXGTGvPSgaHTROJhxDFRUvtDwXFxkqShQWVRIPKrQ5FhkdKEIXHn0KCSerMBQSFClKGRqHFBEbZiIVFBEVKwwYShEMBxANCQ0SCRAPEg=="
+  ],
+  "aberration-1200": [
+    47,
+    "DggIKCcKCw8QIAwODwsQCAwNCw0IEw4VChEXGhcRDhQcGx4tLz5TKx0aFxwaJR8EEA2nlx4PByNmEwcIFAoODg4QCg0VDw0PFhMWEhwVGxYhb2crU6IdGScbHiAXKQYXBr62KA0RMXEOEAsNDhQSDgMRDgcYDBcRCxsQHhwcHx+jnS5AgyUbJCIiGxwoDQ0HpaldCg8oilhJMRAmN11GGCtIQFo7PD9OYipFbWhcLsy7Sy5dGx5GY1pCN1oNBitSY5UYFDK4gaW1NZWigJ+EY7agiF2WnpGTSICFosBzxL1mU8wZcqaRqKpSxgwGhz5ErzcXJn4JNb93wZuFmrholUIWGphsKh03cYySwYappSlSzkzAcylFlmLPFyWso5m+hTgrixo6t3azkUREUmmbPhYdm2csLDiwV1yyi6unKEfUQLyEIkmaX8cQQKczNVqmYiuqOHTDX6agMlNhX5ZCFSekbzg4La80SLSIo7A+Ts46oqFVf71gzB1TiAoNLZd2LaCWoYssaJyXo3lZjEQbL5NuNCIYm5mStXSAq3lRrCRWqKivnFWrFBojCwwLLCQAHiwqGQ4QGy8lHyoqJDIkQSMOFRw9NycoKSg5ODI6JyQ3P0EzMUo="
+  ],
+  "aberration-1120": [
+    47,
+    "EAwOFhAMEQ4KDg0OERAFERMOFw0QERIJFxcZGRcWEhUUJx0pJzE4MxkhFxgfIigPDRxsXxQKC0shCxQOER8XCQ8PBhQXFBcPGBwUFBYYGhgkNDc8d00eGickIhgiHw0PTcK+Mw8ShSYQDQ0RDwwVFQoTDw0NFBMSDxceHBokJSpnXzhlUCAlHB4ZKB0pDRSSp6taDgp8WF5AFxUORlo9GDVLVlkhP01HIjNhbm1OOYqEKkc3HB5Oal4nP1cTKLZbaZ0bFoGTjbA4JHSmgKYqXLWKhDmNw4hGUYaVoa5NmJFHoGoqaKuSszOCxA2DlkZFtzcXfywOin9CyaCFmytomRgTIpeoOS9Iio6TuERdWCehbkK+eypJR4mxKa6ln6O0jBmAOxONgD24i0hKJWeWFRkvmLAvMJ2JWV+2QFtcJppyRLqHKU87hKlTpS4qIFCkJoSMabJIHYmkYIMxZZgtIDehs0UxkpBgbrI+VZNFlXQyiq53oTqEsDtPCg4LIWkuTWWBWBoNGmF/cCdDYSclL2p2KBM/godyaSw1ekRnSzAtcId4LlZxEwsRCRcMCBYMEhQTFA8RCxYLHSQuJzMpKBQVHRoiFx4bIBgvKC4mJicrNCooLTA="
+  ],
+  "respite-glow-1200": [
+    37,
+    "GjM2OSwhJB8fKCIlKBMTFwsVFxMYEhMdHi8gGRUSHhYNFhcUFx96raClczwWHyMhKDIlJxETFAoUHQ8XDEuhRCRVHg0VIg8cEhoYlHp+l6psHB4dJh4lKy0jFgwSFw4bEhVEfDgUgRodFg0bHBcaEoYUHjS3mRwxZGRIK01geVUoM1A+ZEkOLU4oPq1BGilNPyAfGBqKTExesYchn4+Zr2SirYyoaGKxmZOlHGPESk26WECgq5mPHBgWkml3vjIbIr6Ekrido7amjF9ulUEfakxfx1MjlBiEzZOqxTYcEoskI6J7OBGwXlZWU01TdqepeKtfFHFEX8xWH5smb8huXVUnHBaKFRZ2oV0Xt1pMe1hzaEWgvIOvd0CbNFrAUiWrL1jSe2dYIRwccRsbQKSDJ4GooKJgo6Whpn54v6ucpxlcvUUTqXMsf6yffCYeESkQGRk0KCEoOkstJDQ+TUo1gaZnTC4ZIjAjGSwzFiEzLTMUHw=="
+  ],
+  "respite-glow-1120": [
+    37,
+    "EBgbFh8WESIdJx0tKSkgFhAQFBENEBEPFAkdCxUIGBgVEg8ZFhVZeXp5azwRHBYbKR4qMyobFhwNGRsOGhQfYyAoHxcTFA4YExgZibCBe5meLx8gJiUiLikuMyMSFBcUDhIaIGYilDwXGRsYGxseGIWPJxc5sk4aUWZOMSM8ZHZnEDdHVGMvDhhIPLxwShA2XFoaFReLmkNLYbU8KaKNqGsvkbKRoy5qsYmUnh4jo0K9kE0/po6ZTxgYiKxoer84FF6eiqSdOYW5n41JfJgeLKpNLacprEAdgLWEjIQhFoyJISSodiBWhlVWUic+WGmmRnyoGS63RCavJqtMGXWhXk49Hx2Hkx0XaKs1OapnjmI5kpZopUZ8xHGIqSklpBqij09NwWxyTBoYUFQXGC1xORFskGxGMFV+h4JBe7uKiVAZH2URUnleG1SGiTAcGSEbFhgbGSkbJyAqKCQpLjU1P4KmOjsfGSMYIBsbIxsXGxgjIQ=="
+  ],
+  "respite-glow-960": [
+    37,
+    "FxU9OTIuFh8fHSglJTQcHRQQFw8WFA8PGiYbGBMbFxMPFxUXFhI7r6Knl0EaISIbIikyLS4dDhUaExcRERRmPiFhKA0fFRcbFxoVOY47OJWLJRQoLCksHzhBMhcUGh0hFBQUNx8irU4XHRwiExYaFTmOOziViyUUKCwpLB84QTIXFBodIRQUFDcfIq1OFx0cIhMWGhA0mkFBlYofUIKDei1cmY6FLVOWb4WAgA9jR0S/fy9Yf4lpJBkVNr6wupcsGaR5TLNVda5gTzVzny0ttbVHgFoeqjsuuGNWtisbGzGSG5GZJxqupZOhS0KHr7xGgp8VL6urSn1NK7BOMb2njaAxHBQ4ix4+sUkanmhFUjFGWEOOY3C5O0C5uTp9Tx6ySTSkc0FFHBwZNnwWH4KEJUCro5Y3bauhrTmAwaOwiYkaeksZf642XqiqfiYdIBIwFCAqJxwdMEUsIjJES0U3frRPURsbGyUrEyYyJiE1MyMlHg=="
+  ],
+  "13-neon-1200": [
+    13,
+    "YEwqJUA6KiwyPVY2FpdGUHOmaTBLlaWqkBaKKWyZy20yV6KNe7MTUhUzRZdRISc5JTKYDS8CAheRVhcHDCFvmQk3AAAOjFYQBgMTO50NVQkBC4xWGBIsCxmUEGkFBQ+KTxJYplY7og+BJAILcU4RLXmZmnoSZjQHABoQAAgTGyYSAA=="
+  ],
+  "13-neon-1120": [
+    13,
+    "PisjLSYqIyYkPS8tIXwgL2RlNB4pUXZoMRVkGmGlsiwlMIiIqEQSMAg4bZkdGQozIqVNCyAAAkOUEAMJBiiWHgIdAwBDlxQCAggQoEEOKwoENpkQCgMsDY1YF1EAAD2VGAAfknyhOw5eAAAmTAYKAiZtQAkEPgMBBgEBAQkCAgEEAQ=="
+  ],
+  "6-autumn-1120": [
+    7,
+    "KjI0KTo0ODA0Nm9lNC8zNVGrYjQpL1WKjzc3NjiUvpZiOjFkwI5hnZw5bqloL4KlOly9roaehDsvXXqWfT47LjA0MzI1Ng=="
+  ],
+  "6-autumn-1200": [
+    7,
+    "RDcxSEg4M004OJyPRCs3L1Crhj0tMi2LiUIwNy0tvZdqUDQyYpBagrVfLXNzIlexaDBdml2CsVVHPK+nro9ETS5KU08+Ng=="
+  ],
+  "8-shop-day": [
+    7,
+    "FSI8LxwYDQeTpaSPLRwdo2yAtD0YKZceHZ5XGBiueY2xQhQzmEFCo10YN4AUHYl1KiqXREmsYjsOmaKmkyNeGyg6LCAWKQ=="
+  ],
+  "8-shop-fit": [
+    7,
+    "EQkPIBsWGxMxWIJwLR0Xmq9ylosXI7yQHVahJRqZt3yjhx0kr504ZaIiPLt4ITq3LiWkrWmLjiIWOlKBei0XFg0SFg8bFQ=="
+  ],
+  "8-shop-960": [
+    7,
+    "Qw0RKjoiEDYQZ5ybjxkQK65SMakWECuuUjGpFhQTqHNeqBgQE5OaiqUaBT6zKw2RKR8xtEc6mjMhGXKkmpcUSBYULTYYHw=="
+  ],
+  "9-bout-hd": [
+    7,
+    "aFVneHZnWmdouLvAoW1bfbyarbx1W42JU27CgVCGrImUxXxfVIO02JxnWl5sra9wXFxbg7qGWWBsVY6dY15mZ1lrZVpeXA=="
+  ],
+  "9-bout-fit": [
+    7,
+    "XUpbaF1VYmWHmqaZcl53wbafuKFbj7+RWJayZovHqYWxqmdXdouyxXVgWl5qr5pjXVZokKtyXWVWa4KJWl1lVmBbYF9eYw=="
+  ],
+  "reward-garden": [
+    36,
+    "TnGKg4l4fHt+iIuIgpCElJWQkpaXnJmbm6CfnKOip6OdpquvTqfOzM2ehYGJjIWLkYaMkJeNlJuXmp2Zl6GloaWmqaWgrL3RT7qws8e+nIKIh4aHlYWRj5CWlZ+fnZqbm56foJ2noqCjqcDdW7Nca6HPsX6crayRjJ2Ri6alnayko7G3uKigtLjCqqa2wc3ZULOLmbjGq4bKw8i9n8Snm9jNu8yyq8nG2sCv09HPucDU1N7gSryZtNWGfZPVwszZwdHCudDWzbuhmbvD2s6lz6afpsnir8vbTLVKeseijZbMoqeuoMrPy7G916ijw9K52s2o0qSjrszdrMriULRXbry/m4vTpaqrm7rX3aCu05iWxdGv1syy3bikq8HaytXgVKNrcarBqJDBzs7ErKS+wJqnwKKcs9DJ3M6zy66usLnV4trXOVlbbYaPjIeMnpuTjJGhmI6VnpiXlLCnqquerKamqamyt7O5"
+  ],
+  "reward-garden-fit": [
+    36,
+    "P2B4gnZ8eIiIhYeHiJGOiIidlpOWm5qUnJGbnaGfo6Sin6uqR5CosKurgnWBi4iLiY6Ij4yJmJKVn5uVlp6cn6Olp6GknqTEVLW2rrfKuIiMioaLjJOCjpeUnJeflZ+flZ2ZoJyepqWjoKHXVrOVWW2izId/pK+gh52kjYuslZqzk629t7iqtbzBv7Kuu7/gULakjZi4y4ybyr7Hnq/cqZXUnrTUpLfIydTI09rWyrjH09DnVKyzlbLShIO5xr7Xt6HPvr/HsdC0mrDCxM3X1b6koKXbv6XcS7SIR3zSmoC9tqKnoJqz1dCy2NSmsNPBucbU1r2do6XUxqjZUbmLY2u8xJOnyr2+ooSe0M2g3tKZoM/Luc7X08GmqarM1c3lRnxwW2yTrIyNs7m0n4uVrq2avLGWnrvGw7u/vLaoqau1yMrNRE5YYoOChoCKkJCLjJGOiIuTmZGWmpafpaCjpaqmp6ulrKms"
+  ],
+  "elite-park-1200": [
+    24,
+    "L1dgXmxlaH1oZXhob3NwbWxzb3d2dXp1NbK3srKlXaNTSH9cXZBsXWNiYmZiXmRjIrqMiYaCTbU+L1tDSLFaQkI+RTo5QEBBH6o9IBkXRqkqIkAmTLZyTyBdZUkqICEdFq9nU1hBRKYqGWEuVbmOYE+aiZVjHxkXDa5aRkMuPaUjFGcqKqo8HH6JfKeSOAwTFp41GhwbQ6oqElsrJqRKKnF3QVVFGhoXHKpkVFNUSKRMMVsmNqxmP2l4TWNTIxseG6qssbGkRJ+EU1wzJoeZaz2yp55rLSYqGT1DOzs9HjE2Li4uIjFANyIzRzwnIish"
+  ],
+  "elite-park-1120": [
+    24,
+    "TFhYW2VoY2RnbWtncmZxbG54bXKMppB8aI+KlJR4a4VcgaRya3dnbnZocn18jJWNkL2Pg4dgXZI5WXdNVLNzQjZIQkRHUGuBkKdJHiYiS40mSVU4Rr9/LDtvbTwhMDlbja9wXlQlR5UkZ500YMmPOoePmoowKig4jqRmSEwZTI0gZZUyLrNIP7aFjKw+IyshmaM0GRsaS48VZ5csN6BWQLZcTVozLjErlLaTio1iSYBHZ508M6N9O5yAi3k9MDEtYHaGf4BiM0pLSmozInCDP0SWgGQzLzMvJx8sICUoICIpKSw6LSg3PDAxPjMmMDIt"
+  ],
+  "3-park-960": [
+    7,
+    "NEFXV0w6NjtrsbGudiwJZygoZJstCWcoKGSbLRATPz94hhoICVRUqIAWDwkSEkSfLRpqLy9epSwcaKSkn3AaGSE4ODcbFg=="
+  ],
+  "elite-park-960": [
+    24,
+    "O0Nna2xrZnpiYnF3emlsenFtb3F0fHd1KZO1rbaAXq9mZmWYYI2JbHNtdmtqbW5yKo93Pj01VKIrKylNOniSQSw8NjEtMTs8Ko93Pj01VKIrKylNOniSQSw8NjEtMTs8KIaJUVMrUqcvLzB+N5uwT0V7iYNCIBshHJGmjoY6QJsmJimdKmeOKm+NS5d0JAgZGotbIQ8UQJwfHyaXL2aQJH60jZJhJhccIIxyOTs6Q6tERCOcI26mNHSXRlQ4ISghKHuvobF3PJ+AgDuOK1uqa0WXpJ1HIyUpIzE/OUA2HzQ+Pig9KSg9Qi4xQ0AoJCQp"
+  ],
+  "5-moon-1200": [
+    7,
+    "CygxMSQYAAmukoqZMQcMqWxsaRcHDYQnBRYLCQezlqB0HAoJLwwVklgKCS4NFpVhGgqTNUmlSEQNkaCfkxRkBBgqKBsDHg=="
+  ],
+  "5-moon-1120": [
+    7,
+    "AAoFExAICAlocm5tWAcMsahsalwGCrCSHQsECQy6uZCmRQILMjASOqYcBDEtDj6nIBF/o2CNhA8HME58cRgGCQADBgUPAw=="
+  ],
+  "occurrence-neon-1200": [
+    48,
+    "Ew0pK0M6PjEhLyozJyYuLicuGRsmJCUnKyYlKS4nLiYxKTw2NjUvOzM8QDk7Pll0HCyJpKajTysvKywmJywqLikwGxYgJyohJSkuKiwvMSsxLzcwMjc4MTo6PUA+PWh3FVGop329ezcvIiwqKi4nKywtFRYpLCwuKikpJikxKzctNi80NjM7Nzo+OkNHRnJxIYKCUzCLpD0jRWpiMS1UZU8zK0YpSlQxO1JnUjpRZnRONVR0ZD03aGZ7akI3YZiXIJ13Pzp4uEtZo5+NSGKqnYRXao40kKpDXqWXckeInJRhaKycqYVTs8W3xXdPqLy+HZ1+UEB5tFSaozUjLZahLy4tZ5IunKo8Y2ouLjuSQDA+l8Kbsq1XsLBbvZ1w0Hx+JISNYEmMqEqLsC46MZOxLjAzdpEukqtFY2QqLDSVOS85mLxkY2xVta5WtqB+1Xx8GWS2lmq+iUhur1plOoG/X2lCYqhprahCYWcvMDKQNjQ9hrpleWpRqbRXt6uEx5qfFyyGqbOhSztCjq6OSU2cppNMQJeds5ZEV14lLDd/OzExTqS1sndUpplaoKKApsvTFBAjLz87J0AvM0U9NDY4STsxLCQ6PEEtMToyLS1CMDQ7OTpRUEQ4VFNIY3l1f6nF"
+  ],
+  "occurrence-neon-1120": [
+    48,
+    "GBAbK0Q5OiIoJzE1KCseMCwHGSonJi4nJjMsLyUxLDMrNC46LzQ4OTk6O0JAQFxnGRtdgo9JOzAwKCMrKS4fLzASGCMmKCItKCskLTMyMDQzMjg3PTY1RTo9SD0+Sml2FlOciJKnTiwmNi4pKSksLCUcFicsLCswKycwKDEuMTI/LzIvODc1QTtBRUFIYHRwG46BHDK0ciFBa3BfMjJybUkmQTQkMGM2YF5wVD1aZGI2THF9WkQ8Y3p8WERJhamdI5ltEi+wfkWopZqTRF2Wmn9GllQvTqxeuo+LeF+4moJNmqKZqIdVs6e6qVZyxMHDFp1qCy+wfHWjPi0tKpUyMSQ9llkwVK5joTUvKleuVzZbvpqYr7Fgskluv3GrwH57EYOPGjS8b2SuPi81M5Y7MS87o1s6YLNknjYqKFKwTSxgv31na21RtURsuYavw4yMH1WjiYupR1eejoR9RnB2kXw0hKV/mbpomj8wMFSpVzVOmqyLknxZs0JkupCezMvQFBFRhY9EMDBUiodsMD2GiVsrNXSMb3pPai4oLkFzQTM5VYSJhmVFf0hfkYOButXbEh4aNDsyPjcoKCs0NCo3LSoxDSMmKzczOSgsLzQ+MTI7OD5DPz88SUdDb3mIuMbH"
+  ],
+  "elite-night-1200": [
+    23,
+    "LlBIP0k3OkVFU2NKRkZLQklLR0NIT0lVsqmlo11zmjt9lFtTWUpFREZBR0dISGbHiIiHXYXBOG2DUmJjSktFTERKSUZQabA4MzNLerdLW3hXdIVlUGeBZkVIRkZ0xnVoT1Z/tlOEpnOHmXJvqqKmZVdORG3MfW9QUn3DYI+gaG5nVbK+mL6CWUNCbbFTRkVOfsBXjJxWa3Naoq54e1VGQUFwvH10bUhxzmaHmkxoknGRu3t+XD4yOWzBv76hUV64dYKCO1S2i3Szs6FhRz87L1RZY1QrLFlaO0ExOHhsY2dpVUFKRzY="
+  ],
+  "elite-night-1120": [
+    23,
+    "LiQrM0VHMkFHQ0Q+REpBLTBAPkFJUE+Fh4mJkU9vVVeEW0VjSkBBLjhAQUZLScKOhIGFTKRkVYlZXKFvS0AtLjpBR0hEsDojHilJo2dLcVdsx59gRmFfTDY4SEq5c2FgSk+mbk2ycXbQo3N+q6OZXDA5QMB8a1hOWqmGSLlsYb17U6XCqbt3KCUxtF9MLENbropSu3pfuXpJm69xdE8vKB7Iq5iSh2ajq1O/fHC8qGh3wZyWYDYwJ5SRkJiCXH6SUn5lYICWdFF9koVbQUA0U1BOTTk7UVhDLE5aYmZUSkpJSUNDR0A="
+  ],
+  "respite-sky-1200": [
+    37,
+    "eYqUlZKEhIuPjIeNjIaVj5GWkJ2ak52WoK2lmp6dpaGip6eip4O6ytHQsZ2Cg42JjY6Gk46RlJKZmJSXoLjMtKa2nKOhn6WnpaaCvrG/w861iIWJioyLi4+QkY6XlZWZl5etwqSjy6mcnKSjo6ajd7iFgZDexYeWrqmhjp+qsLOcnqyys7WTpMOmqtmym6q/taqfpzaUhH2h1bmGycfGz7LK08fLsbfb08faobLduLDct7fX29jQraYfkW9+xTchK8Cdq8W8xdfLxKa206uRw7C57Lia2qXG6tTi4LSoG40gLZ98Ph24Vk9gTVFPa7PQqtOulMiyud20otGgxuTGv72npxuNIBx6ql4Zsl1TdElyWUGTqHvLsJ7Enrvts6DWrLjg0rjEqqYieycRSKqII32qn6palayfoYVzxqqpuFeGxZeO2Lurydzfz6CkCCYRFRotMhslOjQ0FycuQTMnbZ5bPzciM0E0NFZleIaOn5inqA=="
+  ],
+  "respite-sky-1120": [
+    37,
+    "hH6DfoWBj4uHi4qPkIuIk5GWkZOWmJyclaqeoaWgoJyjq6Gjqp+8u7mxj4iJjIiLhI6SjpOQkZiam5iTmpnAm6agl6KhoqSkpKa82a68x86ahYiGkYyUjoiRjZGWl5ialp6iwKLLrqOknqSko6mrwsSMfo3dnomjr6WNiZSmt62Qm6qvtKqVmbOo5sixnq6+wp+ippmyen+l2YeN1r3SrI/L18LHn8De0M/Po6TStuTRu7Ldz9TAqKeRrWSExD4dZaelt8GKuNfOvZm80ZOe4K+i253mrqPJ5MXVzaynjYkgJKZ5IlWFVVpKMj5Oa7SRrtGfn9iwpdqn07OdyNy4t7KlqIiXIhtorjY3omKTUjaLjWmdOXfMkLHSjo7Tn9LXuK3ezM20p6pMUxYUJ3I6E2iMczgrTnWHcjVwsH2OVSE5bmSTqKSewcPHqqCgGhQWFhYYJhUbFCAcGhoaIiMrbZcuJBcrHikmMCs0REFXcZagpQ=="
+  ],
+  "respite-sky-960": [
+    37,
+    "foCRkZSIioOJi4uEiZWKjZWTlpWampSUm6CmoKCdnqihn62fqHuQ0sjSvZuLh4OMj5ONjpWOjpqYmZqUlKS8qZy2sKOVpa+gqKV8lM6Plsm/i4iPj4uAkJmRmJKQnpGZnZ2XsZqp1LenpqWkoKikfJTOj5bJv4uIj4+LgJCZkZiSkJ6RmZ2dl7GaqdS3p6alpKCopDtjtoaJwruAoru6uJurvMC8j7jSx8zAwJK+sq/qzZy908fBqqQbQr+wvaNDQLaiodWetMupqI2zz5Wk4+Ozw7Gk1bCs4sTG5q2nHDidI46VIyGvqZCfZGGjwMydvtyWndnZqMq8md+wqeHUztCwqBc+hyE8ulMcmGlJXjJFRz6OcIbLlrHe3qbGs6DXt6jbyLm7p6YXN4EcIIWCIkOsmpMob6igpyt1wKaylpZUn5qOx9+ewNnTy6OkGRErEBcoLh8cLToqGiExPzkma6E4QygoKi8xN01abYGQm6OnpQ=="
+  ],
+  "7-arena-1200": [
+    7,
+    "UCxIQk9KMU42uaueuGs/OKt/hs9gNTNnMXC2Py4iJ0fAlDEgKS+YuEEtJyhCu2kzLyomZ7ImLio1HHB5KSwnTxg1KB0iKQ=="
+  ],
+  "boss-dusk-1120": [
+    25,
+    "h42IjYuMlIqWlJaWlpKSkp2cnKCipKampKm6tsCvlYqSkI+TlpWfop2eoKSfnaKkoqPUz73BzMqPk4qQlZuWlZidlaGioaOjpKijy6yGgLPMkY+4sp+Qo620v62dqb3EsZ6fpKiulaDOspjGzNHBm8bXzc25wdbUzb2rpaSjik9Qjp9UsTZivYWt1dHEsb7T1c+4o6SkoGYkJWWrVagqTqtGQVRelb2ToZ7P36ajqaSkgoSiiTyKgpiLP3iJcYiWe5qEnrmXjIxid290Yy0YO35yRhlPeId9Sz1lhYRPHiYzFxwdFxciGRohHiAfHyAhIR8mJycqKSgnIQ=="
+  ],
+  "boss-dusk-960": [
+    25,
+    "go+YmpaVj5ONlJOVkZ+Tlp6im56dpKKin4ef19DIxZaLj5SUlZman5qZmaWko6ypqaKMobuXrdSmlpWVlpaWlZqknJehrJ6enZ2ljKG7l63UppaVlZaWlpWapJyXoayenp2dpUCFspKe0Z+ZucTFpZ3Lw8qsq8LSxLupqaYXZqqarrdRiK1wwMGk4LisparZv7exnZ2lG1pyHjOjdIqVKoOWTI2vycyRv9bY0KenpiRdb0RVpHFqjVWabD5VRGugZYJ8rdGvr6oXVbGcqIgvMZ2ml0RLn6CjfEaeo6iQSkpSHBwyMC0kHSAqMTEdIS89PC4oK0Q7LyYmJA=="
+  ],
+  "boss-dusk-near-1120": [
+    25,
+    "mp6loJ6do6SmqKyosa2orrGzsLC0s7S6tr7Hwr28rp+moaijpq6ysLGttbWytbi0srfV1MnK3dKrqqqrq7OwrK2yr7Kwr7Ozs7m5076fncPOqa7DwbKosb3Dw721vs3PvrfCvN3QvrzTyqrR2NrMtNPl4NLLzNvd2s7At73Sy7axytK/3a264rjU3eTZx8vd4tvKv7+/17ybp7jZut6puN7AtcTJ3tu9wsfa4cm+vtbUy8zR0rXR1NPSt8jbztXfydnd4dzEvb/AxcG9wrKjsM/PxLbE1M7LzMXU1NLLvsC/nJ2gnqihoqWxra2wr7O6t7C7vb3BwL2/vw=="
+  ],
+  "boss-crossing-night": [
+    25,
+    "jYuGipSJkJaKkpCWmZWTlJ2aoJ+hnqGnpaO6vLirloyMkZiUlpiYn6CemZmYo6KioqK5z7Kf182YkJeUl5KUnJ+gnKGcpKGfm5yjrMWcg8jTj42+x8Khn8LHyaifpMTSybCfpYOtn5rVu4+uztHYva3Sysmqnr7V0NG4nqGCz7Kqw4hRmpGQrdS/26+ooKXH2K6moqKceI9cJ4azSYkxNGS3NEVEaJh5hpq718OmnXujbEelpVBuY1KAmU9fSWSKT3qGoci+pqZssKmdk08iLKGlpFtkmKGkWixvmqyZZEJaFRAVGRkZFxoXExciFxgiJB4gJyAcKiYfJA=="
+  ],
+  "9-foyer": [
+    7,
+    "e2dlZIN/c3Vxsa3BrXhefKuOtMCEVIpuP3jAkzdukGyPwoIkI1uUz4M4JR8qnJA9LBwbUalUISEtGW5zKh4bOxUxJBscHA=="
+  ],
+  "wealth-sunset0": [
+    31,
+    "ZnRtYHJyYGVrcWdmb21rb25qb29zeoZ5eXZ2cX92cYCikWmgomVokopqZnBsaWtqb290fZu5doWYeHa4jHl9qaBvu75qYqeGZWhtbWxpbmtqaoCfyHmUs4R6yYJ7bpWvhsHEgW+xdmSLlpZpZoGVn3Z7mcSAsc+ggr6do2N/v5+1tZqEu22TwrW4hnmXtbiqfJvGf7bWporHvb1ea7TCiY67ssBtucyst5p5j6auvoScyH6et4Z6wn5/ZGelwHl4ws6sa7i7l5R1icKpjMCFlcV7nrx7ccWAfWllj6ZoZ7vVk2uptoyIeoDIlnzBf5PNjJrKlHzFfINeX3aJb3GitIFpgrvExYB6vcGxu3yJwJ+NwbOOtH+BJSwvS1BXZm9uZWpwe4RkZmyCf3tubIGAcIOMeH90dQ=="
+  ],
+  "wealth-sunset1": [
+    31,
+    "ZVtjaGhlY2ZnZ2hnaWhucmxlb3RygHNqdXFwfnl5dpJ/ZGKAi2FslHFmbGxpaGhsdHJvcZ+Mb3qDc5+PcnSoo19yssNud8RpZW1nZm9ybmdydoDDnniauJa7pXl5k7NmiMLNf4XLZHaYnohsaISXjXp1xpdzrtStu7WioIDBe5m2uJGXwHO0t7q6kG6Su8Sre8mjf7PasMvIuMFnt7S8k4i/wY6H0rCx0656jqLPwX7MnW+bvZXBpHOBa5/WvHl4wMx8gMifkJuIfMSmz797wqNrncGewaN1dmCSy6NtcK22cHa8raenjYW/r8rDhr24gpO8sr+dfIJBZIt4X2eKk2hof52tn3Rrmq2gnXKMnX59maKciHyAFhslKzA9Sl1ZVlthW15odW1tbHJrbXdwcGt8dXFydA=="
+  ],
+  "wealth-sunset2": [
+    31,
+    "Z2d5YmR8Z2BSSDs3OkRUS0VPbXNuhXN8fHRzdYCBcnh4qmp6uXxfgpRPQD5AXEpMSWhugb2Wc3OGjXy7nnlycr9jmNWlb5uTRDVDR01LPWFrdXHHn25upbB1vp+CcnK/Y5jVpW+bk0Q1Q0dNSz1ha3Vxx59ubqWwdb6fgmVlsXSrvbNzt3JjmJeQiE5pnraef8iedXWyw4TEwKxhYZOguXi7qLlSgKBYh7FhVlyix4PDl3FxnaZ7wqiEYWF6zK9wrr+yX5K5pamSZJ66y7iCxZ53d56id8OjcWRkcdiRZZrWmmeOq2xqe3nAgKHEg72mc3OUr4DCn3JfX2K4f2hzvItmfbzByJFwt7bAtnuwu4ODj7uItaB0LS0gU0dWaXNtZGlzhXZnZG55fHtwdnh3d3l9f314dw=="
+  ]
+};

@@ -100,6 +100,10 @@ function training(d) {
   if (pending.has('assignment') && d.assignmentReady === true && visible.includes('daily.openAssignments')) {
     return act(d, 'daily.openAssignments', '领取已完成的派遣以推进实训。');
   }
+  if (pending.has('assignment') && d.plan?.checkAssignments === true && tier === -1 &&
+      visible.includes('daily.openAssignments')) {
+    return act(d, 'daily.openAssignments', '从本帧的派遣任务卡打开派遣，核对可领奖励。');
+  }
   if (pending.has('spendPower') || pending.has('defeatEnemies')) {
     if (count(d.ordinaryPower) && d.ordinaryPower >= 10 && d.plan?.stageIds?.length &&
         visible.includes('daily.openStaminaGuide')) {

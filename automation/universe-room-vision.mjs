@@ -113,19 +113,23 @@ function wealthTitleVisible(c, offsets) {
 }
 
 // Match the fragment icon on the HUD and a green positive amount above it.
-function fragmentGainVisible(c) {
+export function fragmentGainVisible(c, afterChest = false) {
   for (let dy=-122; dy<=82; dy++) {
     if (labelScore(c,patches.fragmentHudIcon,0,dy)<.80) continue;
     for(let dx=-12;dx<=12;dx++) {
-      if (labelScore(c,patches.fragmentGainPlus,dx,dy)<.80) continue;
+      // The green popup slides upward a few pixels while the icon stays
+      // still. Allow this only after a verified named chest interaction.
+      const shifts = afterChest ? [0, -1, -2, -3, 1] : [0];
+      const shift = shifts.find(s => labelScore(c,patches.fragmentGainPlus,dx,dy+s) >= (afterChest ? .70 : .80));
+      if (shift === undefined) continue;
       let greenDigits=0;
-      for(let y=208+dy;y<=219+dy;y++) {
+      for(let y=208+dy+shift;y<=219+dy+shift;y++) {
         for(let x=148+dx;x<=169+dx;x++) {
           const k=3*(y*WIDTH+x);
           if(c.rgb[k+1]>112 && c.rgb[k+1]>c.rgb[k]+24 && c.rgb[k+1]>c.rgb[k+2]+6) greenDigits++;
         }
       }
-      if (greenDigits>=8) return true;
+      if (greenDigits >= (afterChest ? 26 : 8)) return true;
     }
   }
   return false;
@@ -224,6 +228,26 @@ function goldArtwork(c,x,y,w,h) {
     if (c.gray[inside] > c.gray[a]+12 && c.gray[inside] > c.gray[b]+12) rails++;
   }
   return warm >= 3 && rails >= 2;
+}
+
+// A lit storefront can have the same warm centre and dark frame. Require
+// alternating rays inside the picture and the darker red central disc.
+export function verifyGoldPainting(c, x, y, w, h) {
+  if (!goldArtwork(c, x, y, w, h)) return false;
+  let peaks = 0, valleys = 0, disc = 0;
+  for (let j = 2; j <= 8; j++) {
+    let first, middle;
+    for (let k = 2; k <= 10; k++) {
+      const t = Math.floor(y + j * h / 10) * WIDTH + Math.floor(x + k * w / 12);
+      const v = c.gray[t];
+      if (j >= 4 && j <= 6 && k >= 4 && k <= 7 && c.rgb[3*t] - c.rgb[3*t+1] > 27 && v < 160) disc++;
+      if (k >= 4 && middle > Math.max(first, v) + 18) peaks++;
+      if (k >= 4 && middle < Math.min(first, v) - 18) valleys++;
+      first = middle;
+      middle = v;
+    }
+  }
+  return peaks >= 4 && valleys >= 3 && disc >= 4;
 }
 
 function findGymPlacard(c, gold = false) {

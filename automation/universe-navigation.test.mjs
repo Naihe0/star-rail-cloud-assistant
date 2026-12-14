@@ -34,6 +34,54 @@ test('steers from target evidence, waits for stream progress and opens a verifie
   assert.deepEqual(result.trace.filter(s => s.action).map(s => s.action), h.inputs);
 });
 
+test('continuous travel uses longer corrections only for a distant doorway', async () => {
+  const h = harness([door(.61, .2), door(.55, .19), door(.57, .34), door(.51, .37), atDoor, atDoor, routes]);
+  const result = await h.run({ continuous: true });
+  assert.equal(result.mode, 'arrived');
+  assert.deepEqual(h.inputs, ['d', 'w', 'd', 'w', 'f']);
+  assert.deepEqual(result.trace.filter(e => e.action === 'd').map(e => e.durationMs), [399, 163]);
+});
+
+test('a short step at a near door requires persistent growth at the same location', async () => {
+  const near = door(.529, .651), closer = door(.529, .670);
+  const h = harness([near, near, near, closer, closer, atDoor, atDoor, routes]);
+  assert.equal((await h.run({ continuous: true })).mode, 'arrived');
+  assert.deepEqual(h.inputs, ['w', 'w', 'f']);
+  const shifted = harness([near, near, near, closer, door(.506, .670), atDoor, atDoor, routes]);
+  await shifted.run({ continuous: true });
+  assert.deepEqual(shifted.inputs, ['w', 'f']);
+});
+
+test('a near door crossing the centre after a strafe needs a settled frame', async () => {
+  const h = harness([door(.442, .398), door(.523, .392), door(.582, .4), door(.50, .4), atDoor, atDoor, routes]);
+  const result = await h.run({ continuous: true });
+  assert.equal(result.trace[1].waiting, 'settle-door');
+  assert.equal(result.trace[2].action, undefined);
+  assert.equal(result.trace[3].action, 'w');
+  assert.deepEqual(h.inputs, ['a', 'w', 'f']);
+});
+
+test('waits for the last lateral frame at an open doorway before taking one short step', async () => {
+  const h = harness([door(.422,.658), door(.444,.651), door(.568,.664), door(.568,.664),
+    atDoor, atDoor, routes]);
+  const result = await h.run({ continuous: true });
+  assert.equal(result.mode, 'arrived');
+  assert.deepEqual(h.inputs, ['a', 'w', 'f']);
+  assert.equal(result.trace[1].waiting, 'settle-door');
+  assert.equal(result.trace[2].waiting, 'settle-door');
+  assert.equal(result.trace[3].durationMs, 200);
+});
+
+test('late forward movement during a strafe waits for a settled doorway', async () => {
+  const h = harness([door(.422, .354), door(.374, .582), door(.423, .582), door(.423, .582),
+    door(.5, .582), atDoor, atDoor, routes]);
+  const result = await h.run({ continuous: true });
+  assert.equal(result.mode, 'arrived');
+  assert.deepEqual(h.inputs, ['a', 'a', 'w', 'f']);
+  assert.equal(result.trace[2].action, undefined);
+  assert.equal(result.trace[3].action, 'a');
+});
+
 test('accepts a directly recognized event prompt and never selects the event option', async () => {
   const prompt = { scene: 'room', prompt: 'event' };
   const h = harness([prompt, prompt, { scene: 'choice', uiKind: 'eventChoice' }]);

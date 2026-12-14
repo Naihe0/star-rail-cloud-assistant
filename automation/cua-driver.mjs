@@ -22,7 +22,7 @@ function viewportPoint(target, observation) {
 
 // Inputs are the full tab image (possibly downscaled) and the click-space size
 // for THIS capture. Crops need an explicit offset and are not accepted here.
-async function readDailyTraining(frame, decodeJpeg, now) {
+async function readDailyTraining(frame, decodeJpeg, now, checkAssignments) {
   if (frame?.flow !== 'daily' || (frame.screen && frame.screen !== 'daily.training') ||
       (!frame.rgba && !frame.jpeg)) return frame;
   const { rgba, ...view } = frame;
@@ -87,6 +87,10 @@ async function readDailyTraining(frame, decodeJpeg, now) {
   daily.cards = read && !conflict ? read.cards : [];
   daily.cardsComplete = read?.complete === true && !conflict;
   if (read && !conflict && result.training.activity < 500) {
+    if (checkAssignments && read.assignmentAt) {
+      controls.push({ action: 'daily.openAssignments', at: read.assignmentAt, capture,
+        sequence: meta.sequence, enabled: true });
+    }
     for (const { id, at } of read.targets) {
       if (read.cards.some(card => card.id === id && card.status === 'claimable')) {
         controls.push({ action: 'daily.claimCard', params: { cardId: id }, at, capture,
@@ -105,8 +109,8 @@ async function readDailyTraining(frame, decodeJpeg, now) {
 
 // Targets come from this observation only. A resized or cropped image supplies
 // the geometry needed to map its target back to the verified tab-click space.
-export function createCuaDriver(tab, observe, { now = Date.now, trainingCapture, decodeJpeg } = {}) {
-  const observePage = async source => readDailyTraining(await observe(source), decodeJpeg, now);
+export function createCuaDriver(tab, observe, { now = Date.now, trainingCapture, decodeJpeg, checkAssignments = false } = {}) {
+  const observePage = async source => readDailyTraining(await observe(source), decodeJpeg, now, checkAssignments);
   const readFrame = trainingCapture ? withTrainingCapture(observePage, trainingCapture) : observePage;
   const attemptedCardClaims = new Set();
   let current;

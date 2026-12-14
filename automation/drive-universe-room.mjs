@@ -7,7 +7,7 @@ const activeTabs = new WeakSet();
 // universe workflow. Keep only representative states; write them after the last
 // input so local disk access cannot expire an otherwise usable control frame.
 export async function driveUniverseRoom({
-  goal, tab, observe, record, roomKey, onStep, turn, inspect, maxActions, signal, now, wait,
+  goal, tab, observe, record, roomKey, onStep, turn, inspect, maxActions, signal, now, wait, continuous,
 }) {
   if (!tab?.pressKey || !tab.getAXState || typeof observe !== 'function') {
     throw new TypeError('A bound game tab and its current screenshot observer are required.');
@@ -21,7 +21,7 @@ export async function driveUniverseRoom({
     let interacted = false;
     const samples = new Map();
     const result = await runUniverseNavigation({
-      goal, inspect, maxActions, signal, now, wait,
+      goal, inspect, maxActions, signal, now, wait, continuous,
       observe: () => observe(tab),
       press: async (key, durationMs) => {
         await tab.pressKey(null, key, { durationMs });

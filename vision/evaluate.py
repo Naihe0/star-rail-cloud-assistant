@@ -139,20 +139,23 @@ def render_examples(items, reviews, names, directory, limit=6):
     return files
 
 
+def predict_boxes(model, image, *, imgsz, device, floor):
+    result = model.predict(source=image.convert("RGB"), imgsz=imgsz, device=device,
+                           conf=floor, iou=0.7, max_det=300, save=False, verbose=False, rect=False)[0]
+    boxes = result.boxes.cpu()
+    return [
+        {"class": int(cid), "score": float(score), "xyxy": rect}
+        for cid, score, rect in zip(boxes.cls.tolist(), boxes.conf.tolist(), boxes.xyxyn.tolist())
+    ]
+
+
 def validate(model, items, names, out, *, imgsz, device, threshold):
     prediction_floor = 0.001
     for item in items:
         # Pillow supports non-ASCII Windows paths. Keep the source on disk immutable.
         from PIL import Image
         with Image.open(item["path"]) as source:
-            result = model.predict(source=source.convert("RGB"), imgsz=imgsz, device=device,
-                                   conf=prediction_floor, iou=0.7, max_det=300,
-                                   save=False, verbose=False, rect=False)[0]
-        boxes = result.boxes.cpu()
-        item["predictions"] = [
-            {"class": int(cid), "score": float(score), "xyxy": rect}
-            for cid, score, rect in zip(boxes.cls.tolist(), boxes.conf.tolist(), boxes.xyxyn.tolist())
-        ]
+            item["predictions"] = predict_boxes(model, source, imgsz=imgsz, device=device, floor=prediction_floor)
     rows, reviews = review(items, names, threshold)
     scores = [row["ap50"] for row in rows if row["ap50"] is not None]
     examples = render_examples(items, reviews, names, out / "review")

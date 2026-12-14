@@ -55,6 +55,17 @@ test('compares three investment descriptions and leaves an unset objective for t
   assert.deepEqual(adviseGameChoice({ ...frame, state: { investmentGoal: 'low-cost-upgrades' } }).preferredIds, ['right']);
 });
 
+test('investment facts remain readable without promoting the only mapped goal', () => {
+  const candidates = [investments[0], { id: 'middle', name: 'Small Copy+' }, { id: 'right', name: 'Expert Recruitment+' }];
+  const advice = adviseGameChoice({ ...overclock, kind: 'investment', candidates,
+    state: { investmentGoal: 'immediate-coins' } });
+  assert.deepEqual(advice.preferredIds, []);
+  assert.match(advice.missing.join(''), /effects/);
+  assert.equal(advice.candidates[1].effects.goldCoinsGained, 13);
+  assert.equal(advice.candidates[2].effects.goldCoinsGained, 12);
+  assert.ok(advice.candidates.every(c => c.evidence.length && !c.missing.length));
+});
+
 test('Counter advice uses net formation changes and identifies gains as well as losses at real thresholds', () => {
   const frame = { ...overclock, kind: 'lineup', state: { counter: 2, preferredBond: 'Counter' },
     candidates: [{ id: 'lose', counterDelta: -1 }, { id: 'keep', counterDelta: 0 }, { id: 'gain', counterDelta: 2 }] };

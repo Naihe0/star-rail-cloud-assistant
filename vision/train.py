@@ -48,6 +48,16 @@ def names_list(names):
     return names
 
 
+def offline_yolo(out):
+    os.environ.update({"YOLO_OFFLINE": "true", "YOLO_AUTOINSTALL": "false", "WANDB_MODE": "disabled",
+                       "YOLO_CONFIG_DIR": str(out / "local_config"), "MPLBACKEND": "Agg"})
+    from ultralytics import YOLO, __version__, settings
+    integrations = ("sync", "hub", "platform", "clearml", "comet", "dvc", "mlflow", "neptune",
+                    "raytune", "tensorboard", "wandb")
+    settings.update({key: False for key in integrations if key in settings})
+    return YOLO, __version__
+
+
 def main():
     args = parse_args()
     import yaml
@@ -59,6 +69,7 @@ def main():
     if config.get("train") != "images/train" or config.get("val") != "images/val":
         raise ValueError("请使用本地导出的 images/train 和 images/val 数据集。")
     names = names_list(config["names"])
+    du = names == ["door", "enemy", "chest", "entity"]
     train_items, train_hash = load_split(root, "train", len(names))
     val_items, val_hash = load_split(root, "val", len(names))
 
@@ -67,12 +78,7 @@ def main():
         raise ValueError("当前 PyTorch 环境未找到指定 CUDA 设备。")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
-    os.environ.update({"YOLO_OFFLINE": "true", "YOLO_AUTOINSTALL": "false", "WANDB_MODE": "disabled",
-                       "YOLO_CONFIG_DIR": str(out / "local_config"), "MPLBACKEND": "Agg"})
-    from ultralytics import YOLO, __version__, settings
-    integrations = ("sync", "hub", "platform", "clearml", "comet", "dvc", "mlflow", "neptune",
-                    "raytune", "tensorboard", "wandb")
-    settings.update({key: False for key in integrations if key in settings})
+    YOLO, __version__ = offline_yolo(out)
 
     # Rebase YAML paths for the trainer, excluding any dataset download directives.
     local_data = out / "dataset.yaml"
@@ -90,8 +96,9 @@ def main():
                     epochs=args.epochs, imgsz=args.imgsz, batch=args.batch, workers=args.workers,
                     device=device, seed=args.seed, deterministic=True, pretrained=bool(args.weights),
                     optimizer="AdamW", lr0=0.001, warmup_epochs=min(3.0, args.epochs / 10),
-                    amp=False, plots=False, val=True, save=True, cache=False,
-                    fliplr=0, flipud=0, mosaic=0, mixup=0, degrees=0, translate=0.04, scale=0.15,
+                    amp=False, plots=False, val=True, save=True, cache="ram" if du else False,
+                    fliplr=0.5 if du else 0, flipud=0, mosaic=0.35 if du else 0, mixup=0, degrees=0,
+                    translate=0.12 if du else 0.04, scale=0.38 if du else 0.15,
                     hsv_h=0.01, hsv_s=0.15, hsv_v=0.15)
         checkpoint = out / "weights" / "best.pt"
     model = YOLO(str(checkpoint.resolve(strict=True)), task="detect")

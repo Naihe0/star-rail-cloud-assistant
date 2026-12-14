@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { battleTemplates } from './battle-templates.mjs';
+import { inspectBattleFrame } from './battle-vision.mjs';
+
+// Compose only the controls under test, leaving the rest of the viewport blank.
+function frame(symbols, { pad = 0, gold = true, brightness = 1, relicShift } = {}) {
+  const width = 880 + 2 * pad;
+  const height = 495;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (const name of symbols) {
+    const patch = battleTemplates[name];
+    const relicTitle = name === 'completed' && relicShift !== undefined;
+    let top = patch.y;
+    if (relicTitle) top += 9 + relicShift;
+    if (name === 'conversion') top += relicShift ?? 0;
+    const pixels = Buffer.from(patch.pixels, 'base64');
+    assert.equal(pixels.length, patch.width * patch.height);
+    for (let i = 0; i < pixels.length; i++) {
+      const x = pad + patch.x + (i % patch.width) * patch.step;
+      const y = top + Math.floor(i / patch.width) * patch.step;
+      const offset = 4 * (y * width + x);
+      const value = brightness * (pixels[i] - (relicTitle ? 60 : 0));
+      data[offset] = data[offset + 1] = data[offset + 2] = value;
+      if (gold && name.startsWith('auto')) {
+        data[offset] = value * 1.15;
+        data[offset + 2] = value * 0.55;
+      }
+      data[offset + 3] = 255;
+    }
+  }
+  return { width, height, data };
+}
+
+test('an illuminated auto icon needs a second battle control', () => {
+  for (const symbols of [['auto', 'pause'], ['autoLeft', 'speed']]) {
+    assert.deepEqual(inspectBattleFrame(frame(symbols, { pad: 61 })), { kind: 'battle', autoBattle: true });
+    assert.equal(inspectBattleFrame(frame(symbols, { gold: false })), null);
+    assert.equal(inspectBattleFrame(frame(symbols, { brightness: 0.4 })), null);
+  }
+  assert.equal(inspectBattleFrame(frame(['auto'])), null);
+  assert.equal(inspectBattleFrame(frame(['speed', 'pause'])), null);
+});
+
+test('ordinary and double-drop relic victories locate only Exit in the input viewport', () => {
+  const labels = ['exit', 'repeat', 'changeLineup', 'relicSettings', 'conversion', 'completed'];
+  for (const relicShift of [0, -18]) {
+    const settings = { relicShift, pad: 61 };
+    assert.deepEqual(inspectBattleFrame(frame(labels, settings)),
+      { kind: 'battleResult', family: 'relic', victory: true, exit: [389, 447] });
+    for (const missing of labels) {
+      assert.equal(inspectBattleFrame(frame(labels.filter(name => name !== missing), settings)), null, missing);
+    }
+    assert.equal(inspectBattleFrame(frame(labels, { ...settings, brightness: 0.65 })), null);
+  }
+});
+
+test('Currency Wars preparation and intermediate victory are read-only handoffs', () => {
+  assert.deepEqual(inspectBattleFrame(frame(['battle', 'phase'])), { kind: 'preparation', family: 'currency' });
+  assert.deepEqual(inspectBattleFrame(frame(['battle', 'bench'])), { kind: 'preparation', family: 'currency' });
+  assert.equal(inspectBattleFrame(frame(['battle'])), null);
+  assert.deepEqual(inspectBattleFrame(frame(['coins', 'completed', 'continueChallenge'])),
+    { kind: 'battleResult', family: 'currency', victory: true });
+  assert.equal(inspectBattleFrame(frame(['coins', 'completed'])), null);
+  assert.equal(inspectBattleFrame(frame(['completed', 'continueChallenge'])), null);
+});
+
+test('incomplete inputs, black frames and small crops have no evidence', () => {
+  for (const image of [undefined, {}, { width: 880, height: 495, data: [] }, frame([]),
+    { width: 300, height: 200, data: new Uint8Array(300 * 200 * 4) }]) {
+    assert.equal(inspectBattleFrame(image), null);
+  }
+});

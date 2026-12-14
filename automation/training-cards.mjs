@@ -146,6 +146,7 @@ const states = { claim: 'claimable', go: 'incomplete', inProgress: 'incomplete',
 
 export function recognizeTrainingCards(layout) {
   const cards = [], targets = [];
+  let assignmentAt;
   const visibleIds = new Set();
   const edges = fullCardEdges(layout);
   // Check the carousel cadence for missing or concealed full-width cards.
@@ -164,8 +165,9 @@ export function recognizeTrainingCards(layout) {
     const taskComplete = readCardCompletion(layout, left, id);
     const word = style && buttonSignature(layout, left, style);
     let label = style && matchText(word, templates[style], 0.73);
+    let arrow;
     if (style === 'gold' || style === 'white') {
-      const arrow = matchText(arrowSignature(layout, left), templates.arrows, 0.72);
+      arrow = matchText(arrowSignature(layout, left), templates.arrows, 0.72);
       if (style === 'gold' && arrow !== 'receiveArrow') label = undefined;
       // The pointer may cover the short Go word. The incomplete progress
       // and the distinct white navigation arrow independently agree here.
@@ -179,10 +181,16 @@ export function recognizeTrainingCards(layout) {
     const card = { id, status };
     if (typeof taskComplete === 'boolean') card.taskComplete = taskComplete;
     cards.push(card);
-    if (status === 'claimable') targets.push({ id, at: [
+    const at = [
       Math.round(layout.left + (left + cardWidth / 2 - 138) * layout.scale),
       Math.round(layout.top + (481 - 147) * layout.scale),
-    ] });
+    ];
+    if (status === 'claimable') targets.push({ id, at });
+    if (id === 'assignment' && label === 'go' && arrow === 'goArrow' && taskComplete === false) {
+      assignmentAt = at;
+    }
   }
-  return { cards, targets, complete };
+  const result = { cards, targets, complete };
+  if (assignmentAt && complete) result.assignmentAt = assignmentAt;
+  return result;
 }

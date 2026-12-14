@@ -2,5 +2,8 @@
   "browserProfile": null,
   "timeZone": null,
   "preferredStageKinds": [],
-  "captureTraining": false
+  "captureTraining": false,
+  "screenAssist": false,
+  "duObjectAssist": false,
+  "duStrategyMode": "hybrid"
 }

@@ -1,9 +1,9 @@
 // Read-only choice comparison. Every candidate ID belongs to the current options
 // screen. The caller identifies candidates and owns the final choice.
 import { lookupContent } from './content/catalog.mjs';
+import { adviseCurrency } from './currency-advisor.mjs';
 
 const du = { mode: 'arcadian_chronicles', version: '4.7' };
-const cw = { mode: 'currency_overclock_voyage', version: '4.7' };
 const windowRecord = lookupContent('window-of-fortune', du);
 const fortuneWindow = windowRecord.en;
 const snowRecord = lookupContent('10274', du);
@@ -16,9 +16,6 @@ const equation = { name: equationRecord.en, ...equationRecord.fields.requiredPat
 const names = { hunt: '巡猎', elation: '欢愉' };
 const fortuneDomains = windowRecord.fields.triggerDomains;
 const domains = new Set([...fortuneDomains, 'blank', 'combat', 'elite', 'wealth', 'store', 'adventure', 'forge', 'boss', 'respite']);
-const investmentGoals = ['obstinate', 'trauma-team', 'market-vitality'].map(id => lookupContent(id, cw).fields.goal);
-const counter = lookupContent('counter', cw);
-const counterTiers = counter.fields.thresholds;
 const count = value => Number.isSafeInteger(value) && value >= 0;
 
 function assess(id, reasons, evidence, priority = 0, missing = []) {
@@ -90,12 +87,6 @@ function blessing(candidate, state) {
   return assess(candidate.id, reasons, evidence, expands ? 2 : 1);
 }
 
-function investment(candidate, state) {
-  const record = lookupContent(candidate.name, { ...cw, kind: 'investment' });
-  if (!record?.fields.effect) return assess(candidate.id, [], [], 0, ['读取这张投资卡的当期效果。']);
-  return assess(candidate.id, [record.fields.effect], record.fieldSources.effect, record.fields.goal === state.investmentGoal ? 1 : 0);
-}
-
 function curio(candidate, state) {
   const evidence = [...new Set([...snowRecord.fieldSources.obtainCost, ...snowRecord.fieldSources.discardGain])];
   if (candidate.name !== snowGlobe) return assess(candidate.id, ['该候选没有已验证的雪景球碎片收益。'], evidence);
@@ -153,22 +144,6 @@ function eventOption(candidate, state) {
   return assess(candidate.id, reasons, evidence);
 }
 
-function lineup(candidate, state) {
-  // Delta must include the observed outgoing unit and its placement effects.
-  if (!count(state.counter) || !Number.isSafeInteger(candidate.counterDelta) || !count(state.counter + candidate.counterDelta)) {
-    return assess(candidate.id, [], counter.fieldSources.thresholds, 0, ['核对当前反击羁绊人数及这次换人带来的净变化。']);
-  }
-  const after = state.counter + candidate.counterDelta;
-  const reached = counterTiers.filter(n => state.counter < n && after >= n);
-  const lost = counterTiers.filter(n => state.counter >= n && after < n);
-  const reasons = [`反击羁绊人数由 ${state.counter} 变为 ${after}。`];
-  if (reached.length) reasons.push(`达到 ${reached.join('、')} 人档。`);
-  if (lost.length) reasons.push(`失去 ${lost.join('、')} 人档。`);
-  // Only rank by Counter thresholds when Counter is the stated objective.
-  const priority = state.preferredBond === 'Counter' ? counterTiers.filter(n => n <= after).length + 1 : 0;
-  return assess(candidate.id, reasons, counter.fieldSources.thresholds, priority);
-}
-
 function character(candidate, state) {
   const record = lookupContent(candidate.name, { ...du, kind: 'character' });
   if (!record?.fields.normalEnemyTechniqueConfirmed) return assess(candidate.id, [], [], 0, ['读取该角色在当前场景的秘技和攻击方式。']);
@@ -180,17 +155,15 @@ function character(candidate, state) {
 /**
  * adviseGameChoice({family, version, expansion|season, kind, state, candidates})
  * divergent: arcadian_chronicles; kinds route, blessing, character, event, curio.
- * currency: Voyage Into the Canvas, runMode overclock; kinds investment, lineup.
+ * currency: Voyage Into the Canvas, runMode overclock; kinds investment, supply, lineup.
  * Uses observations from this decision only. preferredIds can be empty or tied.
  */
 export function adviseGameChoice(frame = {}) {
+  if (frame?.family === 'currency') return adviseCurrency(frame);
   const missing = [];
   let evaluate;
   if (frame?.version === '4.7' && frame.family === 'divergent' && frame.expansion === 'arcadian_chronicles') {
     evaluate = new Map([['route', route], ['blessing', blessing], ['character', character], ['event', eventOption], ['curio', curio]]).get(frame.kind);
-  } else if (frame?.version === '4.7' && frame.family === 'currency' && frame.season === 'Voyage Into the Canvas' &&
-    frame.runMode === 'overclock') {
-    evaluate = new Map([['investment', investment], ['lineup', lineup]]).get(frame.kind);
   }
   if (!evaluate) missing.push('当前版本、玩法模式或选项类型还缺少对应规则。');
   const options = frame?.candidates;
@@ -203,9 +176,6 @@ export function adviseGameChoice(frame = {}) {
   const candidates = options.map(option => evaluate(option, state));
   for (const candidate of candidates) {
     for (const detail of candidate.missing) missing.push(`${candidate.id}：${detail}`);
-  }
-  if (frame.kind === 'investment' && !investmentGoals.includes(state.investmentGoal)) {
-    missing.push('先确定本局要即时金币、增伤还是低费升星。');
   }
   if (frame.kind === 'curio' && options.filter(option => option.name === snowGlobe).length !== 1) {
     missing.push('当前列表中无法唯一确认雪景球，请重新核实候选并由 Agent 决定。');

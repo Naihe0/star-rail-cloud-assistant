@@ -1,4 +1,4 @@
-param([switch]$Cpu, [string]$TrainingRoot = $env:STAR_RAIL_VISION_HOME)
+param([switch]$Cpu, [string]$TrainingRoot = $env:STAR_RAIL_VISION_HOME, [switch]$Models)
 $ErrorActionPreference = 'Stop'
 $env:PYTHONUTF8 = '1'
 if (-not $TrainingRoot) { $TrainingRoot = Join-Path $env:LOCALAPPDATA 'StarRailVision' }
@@ -13,6 +13,10 @@ $wheelType = if ($Cpu) { 'cpu' } else { 'cu128' }
 if ($LASTEXITCODE) { throw 'PyTorch installation failed.' }
 & $runtimePy -m pip install -r (Join-Path $PSScriptRoot 'requirements.txt')
 if ($LASTEXITCODE) { throw 'Detector dependencies could not be installed.' }
+if ($Models) {
+    & $runtimePy (Join-Path $PSScriptRoot 'release_models.py') install --home $TrainingRoot
+    if ($LASTEXITCODE) { throw 'Release model installation failed.' }
+}
 $base = Join-Path $TrainingRoot 'base'
 New-Item -ItemType Directory -Path $base -Force | Out-Null
 $weights = Join-Path $base 'yolo11n.pt'

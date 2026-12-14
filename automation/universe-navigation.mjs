@@ -13,6 +13,7 @@ const doorGoals = ['door', 'wealthDoor'];
 export function isRoomInteractionResult(goal, view) {
   return view?.scene === 'choice' &&
     ((doorGoals.includes(goal) && ['route', 'maskLevelUp', 'miracleSelection'].includes(view.uiKind)) ||
+      (goal === 'door' && view.uiKind === 'duResult') ||
       (goal === 'event' && view.uiKind === 'eventChoice') ||
       (goal === 'goldEvent' && view.uiKind === 'goldEventChoice') ||
       (goal === 'wealthChest' && view.uiKind === 'wealthChestReward') ||
@@ -41,22 +42,34 @@ function hasMoved(previous, target) {
   return grew || Math.abs(target.y - previous.target.y) > 0.015;
 }
 
-function forwardStepMs(goal, target) {
+function forwardStepMs(goal, target, continuous = false) {
   const { size } = target;
   // Wealth chests are shorter than the player. Advance conservatively as
   // the box fills the viewport and the interaction name starts to appear.
   if (goal === 'wealthChest') {
+    if (size < 0.12) return 950;
     if (size < 0.14) return 650;
     return size < 0.25 ? 400 : 220;
   }
   // Door targets estimate the whole doorway; event targets cover the placard.
   if (doorGoals.includes(goal) || goal === 'wealthMachine') {
+    if (continuous && doorGoals.includes(goal) && Math.abs(target.x - .5) <= .055) {
+      if (size < .22) return 1150;
+      if (size < .35) return 800;
+      if (size < .49) return 550;
+      if (size < .65) return 380;
+    }
     if (size >= 0.55) return 200;
     return size >= 0.35 ? 350 : 600;
   }
   // The distant gym target is measured across its full purple frame. The
   // same heights in the single-placard layout are already at close range.
   if (target.scaleBasis === 'gym-full-frame') {
+    if (continuous && goal === 'event' && Math.abs(target.x - .5) <= .055) {
+      if (size < .23) return 710;
+      if (size < .32) return 450;
+      if (size < .38) return 290;
+    }
     if (size < 0.17) return 850;
     if (size < 0.23) return 500;
     return size < 0.32 ? 275 : 150;
@@ -105,7 +118,7 @@ function passWealthMachine(view, state, time) {
 // normalized to the viewport. A separately recognized prompt must name the
 // requested interaction before F is allowed. No menus or choices are clicked.
 export async function runUniverseNavigation({
-  goal, observe, inspect, press, turn, onStep, signal,
+  goal, observe, inspect, press, turn, onStep, signal, continuous = false,
   maxActions = goal === 'goldEvent' || wealthGoals.includes(goal) ? 36 : 16, now = Date.now, wait = sleep,
 }) {
   if (!['door', 'event', 'goldEvent', ...wealthGoals].includes(goal) || !Number.isSafeInteger(maxActions) || maxActions < 1) {
@@ -148,6 +161,7 @@ export async function runUniverseNavigation({
     const entry = { capturedAt: frame.capturedAt, scene: view?.scene ?? 'unknown',
       prompt: view?.prompt ?? null, target: view?.target ?? null };
     if (view?.uiKind) entry.uiKind = view.uiKind;
+    if (view?.detection) entry.detection = view.detection;
     if (goal === 'wealthDoor' && view?.blockingMachine) entry.blockingMachine = view.blockingMachine;
     trace.push(entry);
     if (onStep) await onStep(entry, frame, view);
@@ -162,6 +176,11 @@ export async function runUniverseNavigation({
         finish('agent', 'unexpected-choice-after-interaction');
     }
     if (stats.interactions) {
+      if (goal === 'wealthChest' && view?.scene === 'room' && view.clearedChest === true &&
+          !view.target && !view.prompt && !view.uiKind) {
+        entry.clearedChest = true;
+        return finish('arrived', 'chest-cleared-after-interaction');
+      }
       // Cloud frames can still show the same F prompt after the input. Further
       // frames can confirm the transition, but this invocation never presses F twice.
       if (waitingForGoldTitle) entry.waiting = 'gold-event-title';
@@ -175,7 +194,11 @@ export async function runUniverseNavigation({
       // while it is unreadable, and any previous name confirmation is invalid.
       promptSince = undefined;
       fadingSince ??= frame.capturedAt;
-      const remaining = fadingSince + promptFadeMs - now();
+      // A close approach can conceal the chest behind the character.
+      // Allow extra passive frames only after a positive sighting in DU.
+      const covered = continuous && goal === 'wealthChest' && previous?.target?.kind === 'wealthChest' &&
+        previous.target.size >= .15 && previous.target.size <= .34;
+      const remaining = fadingSince + (covered ? 5200 : promptFadeMs) - now();
       if (remaining <= 0) return finish('agent', 'unverified-interaction');
       entry.waiting = 'read-prompt';
       await wait(Math.min(remaining, streamDelayMs));
@@ -247,8 +270,12 @@ export async function runUniverseNavigation({
         // independently verified. In-flight loss gets the shorter grace time.
         const wealthEntry = !stats.actions && wealthGoals.includes(goal) && view.roomKind === 'wealth';
         missingSince ??= frame.capturedAt;
-        const remaining = missingSince + (wealthEntry ? 8000 : targetRecoveryMs) - now();
-        if (missingFrames++ >= (wealthEntry ? 24 : 3) || remaining <= 0) return finish('agent', 'missing-target');
+        // Running lifts the companion over the far wing until the avatar stops.
+        const covered = (goal === 'wealthChest' && previous?.target?.size < .32) ||
+          (continuous && goal === 'door' && ['store', 'respite'].includes(view.roomKind) && !view.prompt) ||
+          (continuous && goal === 'event' && ['gymOccurrence','reward'].includes(view.roomKind) && !view.prompt);
+        const remaining = missingSince + (wealthEntry ? 8000 : covered ? 5800 : targetRecoveryMs) - now();
+        if (missingFrames++ >= (wealthEntry ? 24 : covered ? 14 : 3) || remaining <= 0) return finish('agent', 'missing-target');
         stableDoorFrames = 0;
         entry.waiting = 'reacquire-target';
         await wait(Math.min(streamDelayMs, remaining));
@@ -258,18 +285,66 @@ export async function runUniverseNavigation({
       missingFrames = 0;
       if (previous && target.scaleBasis !== previous.target.scaleBasis) return finish('agent', 'target-layout-changed');
       const offset = target.x - 0.5;
+      // A delayed stream can show only the beginning of an 800 ms step,
+      // then jump straight through the prompt on the next step. Recheck
+      // once at close range if the scale change suggests a partial frame.
+      if (continuous && doorGoals.includes(goal) && previous?.axis === 'forward' &&
+          !previous.checkedScale && Math.abs(offset) <= .055 && target.size >= .28 &&
+          (target.size > previous.target.size * 1.42 ||
+            target.size > previous.target.size && target.size < previous.target.size * 1.09)) {
+        previous.checkedScale = true;
+        previous.observedSize = target.size;
+        entry.waiting = 'settle-forward';
+        await wait(streamDelayMs);
+        continue;
+      }
       let sidestepSign = 0;
       // A gold frame or doorway may move only six pixels toward the centre
       // on the first strafe. Confirm the gain on two fresh observations.
       let smallAlignment = false;
-      if (goal !== 'event' && previous?.axis === 'horizontal' &&
-          Math.abs(previous.target.x - 0.5) - Math.abs(offset) >= 0.004) {
+      // A delayed forward step can finish during the first lateral tap.
+      // Require two settled frames of the enlarged door before realigning.
+      const lateAdvance = continuous && doorGoals.includes(goal) && previous?.axis === 'horizontal' &&
+        target.size > previous.target.size * 1.3 && Math.abs(offset) <= .1 &&
+        Math.abs(target.x - previous.target.x) < .025;
+      // At arm's length the open doorway spans roughly a fifth of the
+      // viewport. Wait for the end of a strafe before correcting again.
+      const nearDoor = continuous && doorGoals.includes(goal) && !view.uiKind &&
+        target.size >= .64 && Math.abs(offset) <= .072;
+      const framedEvent = continuous && goal === 'event' && target.scaleBasis === 'gym-full-frame';
+      if ((goal !== 'event' || framedEvent) && previous?.axis === 'horizontal' &&
+          (lateAdvance || nearDoor && Math.abs(target.x - previous.target.x) > .012 ||
+            Math.abs(previous.target.x - 0.5) - Math.abs(offset) >= 0.004)) {
         smallAlignment = alignmentX !== undefined && Math.abs(target.x - alignmentX) <= 0.003;
         alignmentX = target.x;
       } else {
         alignmentX = undefined;
       }
-      if (previous && !smallAlignment && !hasMoved(previous, target)) {
+      if (framedEvent && alignmentX !== undefined && !smallAlignment) {
+        entry.waiting = 'settle-placard';
+        if (++quietFrames >= 5) return finish('agent', 'unstable-placard');
+        await wait(streamDelayMs);
+        continue;
+      }
+      // A cloud frame can show the centre crossing before a strafe ends.
+      // Recheck alignment at close range before advancing past the doorway.
+      if (continuous && doorGoals.includes(goal) && previous?.axis === 'horizontal' &&
+          (nearDoor || target.size >= .35 && (previous.target.x - .5) * offset < 0 &&
+            Math.abs(offset) >= .018 && Math.abs(offset) <= .055) &&
+          !smallAlignment && alignmentX !== undefined) {
+        entry.waiting = 'settle-door';
+        if (++quietFrames >= 5) return finish('agent', 'unstable-door');
+        await wait(streamDelayMs);
+        continue;
+      }
+      // A 200 ms tap near an open door can yield only 2.5–3.5% growth.
+      // Demand that the larger scale persists on the next distinct frame.
+      const shortStep = continuous && doorGoals.includes(goal) && !view.uiKind &&
+        previous?.axis === 'forward' && previous.target.size >= .55 && Math.abs(offset) <= .055 &&
+        Math.abs(target.x - previous.target.x) <= .012 &&
+        Math.abs(target.size - previous.observedSize) <= .004 &&
+        Math.min(target.size, previous.observedSize) > previous.target.size * 1.025;
+      if (previous && !smallAlignment && !shortStep && !hasMoved(previous, target)) {
         // A short keypress may only turn the character in place. Probe once
         // when the same visible open door stays directly ahead across five
         // fresh frames. Never probe for a drifting, locked or event target.
@@ -295,9 +370,13 @@ export async function runUniverseNavigation({
         const steadyTarget = knownDetour && target.kind === goal &&
           previous.axis === 'forward' && Math.abs(offset) <= 0.075 && target.size < 0.40 &&
           Math.abs(target.x - previous.target.x) < 0.018 &&
-          Math.abs(target.size - previous.target.size) <= Math.max(0.005, previous.target.size * 0.045);
+          Math.abs(target.size - previous.target.size) <= Math.max(
+            goal === 'wealthChest' && target.size < .14 ? .014 : .005, previous.target.size * .045);
         if (steadyTarget && stats.detours < 2) {
-          sidestepSign = lastDetourSign ? -lastDetourSign : (offset < -0.01 ? -1 : 1);
+          // The curved hedge can block W just after centering on a distant
+          // treasure. First step back toward the open lane, away from the box.
+          const away = goal === 'wealthChest' && target.size < .14 && Math.abs(offset) > .015;
+          sidestepSign = lastDetourSign ? -lastDetourSign : away ? -Math.sign(offset) : (offset < -0.01 ? -1 : 1);
         } else {
           if (stats.probes || stableDoorFrames < 5) return finish('agent', 'no-progress');
           entry.probe = true;
@@ -315,17 +394,22 @@ export async function runUniverseNavigation({
         entry.durationMs = Math.min(550, forwardStepMs(goal, target));
         entry.recovery = 'pass-obstacle';
         previous = { axis: 'forward', target };
-      } else if (Math.abs(offset) > 0.055) {
+      } else if (!nearDoor && Math.abs(offset) > 0.055) {
         entry.action = turn ? 'turn' : (offset < 0 ? 'a' : 'd');
         entry.direction = offset < 0 ? 'left' : 'right';
         entry.offset = Math.abs(offset);
-        const strafeMs = Math.min(420, 100 + 900 * Math.abs(offset));
+        // At the far end of the station a 150 ms tap moves the door by only
+        // a few pixels. Shorten the correction as the frame fills the view.
+        const distant = continuous && (doorGoals.includes(goal) && target.size < .28 ||
+          goal === 'event' && target.scaleBasis === 'gym-full-frame' && target.size < .22);
+        const strafeMs = Math.min(420, distant
+          ? 195 + 1850 * Math.abs(offset) : 100 + 900 * Math.abs(offset));
         const longStrafe = (goal === 'goldEvent' || wealthGoals.includes(goal)) && target.size < 0.20;
         entry.durationMs = Math.round(longStrafe ? Math.max(310, strafeMs) : strafeMs);
         previous = { axis: 'horizontal', target };
       } else {
         entry.action = 'w';
-        entry.durationMs = entry.probe ? 300 : forwardStepMs(goal, target);
+        entry.durationMs = entry.probe ? 300 : forwardStepMs(goal, target, continuous);
         previous = { axis: 'forward', target };
       }
     }

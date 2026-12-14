@@ -1,6 +1,8 @@
-import wiki from './wiki.json' with { type: 'json' };
+import { readFileSync } from 'node:fs';
 import observed from './local-records.mjs';
 
+// The tab-bound JS host supports local modules but not JSON import attributes.
+const wiki = JSON.parse(readFileSync(new URL('./wiki.json', import.meta.url), 'utf8'));
 const normalize = text => String(text ?? '').normalize('NFKC').replaceAll('’', "'").trim().toLowerCase();
 const wikiById = new Map(wiki.entries.map(row => [row.id, row]));
 const localKey = (mode, id) => `${mode}/${id}`;

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import io
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -21,6 +22,32 @@ def fit_image(image_size, canvas_size):
     scale = min(cw / iw, ch / ih)
     w, h = max(1, round(iw * scale)), max(1, round(ih * scale))
     return (cw - w) // 2, (ch - h) // 2, w, h
+
+
+def suggested_queue(data, summary, limit):
+    """Show model proposals on current, still-unreviewed frames only."""
+    if limit < 1:
+        raise ValueError("审核数量至少为 1。")
+    pending = {r["id"]: r for r in dataset.inventory(data) if r["boxes"] is None}
+    suggestions = json.loads(summary.read_text(encoding="utf-8"))
+    names = dataset.class_names()
+    items = []
+    for row in suggestions["items"]:
+        item = pending.pop(row["id"], None)
+        if item is None:
+            continue
+        boxes = []
+        for prediction in row["proposals"]:
+            if prediction["class"] != 0 or names != ["stellar_jade_icon"]:
+                raise ValueError("候选框与当前类别表不匹配。")
+            left, top, right, bottom = prediction["xyxy"]
+            boxes.append([names[0], (left + right) / 2, (top + bottom) / 2, right - left, bottom - top])
+        item["draft"] = dataset.normalize_boxes(boxes, names)
+        item["path"] = str(dataset.image_path(data, item["id"]))
+        items.append(item)
+        if len(items) >= limit:
+            break
+    return items
 
 
 class Reviewer:
@@ -69,7 +96,7 @@ class Reviewer:
             self.root.destroy()
             return
         item = self.items[self.index]
-        self.boxes.clear()
+        self.boxes = item.get("draft", []).copy()
         self.anchor = self.rect = None
         self.image = None
         self.canvas.delete("all")
@@ -85,7 +112,8 @@ class Reviewer:
             self.failure = str(error)
             self.root.destroy()
             return
-        self.status.set(f"{self.index + 1}/{len(self.items)}    {' · '.join(item['sessions'])}    {item['id'][:12]}")
+        hint = "    预填框待确认，请核对整图并补框或撤销" if self.boxes else ""
+        self.status.set(f"{self.index + 1}/{len(self.items)}    {' · '.join(item['sessions'])}    {item['id'][:12]}{hint}")
         self.resize()
 
     def resize(self, _event=None):
@@ -181,8 +209,9 @@ class Reviewer:
 
     def discard(self):
         from tkinter import messagebox
-        return not self.boxes or messagebox.askyesno("放弃当前画面的未保存标注？",
-                                                     "此图将继续保留在待审核队列中。", parent=self.root)
+        if not self.boxes or self.boxes == self.items[self.index].get("draft"):
+            return True
+        return messagebox.askyesno("放弃当前画面的未保存标注？", "此图将继续保留在待审核队列中。", parent=self.root)
 
     def skip(self):
         if self.discard():
@@ -201,11 +230,13 @@ def main():
     parser = argparse.ArgumentParser(description="逐图标注本地待审核的截图。")
     parser.add_argument("--data", required=True, type=Path)
     parser.add_argument("--limit", type=int, default=40, help="每次打开的最大样本数")
+    parser.add_argument("--suggestions", type=Path, help="仅审核 triage.py 生成的候选列表，加载可撤销的预填框")
     args = parser.parse_args()
     try:
-        queue = dataset.overview(args.data, pending=True, limit=args.limit)
-        if not queue["items"]:
-            print("待审核队列为空。")
+        items = (suggested_queue(args.data, args.suggestions, args.limit) if args.suggestions
+                 else dataset.overview(args.data, pending=True, limit=args.limit)["items"])
+        if not items:
+            print("本次审核范围内没有待审截图。")
             return 0
         names = dataset.class_names()
         import tkinter as tk
@@ -214,7 +245,7 @@ def main():
         except tk.TclError as error:
             print(f"无法打开本地图形界面。请使用 dataset.py annotate。{error}", file=sys.stderr)
             return 2
-        app = Reviewer(root, args.data, queue["items"], names)
+        app = Reviewer(root, args.data, items, names)
         if app.failure is None:
             root.mainloop()
         if app.failure is not None:
@@ -222,7 +253,7 @@ def main():
             return 2
         print(f"本次已审核 {app.completed} 张。")
         return 0
-    except (ImportError, OSError, ValueError, sqlite3.Error) as error:
+    except (ImportError, OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
         print(str(error), file=sys.stderr)
         return 2
 
