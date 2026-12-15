@@ -35,7 +35,12 @@ export function resizeViewport(image, width) {
   return { width, height, data };
 }
 
-export function createTabObserver(tab, verify) {
+export async function compressViewport(image, quality = 88) {
+  const { default: codec } = await import('jpeg-js');
+  return codec.encode(image, quality).data;
+}
+
+export function createTabObserver(tab, verify, { captureViewport } = {}) {
   if (typeof tab?.getAXStateAndScreenshot !== 'function' || typeof verify !== 'function') {
     throw new TypeError('需要游戏标签页及当前登录、遮挡、账号和周期的核验函数。');
   }
@@ -43,7 +48,9 @@ export function createTabObserver(tab, verify) {
     // A capture requested before a click can arrive after it. Date the request,
     // so buffered images and slow captures cannot renew their own lifetime.
     const capturedAt = Date.now();
-    const { state, screenshot } = await tab.getAXStateAndScreenshot({ emit: false, disableDiffing: true });
+    const { state, screenshot } = captureViewport
+      ? await captureViewport(preferredWidth)
+      : await tab.getAXStateAndScreenshot({ emit: false, disableDiffing: true });
     const evidence = await verify(state, capturedAt);
     if (evidence?.auth !== 'ready' || evidence.blocker !== 'none' || evidence.screenVerified === false) {
       return { observation: evidence };
@@ -63,8 +70,7 @@ export function createTabObserver(tab, verify) {
       originals.set(frame, { bytes, pixels: new WeakRef(image) });
       return frame;
     }
-    const { default: codec } = await import('jpeg-js');
-    const jpeg = codec.encode(resizeViewport(image, preferredWidth), 88).data;
+    const jpeg = await compressViewport(resizeViewport(image, preferredWidth));
     return { jpeg, observation };
   };
 }

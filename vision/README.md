@@ -1,12 +1,13 @@
 # 视觉模型安装与本地训练
 
-基础工作流可直接使用规则识别。需要视觉辅助时，可安装两款已训练的检测器，也可以用自己的压缩截图训练。截图、逐图标注和训练报告保存在本机。
+基础工作流可直接使用规则识别。需要视觉辅助时，可安装三款已训练的检测器，也可以用自己的压缩截图训练。截图、逐图标注和训练报告保存在本机。
 
 | 模型 | 用途 | 获取方式 |
 | --- | --- | --- |
 | [差分宇宙目标检测器](#差分宇宙目标检测) | 在本机 Python 进程中识别门、敌人、宝箱和交互实体，辅助导航 | 安装发布权重或本机训练 |
 | [星琼图标检测器](#预筛待审核截图) | 离线筛选待审核的奖励截图 | 安装发布权重或本机训练 |
 | [界面分类器](#离线界面分类) | 由 Node.js 读取，辅助复核页面类型 | 导出包包含逐张训练特征，需本机训练并保留在本机 |
+| [通用界面检测器](#通用界面区域检测) | 复核任务、交互、遮挡和开拓力设置 | 安装发布权重或本机训练，按需开启 |
 
 ## 首次设置
 
@@ -46,9 +47,10 @@ python="$vision_home/venv/bin/python"
 
 ### 发布权重与本机设置
 
-安装器从 [GitHub Release v0.2.0](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.2.0) 下载两个 `.npz` 文件，并逐个核对 SHA-256。文件只含聚合后的模型参数，不含逐张训练特征。两款 YOLO 模型沿用上游 AGPL-3.0 许可，项目原创代码采用 MIT 许可。详见[模型说明](../docs/models.md)。
+安装器从 [GitHub Release v0.3.0](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.3.0) 下载三个 `.npz` 文件，并逐个核对 SHA-256。升级时会复用校验通过的 v0.2.0 权重。文件只含聚合后的模型参数，不含逐张训练特征。三款 YOLO 模型沿用上游 AGPL-3.0 许可，项目原创代码采用 MIT 许可。详见[模型说明](../docs/models.md)。
 
 - **差分宇宙**　没有选定本机模型时，安装器写入 `.local/du/model.json`，并将 `.local/profile.json` 的 `duObjectAssist` 设为 `true`。已有模型选择时，保留原选择和开关。重新建立游戏会话后，调用 `await game.prepareDuDetector()` 检查返回值的 `status` 字段。值为 `ready` 时可用。需要关闭时将 `duObjectAssist` 设为 `false` 并重建会话。
+- **通用界面**　安装器在 `.local/ui/model.json` 缺失时写入发布模型指针，保留已有选择。要启用检测，可将 `.local/profile.json` 中的 `uiObjectAssist` 设为 `true`，也可仅在 Windows 分身的 `.local/native/features.json` 中开启。见[接入说明](../automation/README.md#通用界面检测)。
 - **星琼图标**　`vision/triage.py` 优先使用 `last-completed.json` 指向的本机实验。仅当该文件不存在时才使用已安装的发布权重。预筛结果供本地审核使用，实际到账仍由游戏回执确认。
 
 ## 在游戏任务结束时使用
@@ -207,6 +209,113 @@ const state = await readActivity(gameTab);
 & $python -m unittest discover -s vision
 node --test vision/capture.test.mjs
 ```
+
+## 通用界面区域检测
+
+[当前版本](ui_signals.py)共有 11 类。训练、回放和本机选定相互分开。模型只处理压缩游戏整帧。工作流用[只读证据](../automation/ui-signals.mjs)定位候选，再经过键帽、颜色、位置、遮挡和[独立数字识别](../automation/ui-amounts.mjs)复核。
+
+| 范围 | 类别及标注原则 |
+| --- | --- |
+| 任务与导航 | `mission_tracker` 标左侧追踪区域，`objective_marker` 只标场景内蓝色菱形，排除小地图。距离标签紧随标记单独读取，无法稳定辨认就留空 |
+| 交互 | `interaction_prompt` 标含 F 键的完整提示，单独核对键帽和提示词 |
+| 红点与遮挡 | `notice_dot` 标 HUD 顶部或小地图区域提示点，`modal_dialog` 标中央对话框，`reward_overlay` 标奖励浮层。遮挡时不标被盖住的背景按钮 |
+| 体力与批次 | 左右成对标 `reserve_counter` 与 `power_counter`。用 `action_pill` 标亮色宽按钮外形，用 `power_quote` 标其中的体力图标与总价，用 `run_selector` 标次数和滑条。抽取、商店标价不属于体力报价 |
+
+### 审核和训练
+
+清单采用 JSON 数组。每项含相对数据根目录的 `file`、采集组 `group`、可选 `scene` 和 `boxes`。每个框为 `[类别, 左, 上, 右, 下]`，使用原 JPEG 的归一化坐标。核对所有类别后，无目标的整帧也应保留，使用空数组。确保同一场次使用相同组名。另留一批从未参加训练和选模的场次用于复测。
+
+```powershell
+$visionHome = if ($env:STAR_RAIL_VISION_HOME) { $env:STAR_RAIL_VISION_HOME } else { Join-Path $env:LOCALAPPDATA 'StarRailVision' }
+$python = Join-Path $visionHome 'venv/Scripts/python.exe'
+$root = Join-Path $visionHome 'data'
+$ui = Join-Path $visionHome 'ui-lab/my-ui'
+& $python vision/ui_signals.py snapshot .local/ui/dev.json --root $root --val validation-session --out "$ui/source"
+& $python vision/ui_augment.py "$ui/source" --out "$ui/snapshot" --markers 112 --dialogs 32 --seed 47
+& $python vision/train.py --data "$ui/snapshot/data.yaml" --weights "$visionHome/base/yolo11n.pt" --imgsz 896 --epochs 48 --batch 8 --workers 0 --device 0 --confidence 0.35 --output "$ui/run"
+& $python vision/ui_signals.py evaluate .local/ui/audit.json --root $root --run "$ui/run" --device 0 --out "$ui/evaluation"
+& $python vision/ui_signals.py pin --home "$visionHome" --run "$ui/run" --out .local/ui/model.json
+node vision/replay-ui.mjs --frames .local/ui/audit.json --root "$root" --evaluation "$ui/evaluation" --model .local/ui/model.json
+```
+
+将会话占位符改成清单内真实组名。无 CUDA 时用 `--device cpu`。增强可选，仅对训练组做标记和弹窗合成，清单保留来源哈希。省略增强时直接训练 `source/data.yaml`。复测检查训练和验证快照、场次、整帧哈希及近重复缩略图。复测结果已用于调参的批次只能算回归。部分标注时，在每一行给出相同的 `review_classes` 数组，只汇报这些类别，不得将这批标注作为完整训练数据。
+
+`pin` 只创建新指针，核对本地实验、11 类顺序与 SHA-256。只选用自己信任的本机训练产物。既有配置不会被替换。比较其他实验时用不同的指针文件并传入 `--model`。已装本机界面分类器时，回放可加 `--screen .local/vision/screen-model.bin`。若手工复核了数字，可在每帧提供 `amounts`，字段包括 `power`、`capacity`、`reserve`、`quote`、`runs`、`maximum`。整数表示画面实值，`null` 表示确认未出现，省略表示未审核。按[接入说明](../automation/README.md#通用界面检测)开启只读识别。
+
+### 已有本地参数包
+
+使用 `-Models` 安装后可跳过本节。只下载了[界面参数包](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.3.0/ui-yolo11n.npz)时，可离线创建新的本机指针。先把包放到本机 `.local/ui/` 下。若已有指针，给 `--out` 另选新文件并通过 `uiModelFile` 在单次会话中复测。导入不会改动任何开关。
+
+```powershell
+& $python vision/release_models.py import-ui .local/ui/ui-yolo11n.npz --out .local/ui/model.json
+```
+
+[校验清单与复现方式](../docs/models.md#本地界面参数包)。离线导入与安装器使用同一份校验值。
+
+### 在日常采样后预标
+
+启用 `captureTraining` 后，保留已核对且压缩过的整帧。采样键区分新的方向、键帽和弹窗，忽略坐标抖动与实际距离。复用正常归档的 `collect`，再为新会话生成待审核拼图。
+
+```powershell
+& $python vision/task.py collect --session $session
+$cache = Join-Path $visionHome 'ui-lab/preview-cache'
+$review = Join-Path $ui ("review-" + $session + "-" + [guid]::NewGuid().ToString('N'))
+& $python vision/ui_signals.py suggest --root $root --run "$ui/run" --session $session --out $review --cache $cache --device 0
+```
+
+`$session` 使用本次采样会话名。先看 `preview-*.jpg` 和 `proposals.json` 的类别顺序，再查看候选整帧，核对漏检、误报及没有任何候选的负例。逐帧改正 `review.json` 的框并将已审核行设为 `reviewed: true`。含未核实行或图片已变化的清单会被拒绝。默认每批至多 60 帧，可用 `--limit` 调到 500。此步骤不改变运行中的模型，也不混入星琼图标训练集。
+
+已安装发布权重时，可把 `--run "$ui/run"` 换成 `--pack "$visionHome/pretrained/v0.3.0/ui-yolo11n.npz"`。在其他应用占用显卡时可用 `--device cpu`。同一设备可反复指定同一个本地 `--cache` 目录，每次换一个全新的 `--out`，保留此前已审核文件。
+
+缓存按模型校验值、输入尺寸、设备、类别、预测设置和 JPEG 内容区分。空检测也能复用。全部命中时仍检查权重并生成新拼图，跳过推理引擎初始化。缓存不带审核状态，损坏或不完整的条目会重新推理。实测 CPU 预标 58 帧，全量重算耗时 8.16 秒，命中 57 帧时 5.08 秒，全部命中时 0.85 秒，包含 Python 启动和输出拼图。三次的 118 个候选框文件校验值相同。
+
+### 11 类回放结果
+
+YOLO11n，输入 896，351 张训练原图加 144 张训练组合成图，31 张验证图。另有 213 张中英文回归图，未参与梯度训练，参与过规则调整与标注复核。按 IoU 0.5 一对一匹配。原模型统一阈值 0.35 时，菱形检出 8/11，额外 1 个，中央弹窗检出 4/4，额外 4 个。按类别调整阈值并核对颜色、布局后，追踪栏 23/23、菱形 11/11、交互条 34/34、弹窗 4/4、奖励浮层 25/25、红点 227/227，另有 1 个红点误报。副本报价框 28/28，次数条 17/17。另取 70 张不同页面复核 7 个类别，13 个标注中命中 11 个，遗漏同一张过渡帧的报价和次数条。两个批次分开报告。
+
+同一批 213 张 JPEG 轮换运行三种配置，均开启同一个本机界面分类器，预热后每次只扫描一帧。每组有 23 次 `next: review`、58 次回图请求，界面类型保持一致。
+
+| 配置 | 目标检测调用 | 整帧回图 | 复核 JPEG 总字节 | 中位耗时 | P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 原流程 | 0 | 23 | 4,439,671 | 36.21 ms | 53.44 ms |
+| 按需检测 | 94 | 9 | 2,980,031 | 41.15 ms | 76.04 ms |
+| 强制检测 | 213 | 9 | 2,980,031 | 56.86 ms | 80.91 ms |
+
+按需模式少回传 14 张整帧，复核字节减少 32.9%，扫描中位耗时增加 4.94 毫秒。回放未测到实际人工接管次数。上表为本机 GPU 和原始参数。另用可移植参数包复测，GPU、CPU 的识别结果和回图量一致，按需扫描中位耗时分别为 40.53 和 39.53 毫秒，P95 为 78.31 和 92.65 毫秒。仅 CPU 上独立测量检测器，中位数 26.29 毫秒，P95 为 35.72 毫秒。
+
+数字复核中，后备 38/38、普通余额和上限 38/38、报价 28/28、次数和上限 17/17 读对。将这 38 张压缩图分别变换为 880×495、960×540、1280×720、1366×600、1024×768，居中补边后复测。后备 190/190、普通 182/190、报价 140/140、次数 80/85 读对，其余留空。15 张本地原生 1920×1080 历史图中核对了 12 组余额、8 个报价、6 个次数，未出现误读或漏读。这两组参与过小字采样调校，实际界面重排需要重新验证。
+
+本地客户端另取同一金色追踪场景的实际压缩帧。在 880、960、1120、1200、1280、1600、1920 七种采集宽度下都读到金色追踪、7 个红点、零个蓝色目标。该次未操作画面，见[只读记录](../docs/lumine2-plan.md#本地客户端只读验证)。
+
+### 早期三类离线实验
+
+[`ui_review.py`](ui_review.py) 是独立的离线实验。可从已经压缩的完整截图中提出两类局部图，分别用于读体力和看清宽按钮上的内容。输出只含区域和文件名，标记为 `readOnly`。权重不自动接入游戏，数值、控件含义和是否授权交给后续识别与核验。
+
+用首节创建的环境和自己的 JPEG 运行。标注清单是 JSON 数组。每张图提供 `file`（相对数据根目录）、`group`（采集场次）、可选 `scene` 和经人工核对的 `boxes`。每个框依次写类别、左、上、右、下，坐标按整帧宽高归一化。普通与后备体力必须成对，左边是 `reserve_counter`，右边是 `power_counter`。`action_pill` 包含下半屏宽而亮的填色按钮，排除任务卡小按钮、描边和暗色禁用项。空数组表示已审核的负样本。
+
+```powershell
+$ui = Join-Path $visionHome 'ui-lab/new-experiment'
+$root = Join-Path $visionHome 'data'
+& $python vision/ui_review.py snapshot .local/ui/dev.json --root $root --val validation-session --out "$ui/snapshot"
+& $python vision/train.py --data "$ui/snapshot/data.yaml" --output "$ui/run" --weights "$visionHome/base/yolo11n.pt" --imgsz 512 --epochs 30 --batch 4 --confidence 0.35 --device cpu
+& $python vision/ui_review.py evaluate --run "$ui/run" --root $root --test .local/ui/heldout.json --out "$ui/heldout" --crops
+& $python vision/ui_review.py suggest --run "$ui/run" --image .local/native/preview.jpg --out "$ui/review-01"
+```
+
+`--val` 填开发清单里的实际组名，可多次传入。完整保留另一场采集作独立测试。每次输出到新目录。仅使用自己信任的本地训练记录与权重。评测检查文件哈希、类别顺序、开发快照，并拒绝与开发集完全重复或缩略图过于相似的测试帧。相同玩法仍可能有近似布局，应按设备、时间和页面分组看结果。
+
+### 首轮结果
+
+英文开发集去重后含 106 张训练图、49 张验证图。随后用 45 张留出图调试几何和亮度筛选，再以独立采集的 53 张简中本地客户端截图测试。置信度 0.35，IoU 0.5。
+
+| 目标 | 原始检出 | 额外检测 | 筛选和扩边后完整覆盖 |
+| --- | ---: | ---: | ---: |
+| 后备与普通体力 | 30 / 30 | 0 | 15 / 15 对 |
+| 宽按钮 | 31 / 31 | 14 | 31 / 31 |
+
+原始框在 42 / 53 张图上完全匹配，误检主要来自实训卡。筛选后本批没有额外裁图。体力裁图的 JPEG 合计 53,261 字节，对应 15 张整帧共 2,204,769 字节。单线程 CPU 两次测试的热推理中位数约 29–30 毫秒，首次预测约 1.3 秒，均不含 Python 启动和权重加载。样本集中在同一客户端与布局。指标衡量区域覆盖，不衡量数字正确率或实际减少的接管次数。
+
+三类权重只供旧实验复现，不能用作当前 11 类模型。对付费提示、登录异常和资源来源保留独立核验。
 
 ## 迁入已有人工标注
 

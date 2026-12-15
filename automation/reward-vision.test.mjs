@@ -71,6 +71,27 @@ test('receipt requires its own close hint and reads count only under the matchin
   assert.equal(recognizeRewardPage(image), null);
 });
 
+test('Chinese supply and item receipts require matching text and the correct icon', () => {
+  const claim = fixture();
+  claim.draw(rewardPatches.supplyTitleZh);
+  claim.draw(rewardPatches.supplySeal);
+  assert.equal(recognizeRewardPage(claim.image), null);
+  claim.draw(rewardPatches.supplyPromptZh);
+  assert.equal(recognizeRewardPage(claim.image)?.phase, 'claimable');
+  claim.draw(rewardPatches.supplyIcon);
+  claim.number(90, 560, 350);
+  assert.equal(recognizeRewardPage(claim.image)?.jadeAmount, 90);
+  const receipt = fixture();
+  receipt.draw(rewardPatches.itemsTitleZh);
+  receipt.draw(rewardPatches.closePrompt);
+  assert.equal(recognizeRewardPage(receipt.image), null);
+  receipt.draw(rewardPatches.closePromptZh);
+  assert.equal(recognizeRewardPage(receipt.image)?.jadeAmount, null);
+  receipt.draw(rewardPatches.jadeIcon);
+  receipt.number(40, 396, 345);
+  assert.equal(recognizeRewardPage(receipt.image)?.jadeAmount, 40);
+});
+
 test('a partly faded title cannot authorize closing an otherwise readable receipt', () => {
   const { image, draw, number } = fixture();
   draw({ ...rewardPatches.itemsTitle, y: 102 }, 0.62);

@@ -23,8 +23,11 @@ node_modules/
 __pycache__/
 *.py[cod]
 .venv/
+.venv-windows/
 venv/
 *.pt
+*.safetensors
+*.safetensors.part
 *.onnx
 *.engine
 screen-model.bin

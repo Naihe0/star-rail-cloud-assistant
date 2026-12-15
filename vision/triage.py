@@ -48,7 +48,7 @@ def pending_rows(data, heldout, session):
 
 def checkpoint(home):
     if not (home / "last-completed.json").exists():
-        path = release_models.weights_path(home, "jade")
+        path = release_models.installed_path(home, "jade")
         if not path.is_file():
             raise FileNotFoundError("请先训练本机星琼检测器或安装可选发布权重。")
         spec = release_models.MODELS["jade"]

@@ -79,6 +79,20 @@ test('two fresh results bind one Exit to the second capture, then wait for a kno
   assert.equal(r.stats.repeats, 1);
 });
 
+test('alternating unknown and recognized results stop after three failed confirmations', async () => {
+  const incomplete = image('unknown');
+  const result = await replay([incomplete, win, incomplete, win, incomplete, win, incomplete]);
+  assert.equal(result.mode, 'agent');
+  assert.equal(result.stats.unconfirmedResults, 3);
+  assert.equal(result.stats.observations, 7);
+  assert.deepEqual(result.saved, []);
+  assert.deepEqual(result.clicks, []);
+  const transient = await replay([win, incomplete, win, confirmation, field]);
+  assert.equal(transient.mode, 'done');
+  assert.equal(transient.stats.unconfirmedResults, 1);
+  assert.equal(transient.clicks.length, 1);
+});
+
 test('a verified entry tolerates a bounded load animation, never an intervening blocker', async () => {
   const load = Array.from({ length: 6 }, (_, i) => image('unknown', i % 3));
   const opts = { verifiedBattleEntry: true };

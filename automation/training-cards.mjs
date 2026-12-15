@@ -1,4 +1,5 @@
 import { cardTemplates } from './training-cards-templates.mjs';
+import { zhCardTemplates } from './training-cards-zh.mjs';
 import { readCardCompletion } from './card-progress.mjs';
 
 // Geometry is in the same reference space as the verified Daily Training
@@ -129,7 +130,7 @@ function arrowSignature(layout, left) {
   return textSignature(layout, left + 38, 471, 23, 20, 'darkText');
 }
 
-const templates = Object.fromEntries(Object.entries(cardTemplates).map(([group, entries]) => [group,
+const templates = Object.fromEntries(Object.entries({ ...cardTemplates, ...zhCardTemplates }).map(([group, entries]) => [group,
   Object.entries(entries).map(([id, { w, h, compact }]) => {
     const packed = Buffer.from(compact, 'base64');
     const bins = new Float32Array(packed.length * 2);
@@ -157,21 +158,31 @@ export function recognizeTrainingCards(layout) {
     edges.every((x, i) => Math.abs(x - first - i * cardPitch) < 4);
 
   for (const left of edges) {
-    const id = matchText(titleSignature(layout, left), templates.titles, 0.74);
+    const title = titleSignature(layout, left);
+    const en = matchText(title, templates.titles, 0.74);
+    const zh = matchText(title, templates.titlesZh, 0.74);
+    const id = en && zh ? undefined : en ?? zh;
     if (!id) { complete = false; continue; }
     if (visibleIds.has(id)) return { cards: [], targets: [], complete: false };
     visibleIds.add(id);
     const style = buttonStyle(layout, left);
-    const taskComplete = readCardCompletion(layout, left, id);
+    const taskComplete = readCardCompletion(layout, left, id, zh ? 'zh' : 'en');
     const word = style && buttonSignature(layout, left, style);
-    let label = style && matchText(word, templates[style], 0.73);
+    let label = style && matchText(word, templates[zh ? style + 'Zh' : style], 0.73);
     let arrow;
     if (style === 'gold' || style === 'white') {
       arrow = matchText(arrowSignature(layout, left), templates.arrows, 0.72);
+      // A narrow two-character label can lose a column during resampling.
+      // Only accept the second descriptor with independent arrow evidence.
+      if (zh && !label && arrow === (style === 'gold' ? 'receiveArrow' : 'goArrow')) {
+        const variants = templates[style + 'ZhSmall'];
+        const same = variants.some(ref => matchText(word, [ref], .79));
+        if (same) label = style === 'gold' ? 'claim' : 'go';
+      }
       if (style === 'gold' && arrow !== 'receiveArrow') label = undefined;
       // The pointer may cover the short Go word. The incomplete progress
       // and the distinct white navigation arrow independently agree here.
-      if (style === 'white' && !label && arrow === 'goArrow' && taskComplete === false &&
+      if (en && style === 'white' && !label && arrow === 'goArrow' && taskComplete === false &&
           word && word.w >= 12 && word.w <= 22 && word.h >= 8 && word.h <= 14) label = 'go';
     }
     const status = states[label];

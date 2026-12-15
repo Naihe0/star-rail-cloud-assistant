@@ -2,7 +2,9 @@
 
 让能操作浏览器的 Agent 在《云·星穹铁道》里执行每日实训、刷取开拓力、差分宇宙和货币战争。Agent 绑定已登录的游戏标签页，脚本读取当前画面、执行一次动作，再用新画面核对结果。命令行也能独立运行离线回放、查询游戏资料、测试识别逻辑。
 
-[v0.2.0 发布说明和可选模型](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.2.0) · [模型用途与验证结果](docs/models.md)
+[v0.3.0 发布说明和可选模型](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.3.0) · [模型用途与验证结果](docs/models.md)
+
+当前源码还提供 [Windows 本地分身](native/README.md)，已实测简中每日实训、遗器和花萼。游戏在单独的子会话内运行，启动时需要用户处理一次 Windows 提权提示。[通用界面 YOLO](vision/README.md#通用界面区域检测)可给任务导航、交互提示、弹窗与体力设置提供局部图和数字复核。[Lumine 2](native/lumine/README.md)仅供本地分身按需测试短距离导航。浏览器流程不启动它。
 
 ## 第一次使用
 
@@ -28,13 +30,15 @@ node automation/replay.mjs automation/sample-daily.json
 
 ### 可选的 YOLO 视觉辅助
 
-默认安装只用规则，不需要 Python 或独立显卡。在 Windows 准备好 Python 3.12 并完成基础设置后，可在 PowerShell 运行以下命令安装 CPU 环境与两款检测器。
+默认安装只用规则，不需要 Python 或独立显卡。在 Windows 准备好 Python 3.12 并完成基础设置后，可在 PowerShell 运行以下命令安装 CPU 环境与三款检测器。
 
 ```powershell
 .\vision\setup.ps1 -Cpu -Models
 ```
 
-首次安装会启用差分宇宙目标检测。另一款模型用于离线预筛星琼图标。已有本机模型选择会保留。GPU、Linux、macOS 和手动设置见[安装说明](vision/README.md#首次设置)。模型启动失败时仍可用规则继续游戏。此版本未接入 Lumine 2。
+首次安装会启用差分宇宙目标检测。星琼图标模型用于离线筛图。要启用新加入的 11 类界面检测器，请在 `.local/profile.json` 中将 `uiObjectAssist` 设为 `true`。只在 Windows 分身使用时，可单独设置 `.local/native/features.json`。已有模型选择和开关会保留。
+
+GPU、Linux、macOS 和手动设置见[安装说明](vision/README.md#首次设置)。模型启动失败时仍可用规则继续游戏。Lumine 2 另行安装。
 
 ## 让 Agent 开始
 
@@ -43,7 +47,7 @@ node automation/replay.mjs automation/sample-daily.json
 | 入口 | 当前覆盖 |
 | --- | --- |
 | [切页与局部复核](automation/README.md#切页与局部复核) | 等待目标页并过滤过渡帧。读取周积分档位、旅程奖励、交互提示与部分策略卡，按需回传压缩局部图。 |
-| 每日实训与开拓力 | 连续领取英文实训页任务卡、五档和免费补给，按回执核对金额。识别派遣、自动战斗和遗器结算。按授权执行关卡入场。 |
+| 每日实训与开拓力 | 识别英文和部分简中任务卡、五档、免费补给、派遣和结算。按回执核对金额，按授权执行关卡入场。 |
 | 差分／模拟宇宙 | 核对存档与目标、饰品提取、事件和机台导航。英文版《乐园漫记》可用 `game.runDuRooms` 串联部分房型的开箱、战斗、免费选项评分和出口导航。 |
 | 货币战争 | 已适配的赛季可续局、开战和领指定奖励。Agent 选择阵容、投资及路线。 |
 | 限时活动与冒险 | Agent 按任务与当前画面推进，遇到已覆盖的流程复用脚本。 |

@@ -65,6 +65,13 @@ test('Currency Wars preparation and intermediate victory are read-only handoffs'
   assert.equal(inspectBattleFrame(frame(['completed', 'continueChallenge'])), null);
 });
 
+test('Chinese relic results confirm victory and reward type before exposing Exit', () => {
+  const labels = ['exitZh', 'repeatZh', 'lineupZh', 'relicSettingsZh', 'conversionZh', 'victoryZh'];
+  assert.deepEqual(inspectBattleFrame(frame(labels, { pad: 61 })),
+    { kind: 'battleResult', family: 'relic', victory: true, exit: [389, 447] });
+  for (const missing of labels) assert.equal(inspectBattleFrame(frame(labels.filter(n => n !== missing))), null, missing);
+});
+
 test('incomplete inputs, black frames and small crops have no evidence', () => {
   for (const image of [undefined, {}, { width: 880, height: 495, data: [] }, frame([]),
     { width: 300, height: 200, data: new Uint8Array(300 * 200 * 4) }]) {

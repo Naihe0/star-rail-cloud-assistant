@@ -24,8 +24,9 @@ export function inspectCalyxResult(rgba, sharedCanvas) {
 
   // Exit and One More Time also occur on relic and planar results. Require
   // the cycle count label, outstanding build requirements and team toggle.
-  if (visible('exit') && visible('repeat') && visible('cycle') && visible('build') &&
-      visible('lineup') && visible('completed', 0, 0.84)) {
+  if (['', 'Zh'].some(lang => visible('exit' + lang) && visible('repeat' + lang) &&
+      visible('cycle' + lang) && visible('build' + lang) && visible('lineup' + lang) &&
+      visible('completed' + lang, 0, 0.84))) {
     return { kind: 'battleResult', family: 'calyx', victory: true };
   }
 

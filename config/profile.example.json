@@ -4,6 +4,7 @@
   "preferredStageKinds": [],
   "captureTraining": false,
   "screenAssist": false,
+  "uiObjectAssist": false,
   "duObjectAssist": false,
   "duStrategyMode": "hybrid"
 }

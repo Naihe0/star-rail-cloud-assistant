@@ -31,6 +31,12 @@ test('Calyx needs the cycle and build labels beyond ordinary battle controls', (
   assert.equal(inspect(['completed', 'exit', 'repeat', 'lineup']), null);
 });
 
+test('Chinese calyx results require six labels including the cycle counter', () => {
+  const names = ['completedZh', 'exitZh', 'repeatZh', 'lineupZh', 'cycleZh', 'buildZh'];
+  assert.deepEqual(inspect(names), { kind: 'battleResult', family: 'calyx', victory: true });
+  for (const missing of names) assert.equal(inspect(names.filter(n => n !== missing)), null, missing);
+});
+
 test('single Exit and Next Challenge layouts never count as Calyx', () => {
   const result = { kind: 'battleResult', family: 'challenge', victory: true };
   const shifted = { completed: 40 };

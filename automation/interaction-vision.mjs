@@ -25,6 +25,11 @@ function visible(canvas, id, min, radius) {
   return false;
 }
 
+// The keycap alone does not identify an object or a universe room.
+export function hasInteractionKey(canvas, min = .82) {
+  return visible(canvas, 'promptKey', min, 2) || visible(canvas, 'eventKey', min, 2);
+}
+
 // Read-only evidence for an unfamiliar layout. Both HUD anchors are required:
 // ordinary world chests can have the very same F + Precious Treasure strip.
 // A label identifies the text only (both picture colors say Occurrence). The
@@ -37,7 +42,7 @@ export function inspectInteractionFrame(rgba, sharedCanvas, { includeRoom = fals
   if (!canvas || !visible(canvas, 'hudExit', 0.82, 1) || !visible(canvas, 'hudIndex', 0.82, 1)) return null;
 
   let prompt = null;
-  if (visible(canvas, 'promptKey', 0.82, 2) || visible(canvas, 'eventKey', 0.82, 2)) {
+  if (hasInteractionKey(canvas)) {
     const matches = Object.keys(prompts).filter(kind => visible(canvas, prompts[kind], 0.84, 2));
     // An unknown or conflicting prompt can belong to a different nearby object.
     if (matches.length !== 1) return null;

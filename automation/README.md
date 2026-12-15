@@ -1,5 +1,7 @@
 # 实机接入
 
+本地 Windows 客户端先看[子会话启动、预览和收尾](../native/README.md)。本页的工作流同时供两种入口调用。浏览器使用标签页坐标，本地使用子会话游戏客户区坐标，识别用的 JPEG 可以更小。
+
 ## 连接到已经打开的游戏标签页
 
 1. 在项目根目录运行 `node setup.mjs`。已初始化的检出用 `node setup.mjs --entry` 查看导入语句，运行目录可以含空格或非 ASCII 字符。
@@ -76,6 +78,32 @@ nodeRepl.write([result.mode, result.next, result.actions, result.stats]);
 3. 仍未确认时查看 `next`、`reason` 和复核图。调用过模型时，`stats.assist` 分别记录推理次数 `calls`、高分建议数 `suggestions`、规则复核命中数 `confirmed`、推理异常数 `errors` 和额外战斗观察数 `extraPolls`（发生时才有）。没有该字段时按零处理。
 
 观察器和工作流使用同一份未缩放的 JPEG 时，脚本可复用本次观察已解码的像素。此优化与模型开关独立。复用前先核验会话、时效和原图字节，每帧限一次。缩放后重新编码的 JPEG 仍按最终文件解码。
+
+### 通用界面检测
+
+按[训练与选定说明](../vision/README.md#通用界面区域检测)准备好模型。共享配置 `uiObjectAssist` 默认关闭。只给 Windows 分身启用时，在 `.local/native/features.json` 设置，保留浏览器配置。会话按需加载，长会话建议在取帧前预热。
+
+```js
+try {
+  const status = await game.prepareUiDetector()
+  const result = await game.scan({ sessionId, cycleId, observe, scope: 'story', onReview })
+  const evidence = result.view?.ui
+  // status.status、result.stats.ui 和 evidence 仅用于本帧复核。
+} finally {
+  await game.closeUiDetector()
+}
+```
+
+已启用的会话默认只在最后一张已核实的未匹配画面、场景、任务、交互或副本设置页检测。传 `uiObjectAssist: false` 跳过本次检测，传 `true` 强制检查已知页，适合对照测试。传 `reviewUi: true` 可额外查看已认识的场景或交互局部图。检测器不可用时保留规则。直接复核已获准的压缩图可用 `await game.inspectUiObjects(jpeg)`。
+
+| 本帧信息 | 用法 |
+| --- | --- |
+| `view.ui.covered` | 弹窗会遮住后台候选，先核对弹窗。没有识别到遮挡也要检查真实画面 |
+| `trackerTone`、`markerCount`、`objects` | 查看任务栏颜色、菱形位置、`direction` 和可读的 `meters`。距离模糊时返回 `null`。标记丢失时先换视角或复核快捷导航 |
+| `hasKey`、`notice_dot` | 键位和红点仅提示复核区域，目标名称、可操作性和奖励另查 |
+| `amounts` | `reserve.value`、`power.value`、`power.capacity`、`quote.value`、`runs.value` 和 `runs.maximum` 均可缺失。缺失表示未读清，不能当成零。相似度不代表正确概率 |
+
+所有 `box` 均以压缩整帧归一化，`region` 是该 JPEG 的像素区域。不得作为点击坐标或用来补全 `daily` 授权。界面模型只辅助定位，未确认的页面仍会请求复核。`stats.ui.calls` 统计成功推理次数，`stats.reviews` 统计实际回传压缩图的次数。
 
 ## 切页与局部复核
 
@@ -258,4 +286,4 @@ node automation/content/query.mjs --overview
 node automation/replay-training-page.mjs --help
 ```
 
-实机凭证保存至 `.local/receipts/<会话>/`。设 `captureTraining: true` 后，`game.record` 会复用观察器已取得的整幅 JPEG；需要自定义训练路径时可传 `openGameSession(gameTab, { trainingHome })`。同一会话、同一画面状态复用状态键，变动的列表、档位和到账弹窗分别记录。复核与离线训练见[视觉训练说明](../vision/README.md)。
+实机凭证保存至 `.local/receipts/<会话>/`。设 `captureTraining: true` 后，`game.record` 会复用观察器已取得的整幅 JPEG。需要自定义训练路径时可传 `openGameSession(gameTab, { trainingHome })`。对照测试可在创建会话时传 `captureTraining: false`，保留个人配置。分身默认在本机日期后加 `-native`，分身回放始终关闭采样。同一会话、同一画面状态复用状态键，变动的列表、档位和到账弹窗分别记录。复核与离线训练见[视觉训练说明](../vision/README.md)。

@@ -5,7 +5,7 @@ import {
   assignmentCloseAt, assignmentItems, matchesAssignmentReceipt, recognizeAssignmentPage,
 } from './assignment-vision.mjs';
 
-function panel() {
+function panel(suffix = '') {
   const image = { width: 1280, height: 630, data: new Uint8Array(1280 * 630 * 4).fill(48) };
   function fill(x, y, width, height, color) {
     for (let dy = 0; dy < height; dy++) {
@@ -22,12 +22,12 @@ function panel() {
       }
     }
   }
-  draw(assignmentPatches.title);
-  draw(assignmentPatches.activeSlots);
-  draw(assignmentPatches.rewardHeading);
+  draw(assignmentPatches['title' + suffix]);
+  draw(assignmentPatches['activeSlots' + suffix]);
+  draw(assignmentPatches['rewardHeading' + suffix]);
   function claimButton() {
     fill(748, 521, 252, 41, [255, 202, 79, 255]);
-    const patch = assignmentPatches.claimLabel;
+    const patch = assignmentPatches['claimLabel' + suffix];
     for (const [j, row] of patch.rows.entries()) {
       for (let i = 0; i < row.length; i++) {
         const value = parseInt(row[i], 16) * 17;
@@ -37,6 +37,20 @@ function panel() {
   }
   return { image, fill, draw, claimButton };
 }
+
+test('Chinese assignments distinguish ready and empty states without inferring a receipt', () => {
+  const ready = panel('Zh');
+  assert.equal(recognizeAssignmentPage(ready.image), null);
+  ready.claimButton();
+  assert.deepEqual(recognizeAssignmentPage(ready.image), { kind: 'assignments', readyCount: 1, claimAt: [955, 541] });
+  assert.equal(assignmentItems(ready.image), null);
+  const done = panel('Zh');
+  done.draw(assignmentPatches.zeroProgressZh);
+  done.draw(assignmentPatches.emptyHintZh);
+  assert.equal(recognizeAssignmentPage(done.image), null);
+  done.fill(852, 430, 40, 32, [132, 132, 132, 255]);
+  assert.deepEqual(recognizeAssignmentPage(done.image), { kind: 'assignments', readyCount: 0, claimAt: null });
+});
 
 test('a single gold Claim Rewards button collects the shared batch for four active assignments', () => {
   const { image, fill, draw, claimButton } = panel();

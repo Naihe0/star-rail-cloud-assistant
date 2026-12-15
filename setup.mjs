@@ -33,6 +33,7 @@ if (!args.length) {
   }
   console.log('本机设置在 .local/profile.json，任务偏好与进度在 .local/CONTEXT.md。');
 }
-console.log('在已绑定游戏标签页的 Agent 会话中导入：');
+console.log('若使用 Windows 本地分身，请先读 native/README.md，在普通 PowerShell 运行 .\\native\\windows\\control.ps1 Check。');
+console.log('云游戏请在已绑定游戏标签页的 Agent 会话中导入');
 console.log('const sessionUrl = ' + JSON.stringify(new URL('session.mjs', root).href) + ';');
 console.log('const { openGameSession } = await import(sessionUrl);');

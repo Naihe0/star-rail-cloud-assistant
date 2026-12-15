@@ -6,10 +6,12 @@ const targets = new Map([
   ['supportVictory', '1'], ['fuelItem', '1'], ['universeOrCurrency', '1'], ['omniSynthesizer', '1'],
 ]);
 
-function glyphs(layout, cardLeft) {
+function glyphs(layout, cardLeft, language) {
   const { image, left, top, scale } = layout;
-  const x0 = Math.round(left + (cardLeft + 75 - 138) * scale);
-  const x1 = Math.round(left + (cardLeft + 153 - 138) * scale);
+  // The shorter Chinese progress label shifts both numbers left.
+  const offset = language === 'zh' ? 40 : 75;
+  const x0 = Math.round(left + (cardLeft + offset - 138) * scale);
+  const x1 = Math.round(left + (cardLeft + offset + 78 - 138) * scale);
   const y0 = Math.round(top + (244 - 147) * scale), y1 = Math.round(top + (262 - 147) * scale);
   if (x0 < 0 || y0 < 0 || x1 >= image.width || y1 >= image.height) return [];
   const result = [];
@@ -48,10 +50,10 @@ function glyphs(layout, cardLeft) {
   return leadingGap >= 4 && leadingGap <= 14 ? result : [];
 }
 
-export function readCardCompletion(layout, cardLeft, id) {
+export function readCardCompletion(layout, cardLeft, id, language = 'en') {
   const goal = targets.get(id);
   if (!goal) return;
-  const chars = glyphs(layout, cardLeft);
+  const chars = glyphs(layout, cardLeft, language);
   const slashIndex = chars.length - goal.length - 1;
   if (slashIndex < 1 || slashIndex > goal.length) return;
   const slash = chars[slashIndex];

@@ -54,3 +54,20 @@ test('no classification from malformed data, a single anchor, or conflicting cat
   assert.equal(inspectStageFrame(syntheticPage('calyxTitle', 'calyxMode', 'cavernTitle',
     'cavernChallenge', 'quickRefill', 'calyxChallenge')), null);
 });
+
+test('Chinese guide, party and stamina pages need a coherent set of labels', () => {
+  for (const [kind, category, ...labels] of [
+    ['party', undefined, 'usedTeamsZh', 'quickLineupZh', 'startChallengeZh'],
+    ['survivalIndex', undefined, 'indexActive', 'indexTitleZh', 'changeBuildTargetZh'],
+    ['stageSetup', 'relic', 'cavernModeZh', 'cavernRunsZh', 'cavernChallengeZh', 'quickRefillZh'],
+    ['stageSetup', 'calyx', 'calyxModeZh', 'calyxRunsZh', 'calyxChallengeZh', 'quickRefillLightZh'],
+  ]) {
+    const view = inspectStageFrame(syntheticPage(...labels));
+    assert.equal(view?.kind, kind);
+    assert.equal(view.stageKind, category);
+    assert.equal('action' in view || 'teamVerified' in view || 'quotedCost' in view, false);
+    for (const missing of labels) {
+      assert.equal(inspectStageFrame(syntheticPage(...labels.filter(name => name !== missing))), null, missing);
+    }
+  }
+});

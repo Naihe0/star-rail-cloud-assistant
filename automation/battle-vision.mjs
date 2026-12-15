@@ -60,6 +60,14 @@ const relicLayouts = [0, -18].map(shift => ({
 }));
 
 function relicVictory(view) {
+  if (matches(view, { ...templates.exitZh, maxMeanError: 30 }, .82, 3, resultOffsets) &&
+      matches(view, templates.repeatZh, .80, 5, resultOffsets) &&
+      matches(view, templates.lineupZh, .78, 4, resultOffsets) &&
+      matches(view, templates.relicSettingsZh, .78, 12, resultOffsets)) {
+    return [0, -18].some(shift =>
+      matches(view, { ...templates.victoryZh, y: templates.victoryZh.y + shift }, .84, 3, resultOffsets) &&
+      matches(view, { ...templates.conversionZh, y: templates.conversionZh.y + shift }, .78, 8, resultOffsets));
+  }
   // Planar results also show Relic Settings but lack Change Lineup. Calyx
   // victories have Change Lineup but lack the relic header and conversion row.
   if (!matches(view, exitLabel, 0.76, 3, resultOffsets) ||

@@ -11,7 +11,10 @@ import subprocess
 import sys
 from uuid import uuid4
 
-import dataset
+if __package__:
+    from . import dataset
+else:
+    import dataset
 
 
 HERE = Path(__file__).resolve().parent

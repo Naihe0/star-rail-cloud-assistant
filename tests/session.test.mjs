@@ -20,6 +20,19 @@ function observation() {
 
 const dailyIntent = { flow: 'daily', sessionId: 'demo', cycleId: 'cycle' };
 
+test('a private benchmark can disable collection for one session without editing the profile', async t => {
+  const profileFile = await makeProfile(t, { captureTraining: true });
+  const quiet = await openGameSession({}, { profileFile, captureTraining: false });
+  assert.equal(quiet.profile.captureTraining, false);
+  assert.equal(quiet.record, undefined);
+  const regular = await openGameSession({}, { profileFile });
+  assert.equal(regular.profile.captureTraining, true);
+  assert.equal(typeof regular.record, 'function');
+  for (const captureTraining of ['false', null, 0]) {
+    await assert.rejects(openGameSession({}, { profileFile, captureTraining }), /captureTraining/);
+  }
+});
+
 test('old profiles default to hybrid and reject unrecognized strategy modes', async t => {
   assert.equal((await readProfile(await makeProfile(t, {}))).duStrategyMode, 'hybrid');
   for (const duStrategyMode of ['agent', 'default', 'hybrid']) {

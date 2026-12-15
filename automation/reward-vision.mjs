@@ -1,6 +1,6 @@
 import { rewardNumbers, rewardPatches } from './reward-templates.mjs';
 
-// Recognize the English claim prompt and the actual receipts independently.
+// Recognize the claim prompt and the actual receipts independently.
 // All output positions refer to the caller's compressed full image.
 function shape(rows) {
   const gray = Array.from(rows.join(''), value => parseInt(value, 16) * 17);
@@ -134,20 +134,26 @@ export function recognizeRewardPage(image) {
   const scale = Math.min(image.width / 1120, image.height / 630);
   const view = { image, scale, left: (image.width - 1120 * scale) / 2, top: (image.height - 630 * scale) / 2 };
   const point = y => [Math.round(image.width / 2), Math.round(view.top + y * scale)];
-  const title = locate(view, patches.itemsTitle, 3, 10, 17, 122);
-  if (title.score >= 0.72) {
-    const prompt = locate(view, patches.closePrompt, 3, 4, 12, 135);
-    if (prompt.score < 0.69 || hasNotice(view)) return null;
+  const english = locate(view, patches.itemsTitle, 3, 10, 17, 122).score >= 0.72;
+  if (english || locate(view, patches.itemsTitleZh, 3, 10, 17, 122).score >= 0.82) {
+    const header = english ? patches.itemsTitle : patches.itemsTitleZh;
+    const close = english ? patches.closePrompt : patches.closePromptZh;
+    const minPrompt = english ? 0.69 : 0.80;
+    const prompt = locate(view, close, 3, 4, 12, 135);
+    if (prompt.score < minPrompt || hasNotice(view)) return null;
     // Both strings fade in during the animation. A visible item can be
     // reported early, but only bind the dismiss point after the fade.
-    const ready = locate(view, patches.itemsTitle, 3, 5, 22, 160).score >= 0.72 &&
-      locate(view, patches.closePrompt, 3, 4, 21, 178).score >= 0.69;
+    const ready = locate(view, header, 3, 5, 22, 160).score >= (english ? 0.72 : 0.82) &&
+      locate(view, close, 3, 4, 21, 178).score >= minPrompt;
     return { kind: 'itemsObtained', phase: 'receipt', dismissAt: ready ? point(465) : null,
       jadeAmount: receiptCount(view) };
   }
-  if (locate(view, patches.supplyTitle, 3, 4, 24, 197).score < 0.73 ||
-      (locate(view, patches.supplyPrompt, 3, 4, 19, 174).score < 0.68 &&
-       locate(view, patches.supplyPromptWide, 3, 3, 19, 174).score < 0.82) || hasNotice(view)) return null;
+  const en = locate(view, patches.supplyTitle, 3, 4, 24, 197).score >= 0.73 &&
+    (locate(view, patches.supplyPrompt, 3, 4, 19, 174).score >= 0.68 ||
+      locate(view, patches.supplyPromptWide, 3, 3, 19, 174).score >= 0.82);
+  if (!en && !(locate(view, patches.supplyTitleZh, 3, 4, 24, 197).score >= 0.82 &&
+      locate(view, patches.supplyPromptZh, 3, 4, 19, 174).score >= 0.80)) return null;
+  if (hasNotice(view)) return null;
   const dismissAt = point(545);
   const icon = locate(view, patches.supplyIcon, 3, 5, 24, 211);
   if (icon.score >= 0.81) {

@@ -67,7 +67,10 @@ function hourglassVisible(view) {
       if (value > 160) bright++;
     }
   }
-  return pale >= 220 && pale <= 430 && bright <= 15;
+  if (bright > 15 || pale > 430) return false;
+  // Resampling the native client can erase thin strokes. At the upright
+  // angle require a direct shape match before accepting fewer pale pixels.
+  return pale >= 220 || (pale >= 185 && matches(view, labels.emptyGlass, .83, 126, 22));
 }
 
 function viewport(image) {
@@ -84,16 +87,21 @@ function viewport(image) {
 // and the shared Claim Rewards button can be ready before all 30 hours pass.
 export function recognizeAssignmentPage(image) {
   const view = viewport(image);
-  if (!view || !matches(view, labels.title, 0.72, 186, 24) ||
-      !matches(view, labels.activeSlots, 0.73, 191, 17) ||
-      !matches(view, labels.rewardHeading, 0.71, 195, 18)) return null;
+  if (!view) return null;
+  const en = matches(view, labels.title, 0.72, 186, 24) &&
+    matches(view, labels.activeSlots, 0.73, 191, 17) &&
+    matches(view, labels.rewardHeading, 0.71, 195, 18);
+  if (!en && !(matches(view, labels.titleZh, 0.78, 186, 24) &&
+      matches(view, labels.activeSlotsZh, 0.76, 191, 17) &&
+      matches(view, labels.rewardHeadingZh, 0.76, 195, 18))) return null;
   const gold = goldCoverage(view);
-  if (gold >= 0.65 && matches(view, labels.claimLabel, 0.78, 193, 35)) {
+  if (gold >= 0.65 && matches(view, en ? labels.claimLabel : labels.claimLabelZh, 0.78, 193, 35)) {
     const claimAt = [Math.round(view.left + 875 * view.scale), Math.round(view.top + 541 * view.scale)];
     return { kind: 'assignments', claimAt, readyCount: 1 };
   }
   if (gold <= 0.03 && hourglassVisible(view) &&
-      matches(view, labels.zeroProgress, 0.68, 180, 12) && matches(view, labels.emptyHint, 0.65, 98, 8)) {
+      matches(view, en ? labels.zeroProgress : labels.zeroProgressZh, en ? 0.68 : 0.76, 180, 12) &&
+      matches(view, en ? labels.emptyHint : labels.emptyHintZh, en ? 0.65 : 0.73, 98, 8)) {
     return { kind: 'assignments', claimAt: null, readyCount: 0 };
   }
   return null;

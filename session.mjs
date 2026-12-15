@@ -7,6 +7,15 @@ import { createTrainingCapture } from './vision/capture.mjs';
 const example = new URL('./config/profile.example.json', import.meta.url);
 const local = new URL('./.local/profile.json', import.meta.url);
 const stageKinds = new Set(['ornament', 'relic', 'calyx']);
+const extensionLocks = new WeakMap();
+
+// A platform extension shares the regular observation/input lock and the
+// latest input timestamp. It receives no tab, buttons or browser capabilities.
+export function runSessionExtension(game, work) {
+  const run = extensionLocks.get(game);
+  if (!run || typeof work !== 'function') throw TypeError('invalid-session-extension');
+  return run(work);
+}
 
 export async function readProfile(file = local) {
   const defaults = JSON.parse(await readFile(example, 'utf8'));
@@ -31,8 +40,8 @@ export async function readProfile(file = local) {
       !Array.isArray(preferredStageKinds) || preferredStageKinds.some(kind => !stageKinds.has(kind)) ||
       new Set(preferredStageKinds).size !== preferredStageKinds.length ||
       typeof captureTraining !== 'boolean' || typeof profile.screenAssist !== 'boolean' ||
-      typeof profile.duObjectAssist !== 'boolean') {
-    throw new TypeError('请检查 browserProfile、preferredStageKinds、captureTraining、screenAssist 和 duObjectAssist。');
+      typeof profile.duObjectAssist !== 'boolean' || typeof profile.uiObjectAssist !== 'boolean') {
+    throw new TypeError('请检查 browserProfile、preferredStageKinds、captureTraining、screenAssist、uiObjectAssist 和 duObjectAssist。');
   }
   if (!['hybrid', 'agent', 'default'].includes(profile.duStrategyMode)) {
     throw new TypeError('duStrategyMode 支持 hybrid、agent 或 default。');
@@ -40,34 +49,60 @@ export async function readProfile(file = local) {
   return profile;
 }
 
+// Each model owns a serial local pipe. Resolve lazy starts once per session,
+// including a missing checkpoint, so a broken optional model never stalls a loop.
+function localDetector(enabled, family, home, config) {
+  let worker, pending;
+  let status = { status: enabled ? 'idle' : 'off' };
+  async function prepare() {
+    if (!enabled || worker || status.status === 'unavailable') return { ...status };
+    if (pending) return pending;
+    pending = (async () => {
+      try {
+        const { createDuDetector, createUiDetector } = await import('./vision/du-detector.mjs');
+        worker = await (family === 'ui' ? createUiDetector : createDuDetector)({ home, config });
+        status = { status: 'ready', modelId: worker.modelId, device: worker.device };
+      } catch (error) {
+        status = { status: 'unavailable', reason: error.code === 'ENOENT' ? 'missing' : 'load-failed' };
+      }
+      return { ...status };
+    })();
+    try { return await pending; } finally { pending = undefined; }
+  }
+  async function close() {
+    if (pending) await pending;
+    worker?.close();
+    worker = undefined;
+    status = { status: enabled ? 'idle' : 'off' };
+  }
+  return { prepare, close, get model() { return { ...status }; }, get detect() { return worker?.detect; } };
+}
+
 // tab is a caller-bound game tab. The observer supplies the account alias and
 // cycle it actually verified; the workflow independently matches them to intent.
-export async function openGameSession(tab, { profileFile, captureSession, trainingHome, screenAssist, screenModelFile,
-  duObjectAssist, duModelFile } = {}) {
+export async function openGameSession(tab, { profileFile, captureTraining, captureSession, trainingHome, screenAssist, screenModelFile,
+  duObjectAssist, duModelFile, uiObjectAssist, uiModelFile } = {}) {
   const profile = await readProfile(profileFile);
+  if (captureTraining !== undefined) {
+    if (typeof captureTraining !== 'boolean') throw new TypeError('captureTraining 应为布尔值。');
+    profile.captureTraining = captureTraining;
+  }
   const useDu = duObjectAssist === undefined ? profile.duObjectAssist : duObjectAssist;
   if (typeof useDu !== 'boolean') throw new TypeError('duObjectAssist 应为布尔值。');
-  let detector, pendingModel, duStatus = { status: useDu ? 'idle' : 'off' };
-  async function prepareDuDetector() {
-    if (!useDu || detector || duStatus.status === 'unavailable') return duStatus;
-    if (pendingModel) return pendingModel;
-    pendingModel = (async () => {
-      try {
-        const { createDuDetector } = await import('./vision/du-detector.mjs');
-        detector = await createDuDetector({ home: trainingHome, config: duModelFile });
-        duStatus = { status: 'ready', modelId: detector.modelId, device: detector.device };
-      } catch (error) {
-        duStatus = { status: 'unavailable', reason: error.code === 'ENOENT' ? 'missing' : 'load-failed' };
-      }
-      return { ...duStatus };
-    })();
-    try { return await pendingModel; } finally { pendingModel = undefined; }
-  }
-  async function closeDuDetector() {
-    if (pendingModel) await pendingModel;
-    detector?.close();
-    detector = undefined;
-    duStatus = { status: useDu ? 'idle' : 'off' };
+  const useUi = uiObjectAssist === undefined ? profile.uiObjectAssist : uiObjectAssist;
+  if (typeof useUi !== 'boolean') throw new TypeError('uiObjectAssist 应为布尔值。');
+  const du = localDetector(useDu, 'du', trainingHome, duModelFile);
+  const ui = localDetector(useUi, 'ui', trainingHome, uiModelFile);
+  const { prepare: prepareDuDetector, close: closeDuDetector } = du;
+  async function inspectUiObjects(jpeg, rgba) {
+    await ui.prepare();
+    if (!ui.detect) return { ...ui.model, readOnly: true, objects: [] };
+    const { inspectUiSignals } = await import('./automation/ui-signals.mjs');
+    if (!rgba) {
+      const { decodeTrainingJpeg } = await import('./automation/decode-jpeg.mjs');
+      rgba = await decodeTrainingJpeg(jpeg);
+    }
+    return { ...ui.model, ...inspectUiSignals(rgba, await ui.detect(jpeg)) };
   }
   const enabled = screenAssist === undefined ? profile.screenAssist : screenAssist;
   if (typeof enabled !== 'boolean') throw new TypeError('screenAssist 应为布尔值。');
@@ -146,23 +181,26 @@ export async function openGameSession(tab, { profileFile, captureSession, traini
       busy = false;
     }
   }
-  return {
+  const game = {
     profile, record, screenModel: Object.freeze(model),
     prepareDuDetector, closeDuDetector,
-    get duModel() { return { ...duStatus }; },
+    get duModel() { return du.model; },
+    prepareUiDetector: ui.prepare, closeUiDetector: ui.close,
+    get uiModel() { return ui.model; },
+    inspectUiObjects: jpeg => inspectUiObjects(jpeg),
     async inspectDuObjects(jpeg) {
       await prepareDuDetector();
-      if (!detector) return { ...duStatus, objects: [] };
+      if (!du.detect) return { ...du.model, objects: [] };
       const { candidates } = await import('./automation/du-objects.mjs');
-      return { ...duStatus, objects: candidates(await detector.detect(jpeg)) };
+      return { ...du.model, objects: candidates(await du.detect(jpeg)) };
     },
-    createObserver(verify) {
+    createObserver(verify, options) {
       if (typeof verify !== 'function') throw new TypeError('需要当前页面核验函数。');
       const observe = createTabObserver(tab, async (...args) => {
         const evidence = await verify(...args);
         checkAuth(evidence?.auth);
         return evidence;
-      });
+      }, options);
       return async options => {
         const frame = stopped ? null : await observe(options);
         return stopped ? { observation: { auth: stoppedAuth, screenVerified: false }, ...stopped } : frame;
@@ -179,7 +217,10 @@ export async function openGameSession(tab, { profileFile, captureSession, traini
     scan(options) {
       return runExclusive(async () => {
         const { scanScreen } = await import('./automation/screen-scan.mjs');
-        return scanScreen(readerOptions(options));
+        const inspectUi = useUi && options.uiObjectAssist !== false ? inspectUiObjects : undefined;
+        const result = await scanScreen({ ...readerOptions(options), inspectUi });
+        if (inspectUi && (result.mode === 'stop' || result.stats?.ui?.errors)) await ui.close();
+        return result;
       });
     },
     runDuRooms(options) {
@@ -187,7 +228,7 @@ export async function openGameSession(tab, { profileFile, captureSession, traini
         const { runDuRooms } = await import('./automation/du-run.mjs');
         const enabled = useDu && options.duObjectAssist !== false;
         if (enabled) await prepareDuDetector();
-        const detectObjects = enabled && detector ? detector.detect : undefined;
+        const detectObjects = enabled ? du.detect : undefined;
         const result = await runDuRooms(inputTab, { ...readerOptions(options),
           strategyMode: options.strategyMode === undefined ? profile.duStrategyMode : options.strategyMode, detectObjects });
         if (enabled && (result.mode === 'stop' || result.stats?.detector?.errors)) await closeDuDetector();
@@ -238,4 +279,8 @@ export async function openGameSession(tab, { profileFile, captureSession, traini
       };
     },
   };
+  extensionLocks.set(game, work => runExclusive(() => work({
+    readerOptions, inspectUiObjects, noteInput() { afterInputAt = Math.max(afterInputAt, Date.now()); },
+  })));
+  return game;
 }

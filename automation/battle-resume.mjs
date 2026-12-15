@@ -141,6 +141,14 @@ export async function runBattleResume(tab, options) {
       }
       if (view.kind === 'unknown' || (actions.length && victoryFamily(view) === family)) {
         if (view.kind === 'unknown') stats.unknown++;
+        // A label can survive only one of the two capture widths. Such a
+        // loop used to reset misses on each first match for up to 120 s.
+        if (candidate) {
+          stats.unconfirmedResults = (stats.unconfirmedResults ?? 0) + 1;
+          if (stats.unconfirmedResults >= 3) {
+            return finish('agent', '连续三次无法用第二张截图核实结算，请检查标题和退出按钮。');
+          }
+        }
         candidate = undefined;
         if (++misses > 3) {
           if (!actions.length && !cw && misses <= 8 && now() - lastBattle < 13_000) {

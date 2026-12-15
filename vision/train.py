@@ -6,8 +6,12 @@ import json
 import os
 from pathlib import Path
 import platform
+from unittest.mock import patch
 
-from evaluate import load_split, validate
+if __package__:
+    from .evaluate import load_split, validate
+else:
+    from evaluate import load_split, validate
 
 
 def parse_args():
@@ -92,14 +96,17 @@ def main():
         model = YOLO(initial, task="detect")
         if model.task != "detect":
             raise ValueError("请提供目标检测模型权重。")
-        model.train(data=str(local_data), project=str(out.parent), name=out.name, exist_ok=True,
-                    epochs=args.epochs, imgsz=args.imgsz, batch=args.batch, workers=args.workers,
-                    device=device, seed=args.seed, deterministic=True, pretrained=bool(args.weights),
-                    optimizer="AdamW", lr0=0.001, warmup_epochs=min(3.0, args.epochs / 10),
-                    amp=False, plots=False, val=True, save=True, cache="ram" if du else False,
-                    fliplr=0.5 if du else 0, flipud=0, mosaic=0.35 if du else 0, mixup=0, degrees=0,
-                    translate=0.12 if du else 0.04, scale=0.38 if du else 0.15,
-                    hsv_h=0.01, hsv_s=0.15, hsv_v=0.15)
+        # Dataset validation otherwise downloads an unused font even with
+        # YOLO_OFFLINE set and plots disabled. Keep this scoped to training.
+        with patch("ultralytics.data.utils.check_font", return_value=None, create=True):
+            model.train(data=str(local_data), project=str(out.parent), name=out.name, exist_ok=True,
+                        epochs=args.epochs, imgsz=args.imgsz, batch=args.batch, workers=args.workers,
+                        device=device, seed=args.seed, deterministic=True, pretrained=bool(args.weights),
+                        optimizer="AdamW", lr0=0.001, warmup_epochs=min(3.0, args.epochs / 10),
+                        amp=False, plots=False, val=True, save=True, cache="ram" if du else False,
+                        fliplr=0.5 if du else 0, flipud=0, mosaic=0.35 if du else 0, mixup=0, degrees=0,
+                        translate=0.12 if du else 0.04, scale=0.38 if du else 0.15,
+                        hsv_h=0.01, hsv_s=0.15, hsv_v=0.15)
         checkpoint = out / "weights" / "best.pt"
     model = YOLO(str(checkpoint.resolve(strict=True)), task="detect")
     if model.task != "detect" or names_list(model.names) != names:

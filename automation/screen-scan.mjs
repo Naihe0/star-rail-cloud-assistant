@@ -10,21 +10,28 @@ const handoff = {
 };
 
 // Keep coordinates, particle motion and timers out of training sample keys.
-function sampleKey(view) {
+async function sampleKey(view) {
+  const signals = view.ui && (await import('./ui-signals.mjs')).uiState(view.ui);
   return JSON.stringify([view.kind, view.family, view.stageKind, view.phase, view.jadeAmount,
     view.readyCount, view.activity, view.tiers, view.choiceKind, view.prompt, view.jade,
     view.story?.phase, view.missionTab ?? view.story?.missionTab, view.navigation ?? view.story?.navigation,
     view.optionsVisible, view.skipCandidate,
     view.targets?.map(t => t.kind), view.cards?.map(c => [c.id, c.status]),
-    view.candidates?.map(c => c.name), view.rows?.map(r => [r.name, r.status, r.current])]);
+    view.candidates?.map(c => c.name), view.rows?.map(r => [r.name, r.status, r.current]), signals]);
 }
 
 export function reviewRegions(view, image) {
+  if (view.ui?.covered && view.kind !== 'itemsObtained') return view.ui.reviewRegions;
   if (view.kind === 'strategy' && view.complete && view.advice?.missing?.length) {
     const ids = new Set(view.advice.candidates.filter(c => c.missing.length).map(c => c.id));
     return view.candidates.filter(c => ids.has(c.id)).map(c => c.region);
   }
-  if (Array.isArray(view.reviewRegions)) return view.reviewRegions;
+  if (Array.isArray(view.reviewRegions)) {
+    if (view.ui?.pairedCounters && ['stageSetup', 'planarSetup'].includes(view.kind)) {
+      return [view.ui.reviewRegions[0], ...view.reviewRegions];
+    }
+    return view.reviewRegions;
+  }
   // Reward pages use a centered 1120 x 630 layout, including on ultrawide tabs.
   function crop(x, y, w, h) {
     const scale = Math.min(image.width / 1120, image.height / 630);
@@ -42,7 +49,39 @@ export function reviewRegions(view, image) {
     if (image && !view.jade) regions.unshift(crop(212, 80, 863, 110));
     return regions;
   }
+  if (view.ui && ['unknown', 'field', 'story', 'interaction'].includes(view.kind)) {
+    return view.ui.reviewRegions;
+  }
   return [];
+}
+
+// Use the last verified frame only. Never latch a box across a fresh capture,
+// promote unknown pages, synthesize controls, or replace a rule's text check.
+async function enrichReview(frame, view, options, stats, matched) {
+  if (!options.inspectUi || frame.observation.screenVerified !== true ||
+      (matched && options.uiObjectAssist !== true &&
+        !['field', 'story', 'interaction', 'stageSetup', 'planarSetup'].includes(view.kind))) return view;
+  const before = performance.now();
+  const metrics = stats.ui = { calls: 0, errors: 0, proposals: 0 };
+  try {
+    const ui = await options.inspectUi(frame.jpeg, frame.rgba);
+    metrics.status = ui.status;
+    if (ui.status !== 'ready' || !ui.readOnly) return view;
+    metrics.calls++;
+    const age = (options.now ?? Date.now)() - frame.observation.capturedAt;
+    if (!Number.isFinite(age) || age < 0 || age > 15_000) {
+      metrics.status = 'stale';
+      return view;
+    }
+    metrics.proposals = ui.objects.length;
+    return { ...view, ui };
+  } catch {
+    metrics.errors++;
+    metrics.status = 'unavailable';
+    return view;
+  } finally {
+    metrics.ms = Math.round((performance.now()-before)*10)/10;
+  }
 }
 
 // A title often becomes readable before the numbers, flags or card text.
@@ -122,25 +161,32 @@ export async function scanScreen(options) {
     signal?.throwIfAborted();
     const known = view.kind !== 'unknown';
     const matched = known && (!wanted.length || wanted.includes(view.kind));
-    const partial = missingDetail(view) || !!view.advice?.missing?.length;
-    const regions = reviewRegions(view, current.rgba);
+    view = await enrichReview(current, view, options, stats, matched);
+    signal?.throwIfAborted();
+    const covered = view.ui?.covered && view.kind !== 'itemsObtained';
+    const partial = covered || missingDetail(view) || !!view.advice?.missing?.length;
+    const extraReview = !matched || covered || options.reviewUi === true ||
+      !['field', 'story', 'interaction'].includes(view.kind);
+    const regions = extraReview ? reviewRegions(view, current.rgba) : (view.reviewRegions ?? []);
     if (record && (known || current.observation.screenVerified === true)) {
       try {
         await record({ jpeg: current.jpeg, auth: 'ready', reason: known ? 'screen-change' : 'unfamiliar-ui',
-          stateKey: sampleKey(view) });
+          stateKey: await sampleKey(view) });
       } catch (error) {
         console.warn(error.message);
       }
     }
     if (onReview && (regions.length || (!matched && current.observation.screenVerified === true))) {
-      const jpeg = regions.length ? await reviewJpeg(current.rgba, regions) : current.jpeg;
+      const crop = regions.length ? await reviewJpeg(current.rgba, regions) : undefined;
+      const jpeg = crop && (!view.ui || crop.length < current.jpeg.length) ? crop : current.jpeg;
       signal?.throwIfAborted();
-      await onReview(jpeg, { kind: view.kind, regions });
+      await onReview(jpeg, { kind: view.kind, regions: jpeg === crop ? regions : [] });
       stats.reviews = 1;
       stats.reviewBytes = jpeg.byteLength;
     }
     return { mode: 'agent', next: matched && !partial ? handoff[view.kind] : 'review', matched, view, stats,
-      reason: !matched ? '未确认目标界面，请核对最新压缩截图。' : view.assist
+      reason: covered ? '检测到可能遮挡当前页面的弹窗，请核对内容。' :
+        !matched ? '未确认目标界面，请核对最新压缩截图。' : view.assist
         ? '模型提示后，规则已在同一帧确认页面。仅供定位，操作前重新读取原画面。' : partial
         ? '已识别页面，仍需复核缺失的细节或本局条件。' : '已识别当前界面，请按任务范围续接。' };
   } catch (error) {
