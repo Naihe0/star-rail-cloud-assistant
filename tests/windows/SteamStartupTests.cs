@@ -56,12 +56,20 @@ static class TestStartupApproval {
         g.Begin(true,true);
         Blocked(()=>g.Begin(true,true));
         Check(g.Active && stub.writes==1 && stub.approval[0]==3 && stub.launch==command,"only approval changed");
+        Check(g.VerifyPaused(),"trial verifies both the approval and the command");
+        stub.launch=command+" -other";
+        Check(!g.VerifyPaused(),"changed Steam command fails verification");
+        stub.launch=command;
+        var during=stub.approval;
+        stub.approval=TestSteam.Enabled();
+        Check(!g.VerifyPaused(),"approval changed before login");
+        stub.approval=during;
         Check(File.ReadAllBytes(file).Length==44,"recovery record without command");
         g.RestorePending();
         g.RestorePending();
         Check(stub.writes==2 && stub.approval.SequenceEqual(TestSteam.Enabled()) &&
               !File.Exists(file) && !g.Active,"restore exactly once");
-
+        Check(!g.VerifyPaused(), "restored Steam approval is not a pending trial");
         g.Begin(true,true);
         Guard().RestorePending();  // simulate a restarted controller after a crash
         Check(stub.writes==4 && stub.approval.SequenceEqual(TestSteam.Enabled()),"recover on restart");
@@ -101,6 +109,7 @@ static class TestStartupApproval {
         Blocked(g.RestorePending);
         Check(stub.approval[0]==2,"corrupt journal");
         File.Delete(file);
+        UserStartupTests.Run(dir);
         Console.WriteLine("verified");
     }
 }

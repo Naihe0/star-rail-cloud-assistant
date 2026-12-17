@@ -16,6 +16,7 @@ foreach ($target in $targets) {
     $entry = Join-Path $PSScriptRoot "$target.cs"
     $exe = Join-Path $dir "Rail$target.exe"
     $extra = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter "$target.*.cs" -File | ForEach-Object FullName)
+    if ($target -eq 'Worker') { $extra += Join-Path $PSScriptRoot 'Host.Reconnect.cs' }
     # An elevated running worker can hide its Path from an ordinary inspector.
     if ((Test-Path -LiteralPath $exe) -and (Get-Process -Name "Rail$target" -ErrorAction SilentlyContinue |
         Where-Object {

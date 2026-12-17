@@ -15,10 +15,28 @@ using System.Web.Script.Serialization;
 namespace RailLocal {
 internal static partial class Worker {
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [StructLayout(LayoutKind.Sequential)]
+    struct GamePointerInfo {
+        public int cbSize, flags;
+        public IntPtr handle;
+        public Point screen;
+    }
+    [DllImport("user32.dll")] static extern bool GetCursorInfo(ref GamePointerInfo info);
+    static bool LockedAimPoint(IntPtr hwnd, Rectangle field) {
+        var info = new GamePointerInfo {cbSize=Marshal.SizeOf(typeof(GamePointerInfo))};
+        if(!GetCursorInfo(ref info) || info.flags!=0) return false;
+        var p=info.screen;
+        return field.Contains(p) && WindowFromPoint(p)==hwnd &&
+            Math.Abs(p.X-(field.Left+field.Width/2))<=1 &&
+            Math.Abs(p.Y-(field.Top+field.Height/2))<=1;
+    }
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd, out Rectangle rect);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr hwnd, ref Point point);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd,uint cmd);
+    [DllImport("user32.dll")] static extern int GetWindowLongW(IntPtr hwnd,int index);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassNameW(IntPtr hwnd,StringBuilder text,int count);
     [DllImport("wintrust.dll",ExactSpelling=true)]
     static extern int WinVerifyTrust(IntPtr window,ref Guid action,ref Trust trust);
@@ -94,6 +112,59 @@ internal static partial class Worker {
             IntPtr fg=Isolation.GetForegroundWindow();
             if(inspect) {
                 Note("game-active="+(fg==hwnd)+" bounds="+Bounds(hwnd));
+                // PrintWindow returns the game even behind a floating window.
+                // Report child-only occlusion bounds without reading any other
+                // application's pixels, text or command line.
+                Rectangle field = Bounds(hwnd);
+                // A locked camera can recenter the pointer between ordinary
+                // click checks. Report only the game-relative position while
+                // the verified child game owns the point and has focus.
+                if (fg == hwnd) {
+                    Point? first = null;
+                    int delta = 0;
+                    for (int sample = 0; sample < 9; sample++) {
+                        if (sample > 0) Thread.Sleep(15);
+                        Point point = Cursor.Position;
+                        if (!field.Contains(point) || WindowFromPoint(point) != hwnd ||
+                            Isolation.GetForegroundWindow() != hwnd || !RegularDesktop()) {
+                            first = null;
+                            break;
+                        }
+                        if (!first.HasValue) first = point;
+                        delta = Math.Max(delta, Math.Max(Math.Abs(first.Value.X - point.X),
+                            Math.Abs(first.Value.Y - point.Y)));
+                    }
+                    if (first.HasValue)
+                        Note("game-pointer=" + new Point(first.Value.X - field.X, first.Value.Y - field.Y)
+                            + " max-shift=" + delta + " hidden-center=" + LockedAimPoint(hwnd,field));
+                }
+                var seen = new System.Collections.Generic.HashSet<IntPtr>();
+                for (int y = field.Top + 20; y < field.Bottom; y += 64)
+                    for (int x = field.Left + 20; x < field.Right; x += 64) {
+                        IntPtr hit = WindowFromPoint(new Point(x, y));
+                        int owner;
+                        if (hit == hwnd || hit == IntPtr.Zero || !seen.Add(hit) ||
+                            Isolation.GetWindowThreadProcessId(hit, out owner) == 0 || owner == pid) continue;
+                        try {
+                            using (var app = Process.GetProcessById(owner)) {
+                                if (app.SessionId != child) continue;
+                                Rectangle rect;
+                                Point origin = Point.Empty;
+                                if (GetClientRect(hit,out rect) && ClientToScreen(hit,ref origin))
+                                    Note("covered-by=" + app.ProcessName + " rect=" + new Rectangle(origin,rect.Size));
+                            }
+                        } catch (ArgumentException) { /* window closed during inspection */ }
+                    }
+                if(fg!=IntPtr.Zero && fg!=hwnd && Isolation.GetWindowThreadProcessId(fg,out other)!=0) {
+                    GetClassNameW(fg,name,128);
+                    using(var owner=Process.GetProcessById(other)) {
+                        if(owner.SessionId==child)
+                            Note("focus-owner="+owner.ProcessName+" class="+name+" same-game="+(other==pid)+
+                                " ordinary-root="+(GetWindow(fg,4)==IntPtr.Zero && owner.MainWindowHandle==fg)+
+                                " style="+GetWindowLongW(fg,-16).ToString("X8")+" ex="+GetWindowLongW(fg,-20).ToString("X8")+
+                                " game-enabled="+IsWindowEnabled(hwnd));
+                    }
+                }
                 WindowVisitor visit=(h,value)=>{
                     int owner;
                     if(!IsWindowVisible(h) || h==hwnd || Isolation.GetWindowThreadProcessId(h,out owner)==0 ||
@@ -106,13 +177,14 @@ internal static partial class Worker {
                 };
                 EnumWindows(visit,IntPtr.Zero);
                 EnumChildWindows(hwnd,visit,hwnd);
+                Note("inspection-complete game=" + pid);
                 return;
             }
             if(fg==hwnd) { Note("game-active=True"); return; }
             Isolation.GetWindowThreadProcessId(fg,out other);
             GetClassNameW(fg,name,128);
             Note("activation check: same-game="+(other==pid));
-            if(other==pid || name.ToString()=="#32770")
+            if(other==pid || name.ToString()=="#32770" || !IsWindowEnabled(hwnd))
                 throw new InvalidOperationException("dialog-needs-review");
             Guard();
             bool granted=SetForegroundWindow(hwnd);
@@ -232,6 +304,98 @@ internal static partial class Worker {
             jpegWidth=width, jpegHeight=height,
             elapsed=t.age.ElapsedMilliseconds, ticket=t.id, jpeg=Convert.ToBase64String(jpeg) };
     }
+    // One bounded polyline on a previously checked puzzle surface. Never keep
+    // the mouse down between requests, including when the window loses focus.
+    static void Drag(Ticket t,string[] words) {
+        if(replayHandle!=IntPtr.Zero || words.Length<6 || words.Length>34 || words.Length%2!=0)
+            throw new InvalidOperationException("invalid-drag");
+        var path=new System.Collections.Generic.List<Point>();
+        var last=Point.Empty;
+        double length=0;
+        for(int i=2;i<words.Length;i+=2) {
+            int x,y;
+            if(!int.TryParse(words[i],out x)||!int.TryParse(words[i+1],out y)||
+               x<0||y<0||x>=t.bounds.Width||y>=t.bounds.Height) throw new InvalidOperationException("drag-bounds");
+            var point=new Point(x+t.bounds.Left,y+t.bounds.Top);
+            if(i==2) path.Add(point);
+            else {
+                int dx=point.X-last.X,dy=point.Y-last.Y;
+                double span=Math.Sqrt(dx*dx+dy*dy);
+                length+=span;
+                if(span<3||length>Math.Min(2200,1.5*t.bounds.Width)) throw new InvalidOperationException("drag-length");
+                int steps=(int)Math.Ceiling(span/Math.Max(12,t.bounds.Width/90));
+                for(int j=1;j<=steps;j++) path.Add(new Point(last.X+dx*j/steps,last.Y+dy*j/steps));
+            }
+            last=point;
+        }
+        foreach(var p in path) if(WindowFromPoint(p)!=t.hwnd) throw new InvalidOperationException("drag-covered");
+        FocusGuard(t.hwnd,game.Id);
+        if(!SetCursorPos(path[0].X,path[0].Y)) throw new InvalidOperationException("drag-position");
+        Thread.Sleep(55);
+        if(Cursor.Position!=path[0] || WindowFromPoint(path[0])!=t.hwnd || GameWindow()!=t.hwnd ||
+           Bounds(t.hwnd)!=t.bounds || t.age.ElapsedMilliseconds>3500) throw new InvalidOperationException("drag-start-moved");
+        if(SendInput(1,new[]{new Stroke {mouseFlags=2}},40)!=1) throw new InvalidOperationException("drag-refused");
+        try {
+            Thread.Sleep(65);
+            var timer=Stopwatch.StartNew();
+            for(int j=1;j<path.Count;j++) {
+                FocusGuard(t.hwnd,game.Id);
+                var p=path[j];
+                if(timer.ElapsedMilliseconds>4200||Bounds(t.hwnd)!=t.bounds||WindowFromPoint(p)!=t.hwnd||
+                   Cursor.Position!=path[j-1]||!SetCursorPos(p.X,p.Y))
+                    throw new InvalidOperationException("drag-interrupted");
+                Thread.Sleep(18);
+            }
+            Thread.Sleep(52);
+            FocusGuard(t.hwnd,game.Id);
+            if(Cursor.Position!=last || WindowFromPoint(last)!=t.hwnd) throw new InvalidOperationException("drag-end-moved");
+        } finally {
+            if(SendInput(1,new[]{new Stroke {mouseFlags=4}},40)!=1) throw new InvalidOperationException("release-refused");
+        }
+    }
+    // One ordinary overworld attack. Do not warp a mouse that the game
+    // recenters, and never allow a visible menu cursor or a caller position.
+    static void FieldAttack(Ticket t) {
+        if(replayHandle!=IntPtr.Zero) throw new InvalidOperationException("replay-no-attack");
+        for(int i=0;i<3;i++) {
+            if(i>0) Thread.Sleep(22);
+            if(t.age.ElapsedMilliseconds>900 || GameWindow()!=t.hwnd || Bounds(t.hwnd)!=t.bounds ||
+                !LockedAimPoint(t.hwnd,t.bounds)) throw new InvalidOperationException("no-locked-aim");
+        }
+        FocusGuard(t.hwnd,game.Id);
+        if(SendInput(1,new[]{new Stroke {mouseFlags=2}},40)!=1) throw new InvalidOperationException("attack-refused");
+        try {
+            Thread.Sleep(65);
+        } finally {
+            if(SendInput(1,new[]{new Stroke {mouseFlags=4}},40)!=1) throw new InvalidOperationException("release-refused");
+        }
+        FocusGuard(t.hwnd,game.Id);
+    }
+    // One bounded up/down pulse on the verified flight HUD. Never move
+    // the pointer or use this command as a click on a visible menu.
+    static void Altitude(Ticket t,bool up) {
+        if(replayHandle!=IntPtr.Zero) throw new InvalidOperationException("replay-no-flight");
+        for(int i=0;i<3;i++) {
+            if(i>0) Thread.Sleep(22);
+            if(t.age.ElapsedMilliseconds>900 || GameWindow()!=t.hwnd || Bounds(t.hwnd)!=t.bounds ||
+                !LockedAimPoint(t.hwnd,t.bounds)) throw new InvalidOperationException("no-locked-aim");
+        }
+        FocusGuard(t.hwnd,game.Id);
+        var press=new Stroke {mouseFlags=up?8u:2u};
+        var release=new Stroke {mouseFlags=up?16u:4u};
+        if(SendInput(1,new[]{press},40)!=1) throw new InvalidOperationException("flight-refused");
+        try {
+            var clock=Stopwatch.StartNew();
+            while(clock.ElapsedMilliseconds<396) {
+                Thread.Sleep(22);
+                FocusGuard(t.hwnd,game.Id);
+                if(!LockedAimPoint(t.hwnd,t.bounds)) break;
+            }
+        } finally {
+            if(SendInput(1,new[]{release},40)!=1) throw new InvalidOperationException("release-refused");
+        }
+        FocusGuard(t.hwnd,game.Id);
+    }
     static void Act(string[] words) {
         Ticket t=ticket;
         ticket=null;
@@ -253,6 +417,12 @@ internal static partial class Worker {
             DownUp(t.hwnd,game.Id,0,pt,72);
             if(replayHandle!=IntPtr.Zero && (!replayRelease.Wait(1500) || index!=prior+1))
                 throw new InvalidOperationException("replay-click-not-confirmed");
+        } else if(words[0]=="field-attack" && words.Length==3 && words[2]=="once") {
+            FieldAttack(t);
+        } else if(words[0]=="altitude" && words.Length==3 && (words[2]=="up" || words[2]=="down")) {
+            Altitude(t,words[2]=="up");
+        } else if(words[0]=="drag") {
+            Drag(t,words);
         } else if(words[0]=="key" && words.Length==3) {
             if(replayHandle!=IntPtr.Zero) throw new InvalidOperationException("replay-expected-click");
             ushort key;
@@ -261,9 +431,18 @@ internal static partial class Worker {
                 case "Escape": key=0x1B;break;
                 case "V": key=0x56;break;
                 case "F": key=0x46;break;
+                case "R": key=0x52;break;
+                case "J": key=0x4A;break;
+                case "M": key=0x4D;break;
+                case "Space": key=0x20;break;
                 default: throw new InvalidOperationException("key-not-allowed");
             }
             DownUp(t.hwnd,game.Id,key,null,78);
+        } else if(words[0]=="stride" && words.Length==3) {
+            // Forward only. The model's six-slot walk command stays separate.
+            if(replayHandle!=IntPtr.Zero || words[2]!="396")
+                throw new InvalidOperationException("invalid-stride");
+            DownUp(t.hwnd,game.Id,(ushort)'W',null,396);
         } else if(words[0]=="walk" && words.Length==4) {
             int hold;
             if(words[2].Length!=1 || "WASD".IndexOf(words[2][0])<0 ||
@@ -292,8 +471,20 @@ internal static partial class Worker {
         using (var mutex=new Mutex(true,@"Local\RailLocal-Worker",out owner)) {
             if (!owner) throw new InvalidOperationException("already-running");
             var games=Process.GetProcessesByName("StarRail");
-            if (games.Length==0) {
+            bool trial=args[1]=="trial-play";
+            if (args[1]=="resume-worker" && args.Length!=9)
+                throw new InvalidOperationException("resume-needs-original-game");
+            if (trial && (games.Length!=0 || args.Length!=7)) throw new InvalidOperationException("trial-needs-empty-child");
+            if (args.Length==9) {
+                int pid=int.Parse(args[7]);
+                long birth=long.Parse(args[8]);
+                if (games.Length!=1 || games[0].Id!=pid || games[0].SessionId!=child || Isolation.GameBirth(pid,child)!=birth)
+                    throw new InvalidOperationException("original-game-mismatch");
+                game=games[0];
+            } else if (games.Length==0) {
                 Guard();
+                if (trial) CheckMeasuredSession(true);
+                else ProfileGuard.RequireUnprotected();
                 game=Process.Start(new ProcessStartInfo(gamePath) {
                     UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(gamePath)
                 });

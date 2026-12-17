@@ -47,7 +47,7 @@ python="$vision_home/venv/bin/python"
 
 ### 发布权重与本机设置
 
-安装器从 [GitHub Release v0.3.0](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.3.0) 下载三个 `.npz` 文件，并逐个核对 SHA-256。升级时会复用校验通过的 v0.2.0 权重。文件只含聚合后的模型参数，不含逐张训练特征。三款 YOLO 模型沿用上游 AGPL-3.0 许可，项目原创代码采用 MIT 许可。详见[模型说明](../docs/models.md)。
+安装器从 [GitHub Release v0.4.0](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) 下载三个 `.npz` 文件，并逐个核对 SHA-256。参数包与 v0.3.0 相同，沿用 `pretrained/v0.3.0/` 目录。升级时优先复用校验通过的本地权重，也兼容 v0.2.0 的差分宇宙和星琼模型。文件只含模型参数。三款 YOLO 模型沿用上游 AGPL-3.0 许可，项目原创代码采用 MIT 许可。详见[模型说明](../docs/models.md)。
 
 - **差分宇宙**　没有选定本机模型时，安装器写入 `.local/du/model.json`，并将 `.local/profile.json` 的 `duObjectAssist` 设为 `true`。已有模型选择时，保留原选择和开关。重新建立游戏会话后，调用 `await game.prepareDuDetector()` 检查返回值的 `status` 字段。值为 `ready` 时可用。需要关闭时将 `duObjectAssist` 设为 `false` 并重建会话。
 - **通用界面**　安装器在 `.local/ui/model.json` 缺失时写入发布模型指针，保留已有选择。要启用检测，可将 `.local/profile.json` 中的 `uiObjectAssist` 设为 `true`，也可仅在 Windows 分身的 `.local/native/features.json` 中开启。见[接入说明](../automation/README.md#通用界面检测)。
@@ -244,7 +244,7 @@ node vision/replay-ui.mjs --frames .local/ui/audit.json --root "$root" --evaluat
 
 ### 已有本地参数包
 
-使用 `-Models` 安装后可跳过本节。只下载了[界面参数包](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.3.0/ui-yolo11n.npz)时，可离线创建新的本机指针。先把包放到本机 `.local/ui/` 下。若已有指针，给 `--out` 另选新文件并通过 `uiModelFile` 在单次会话中复测。导入不会改动任何开关。
+使用 `-Models` 安装后可跳过本节。只下载了[界面参数包](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.4.0/ui-yolo11n.npz)时，可离线创建新的本机指针。先把包放到本机 `.local/ui/` 下。若已有指针，给 `--out` 另选新文件并通过 `uiModelFile` 在单次会话中复测。导入不会改动任何开关。
 
 ```powershell
 & $python vision/release_models.py import-ui .local/ui/ui-yolo11n.npz --out .local/ui/model.json

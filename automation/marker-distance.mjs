@@ -1,5 +1,7 @@
-// Tiny white distance captions under a world marker. Only Latin "m" plus
-// 1–3 digits is supported. Blank, obscured or ambiguous captions stay unknown.
+import { readChineseCaption } from './marker-distance-cn.mjs';
+
+// Tiny white distance captions under a world marker. Blank, obscured or
+// ambiguous captions stay unknown. Test the Latin suffix before Chinese.
 // Stroke patterns are hand-drawn on a 5 x 7 grid with a separate suffix.
 const ink = [
   ['01110','11011','11011','11011','11011','11011','01110'],
@@ -88,6 +90,6 @@ export function distanceCaption(image,cx,cy,scale) {
   }
   const [best,next]=[...labels.values()].sort((a,b)=>b.score-a.score);
   if (!best || best.score < .82 || best.margin < .04 || best.floor < .78 ||
-      best.suffix < .74 || best.score-(next?.score ?? 0) < .012) return;
+      best.suffix < .74 || best.score-(next?.score ?? 0) < .012) return readChineseCaption(image,cx,cy,scale);
   return {meters:best.meters, score:Math.round(best.score*1000)/1000};
 }

@@ -94,7 +94,7 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
   const du = localDetector(useDu, 'du', trainingHome, duModelFile);
   const ui = localDetector(useUi, 'ui', trainingHome, uiModelFile);
   const { prepare: prepareDuDetector, close: closeDuDetector } = du;
-  async function inspectUiObjects(jpeg, rgba) {
+  async function inspectUiObjects(jpeg, rgba, options) {
     await ui.prepare();
     if (!ui.detect) return { ...ui.model, readOnly: true, objects: [] };
     const { inspectUiSignals } = await import('./automation/ui-signals.mjs');
@@ -102,7 +102,7 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
       const { decodeTrainingJpeg } = await import('./automation/decode-jpeg.mjs');
       rgba = await decodeTrainingJpeg(jpeg);
     }
-    return { ...ui.model, ...inspectUiSignals(rgba, await ui.detect(jpeg)) };
+    return { ...ui.model, ...inspectUiSignals(rgba, await ui.detect(jpeg), options) };
   }
   const enabled = screenAssist === undefined ? profile.screenAssist : screenAssist;
   if (typeof enabled !== 'boolean') throw new TypeError('screenAssist 应为布尔值。');

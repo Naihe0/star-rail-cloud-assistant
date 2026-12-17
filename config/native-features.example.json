@@ -1,5 +1,5 @@
 {
   "uiObjectAssist": false,
   "pauseSteamStartup": false,
-  "lumineMode": "off"
+  "lumineTakeover": false
 }

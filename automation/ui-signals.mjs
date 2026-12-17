@@ -33,6 +33,7 @@ function region(c, x, y, w, h) {
 }
 
 const cyan = (r,g,b) => g > 100 && g-r > 12 && b-r > 20;
+const purple = (r,g,b) => r > 104 && b-r > 13 && r-g > 13 && b-g > 35;
 const yellow = (r,g,b) => r > 165 && g > 112 && r-b > 60;
 const red = (r,g,b) => r > 140 && r-g > 65 && r-b > 45;
 const light = (r,g,b) => Math.min(r,g,b) > 185 || (r > 204 && g > 136 && b < 156);
@@ -49,13 +50,49 @@ function continuousPanel(c,x,y,w,h) {
   return true;
 }
 
-function trackerTone(c) {
+// At 1280x720 use the actual diamond, before resampling mixes its edges
+// with yellow lights. A single amber pixel in this core vetoes the override.
+export function blueDiamond(image) {
+  if (image?.width !== 1280 || image.height !== 720 || image.data?.length !== 1280 * 720 * 4) return false;
+  let blue = 0;
+  for (let y = -7; y <= 7; y++)
+    for (let x = -7; x <= 7; x++) {
+      if (Math.abs(x) + Math.abs(y) > 7) continue;
+      const k = ((197 + y) * 1280 + 38 + x) * 4;
+      const r = image.data[k],
+        g = image.data[k + 1],
+        b = image.data[k + 2];
+      if (yellow(r, g, b)) return false;
+      if (g > 100 && g - r > 17 && b - r > 24) blue++;
+    }
+  return blue >= 60;
+}
+
+// The companion tracker is a purple star in the same fixed HUD slot.
+export function companionStar(image) {
+  if (image?.width !== 1280 || image.height !== 720 || image.data?.length !== 1280 * 720 * 4) return false;
+  let crown = 0, left = 0, right = 0, lower = 0;
+  for (let y = -9; y <= 7; y++) for (let x = -9; x <= 9; x++) {
+    const k = ((197+y)*1280 + 38+x)*4;
+    if (!purple(image.data[k],image.data[k+1],image.data[k+2])) continue;
+    if (y < -3 && Math.abs(x) <= 4) crown++;
+    if (y >= -5 && y <= 0 && x <= -4) left++;
+    if (y >= -5 && y <= 0 && x >= 4) right++;
+    if (y > 0 && Math.abs(x) <= 5) lower++;
+  }
+  return crown >= 9 && left >= 7 && right >= 7 && lower >= 17;
+}
+
+function trackerTone(c, checkedBlue, checkedCompanion, image) {
+  // A bound companion route has already matched the fixed star silhouette.
+  // Yellow scenery showing through the surrounding HUD crop is less specific.
+  if (checkedCompanion === true) return 'purple';
   const gold = pixels(c, 26.5, 136, 13, 12, yellow);
-  if (gold >= .05) return 'gold';
+  if (gold >= .05) return checkedBlue === true && blueDiamond(image) ? 'blue' : 'gold';
   return pixels(c, 26.5, 136, 13, 12, cyan) >= .19 ? 'blue' : 'unknown';
 }
 
-function proposal(c, row, image) {
+function proposal(c, row, image, checkedBlue, checkedCompanion) {
   const { kind, score, box } = row ?? {};
   if (typeof kind !== 'string' || !Object.hasOwn(floors, kind) ||
       !Number.isFinite(score) || score < floors[kind] || score > 1 ||
@@ -75,13 +112,13 @@ function proposal(c, row, image) {
       break;
     case 'mission_tracker':
       if (x > 55 || cy < 105 || cy > 230 || w < 108 || w > 339 || h < 20 || h > 128) return;
-      info.tone = trackerTone(c);
+      info.tone = trackerTone(c, checkedBlue, checkedCompanion, image);
       break;
     case 'objective_marker':
       if (w < 7 || h < 7 || w > 30 || h > 30 || w/h < .58 || w/h > 1.65 ||
           cx < 10 || cx > 870 || cy < 24 || cy > 464 ||
           (cx < 126 && cy < 125) || (cx < 48 && cy < 155) ||
-          pixels(c, cx, cy, 14, 14, cyan) < .12) return;
+          pixels(c, cx, cy, 14, 14, checkedCompanion ? purple : cyan) < .12) return;
       info.direction = cx < 396 ? 'left' : cx > 484 ? 'right' : 'center';
       info.region = region(c, cx-30, cy-15, 60, 46);
       info.distanceRegion = region(c, cx-24, cy+7, 48, 18);
@@ -136,6 +173,18 @@ function sameSelector(a,b) {
   return common / ((u-x)*(v-y)+(r-l)*(d-t)-common) >= .55;
 }
 
+// A detector sometimes returns both the full task panel and just its text
+// column. Only merge a distinctly weaker, nested duplicate after independent
+// verification of the current account, title, objective and tracker icon.
+function nestedTracker(inner, outer, tone) {
+  if (inner.kind !== 'mission_tracker' || outer.kind !== inner.kind ||
+      outer.tone !== tone || inner.tone !== tone || outer.score < .8 ||
+      outer.score-inner.score < .18 || inner.score > .68) return false;
+  const [x,y,u,v] = inner.box, [l,t,r,b] = outer.box;
+  return Math.abs(x-l) < .008 && Math.abs(y-t) < .018 && Math.abs(v-b) < .018 &&
+    u <= r+.006 && u-x > (r-l)*.52;
+}
+
 // Deduplicate by the kind of evidence, not by the frame's score, timer or
 // exact location. A new side of the screen merits one additional sample.
 export function uiState(ui) {
@@ -149,7 +198,7 @@ export function uiState(ui) {
   return [Boolean(ui.covered), Boolean(ui.hasKey), [...new Set(tags.map(t => JSON.stringify(t)))].sort()];
 }
 
-export function inspectUiSignals(rgba, rows) {
+export function inspectUiSignals(rgba, rows, { checkedBlue, checkedCompanion, matchedTaskHeader, segmentHeader } = {}) {
   const empty = { readOnly: true, objects: [], reviewRegions: [] };
   const { width, height, data } = rgba ?? {};
   if (!Array.isArray(rows) || !rows.length || rows.length > 24 ||
@@ -158,8 +207,12 @@ export function inspectUiSignals(rgba, rows) {
       data.length !== width*height*4) return empty;
   const c = makeUniverseCanvas(rgba);
   if (!c) return empty;
-  const valid = rows.map(r => proposal(c, r, rgba)).filter(Boolean).sort((a,b) => b.score-a.score)
-    .filter((o,i,all) => !all.slice(0,i).some(other => sameSelector(o,other)));
+  checkedCompanion = checkedCompanion === true && companionStar(rgba);
+  const mergeTone = segmentHeader === true &&
+    (checkedCompanion ? 'purple' : checkedBlue === true && blueDiamond(rgba) && 'blue');
+  const valid = rows.map(r => proposal(c, r, rgba, checkedBlue, checkedCompanion)).filter(Boolean).sort((a,b) => b.score-a.score)
+    .filter((o,i,all) => !all.slice(0,i).some(other => sameSelector(o,other) ||
+      (mergeTone && nestedTracker(o,other,mergeTone))));
   const byKind = k => valid.filter(o => o.kind === k);
   const unique = k => byKind(k).length === 1 ? byKind(k)[0] : undefined;
   const reserve = unique('reserve_counter'), power = unique('power_counter');
@@ -173,8 +226,17 @@ export function inspectUiSignals(rgba, rows) {
   const price = unique('power_quote');
   const pill = pair && price && withinPill(price);
   const tracker = unique('mission_tracker'), prompt = unique('interaction_prompt');
+  // A preselected native route can independently compare the full task
+  // header with its reviewed frame. Never fabricate a detector box, promote
+  // a weak marker, or override an ambiguous/conflicting tracker.
+  const candidateHeaders = rows.filter(r => r?.kind === 'mission_tracker' && r.score >= .35);
+  const tone = checkedCompanion ? 'purple' : 'blue';
+  const weakHeader = tracker?.tone === tone && tracker.score < .50 && candidateHeaders.length === 1;
+  const fallback = matchedTaskHeader === true && (checkedCompanion || (checkedBlue === true && blueDiamond(rgba))) &&
+    (weakHeader || (!tracker && !candidateHeaders.length));
   const objects = valid.filter(o => (!single.has(o.kind) || unique(o.kind)) &&
-    (o.kind !== 'objective_marker' || (tracker?.tone === 'blue' && tracker.score >= .50)) &&
+    (o.kind !== 'objective_marker' || (tracker?.tone === tone && tracker.score >= .50) ||
+      fallback) &&
     (pair || !['power_counter','reserve_counter'].includes(o.kind)) &&
     (pill || !['power_quote','run_selector'].includes(o.kind)));
   const overlays = valid.filter(o => o.kind === 'modal_dialog' || o.kind === 'reward_overlay');
@@ -196,5 +258,6 @@ export function inspectUiSignals(rgba, rows) {
   for (const o of markers.slice(0, 3)) reviewRegions.push(o.region);
   const amounts = pair ? amountHints(rgba,objects,c.scale) : undefined;
   return { readOnly: true, objects, covered: false, reviewRegions, pairedCounters: pair, amounts,
-    trackerTone: tracker?.tone, markerCount: markers.length, hasKey: prompt?.keyVerified === true };
+    trackerTone: tracker?.tone, ...(fallback ? { matchedTaskHeader: true } : {}),
+    markerCount: markers.length, hasKey: prompt?.keyVerified === true };
 }

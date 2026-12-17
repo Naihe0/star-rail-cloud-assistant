@@ -2,9 +2,15 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('Check','Connect','SelfTest','Status','Replay','Play','Inspect','Activate','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup')]
+    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','PreviewStartup','Privacy','ProtectProfile')]
     [string]$Mode = 'Status',
     [string]$GamePath,
+    [int]$ExistingChild,
+    [int]$ExistingGame,
+    [switch]$ReplaceWorker,
+    [ValidateSet('Chrome','Edge','QQ','Discord','OneDrive','GoogleDrive','WallpaperEngine','Gemini','LGHUB')]
+    [string[]]$PauseStartupApps,
+    [switch]$StartupTrial,
     [switch]$Hold
 )
 $ErrorActionPreference = 'Stop'
@@ -20,13 +26,16 @@ $game = @(Get-Process -Name 'StarRail' -ErrorAction SilentlyContinue)
 
 function Get-RailBinding {
     if (-not (Test-Path -LiteralPath $hostLog)) { return }
-    $ready = [regex]::Match([IO.File]::ReadAllText($hostLog), 'ready parent=(\d+) child=(\d+) epoch=(\d+) pid=(\d+)')
-    if (-not $ready.Success -or [int]$ready.Groups[1].Value -ne $callerSession) { return }
-    $childId = [int]$ready.Groups[2].Value
-    $process = Get-Process -Id ([int]$ready.Groups[4].Value) -ErrorAction SilentlyContinue
+    $ready = [regex]::Match([IO.File]::ReadAllText($hostLog), '^([^\r\n ]+) ready parent=(\d+) child=(\d+) epoch=(\d+) pid=(\d+)(?: game=(\d+) born=(\d+))?\r?$', 'Multiline,RightToLeft')
+    if (-not $ready.Success -or [int]$ready.Groups[2].Value -ne $callerSession) { return }
+    $childId = [int]$ready.Groups[3].Value
+    $process = Get-Process -Id ([int]$ready.Groups[5].Value) -ErrorAction SilentlyContinue
     if ($childId -le 0 -or $childId -eq $callerSession -or -not $process -or
         $process.ProcessName -ne 'RailHost' -or $process.SessionId -ne $callerSession) { return }
-    return [pscustomobject]@{ Parent=$callerSession; Child=$childId; Epoch=$ready.Groups[3].Value; HostPid=$process.Id }
+    $readyAt = [DateTimeOffset]::ParseExact($ready.Groups[1].Value, 'o', [Globalization.CultureInfo]::InvariantCulture)
+    if ($process.StartTime.ToUniversalTime() -gt $readyAt.UtcDateTime) { return }
+    return [pscustomobject]@{ Parent=$callerSession; Child=$childId; Epoch=$ready.Groups[4].Value; HostPid=$process.Id;
+        OriginalGame=[int]$ready.Groups[6].Value; GameBirth=$ready.Groups[7].Value }
 }
 function Get-RailWorker {
     return @(Get-Process -Name 'RailWorker' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $binding.Child })
@@ -62,6 +71,7 @@ function Get-RailState {
             Manual=(Test-Path -LiteralPath $manual)
             WorkerCount=@(Get-RailWorker).Count; Play=[bool]$play; Replay=[bool]$replay
             GamePid=$play.pid; GamePresent=[bool]@(Get-Process -Name 'StarRail' -ErrorAction SilentlyContinue)
+            Epoch=$session.Epoch; OriginalGame=$session.OriginalGame; GameBirth=$session.GameBirth
         }
     }
     return [pscustomobject]@{ Connected=$false; Parent=$callerSession; GamePresent=($game.Count -gt 0) }
@@ -75,20 +85,93 @@ function Send-RailHostCommand([string]$Command) {
     if (Test-Path -LiteralPath $file) { throw 'Host did not acknowledge the command.' }
 }
 
-if ($Hold -and $Mode -ne 'Connect') { throw 'Hold is for Connect only.' }
+if ($Hold -and $Mode -notin @('Connect','Reconnect')) { throw 'Hold is for Connect and Reconnect only.' }
 if ($GamePath -and $Mode -ne 'Play') { throw 'GamePath is for Play only.' }
+$resumeOnly = $Mode -eq 'ResumeWorker'
+if ($ReplaceWorker -and -not $resumeOnly) { throw 'ReplaceWorker requires ResumeWorker.' }
+$reattach = $Mode -in @('CheckReconnect','Reconnect')
+if (($reattach -or $resumeOnly) -and ($ExistingChild -le 0 -or $ExistingGame -le 0 -or $ExistingChild -eq $callerSession)) {
+    throw 'Provide the existing isolated session ID and original game PID.'
+}
+if (-not $reattach -and -not $resumeOnly -and ($ExistingChild -or $ExistingGame)) { throw 'ExistingChild and ExistingGame are for reconnection only.' }
+if ($PSBoundParameters.ContainsKey('PauseStartupApps') -and
+    ($Mode -notin 'Connect','PreviewStartup' -or -not $PauseStartupApps -or
+    @($PauseStartupApps | Sort-Object -Unique).Count -ne $PauseStartupApps.Count)) {
+    throw 'Choose distinct startup apps for PreviewStartup or Connect only.'
+}
+if ($Mode -eq 'PreviewStartup') {
+    if (-not $PauseStartupApps) { throw 'Choose apps with -PauseStartupApps for a read-only preview.' }
+    if (-not ('RailLocal.StartupPreview' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'Host.UserStartup.cs') }
+    foreach ($app in $PauseStartupApps) {
+        [pscustomobject]@{App=$app; WouldPause=[RailLocal.StartupPreview]::Count($app); ReadOnly=$true}
+    }
+    return
+}
 if ($Mode -eq 'Status') { Get-RailState; return }
 
-if ($Mode -in @('Check','Connect','RestoreSteamStartup')) {
+if ($StartupTrial -and ($Mode -notin 'Connect','Play' -or $game.Count -gt 0 -or
+    ($Mode -eq 'Connect' -and ($PauseStartupApps.Count -ne 9 -or $controller.Count -gt 0)))) {
+    throw 'StartupTrial requires a fresh Connect with all nine apps or Play in that verified child.'
+}
+# Preserve access to the running game and the normal shutdown path. Profile
+# protection is independent of the project's previous Steam-only preference.
+if ($Mode -in 'Privacy','ProtectProfile','Connect','Reconnect','Play') {
+    . (Join-Path $PSScriptRoot 'profile-guard.ps1')
+    $guardPath = Get-RailProfileGuardPath
+    if ($Mode -eq 'ProtectProfile') { Enable-RailProfileGuard -Path $guardPath }
+    $profileProtected = Test-RailProfileGuard -Path $guardPath
+    $existingBinding = [bool](Get-RailBinding)
+    if ($Mode -in 'Privacy','ProtectProfile') {
+        $report = Get-RailProfileReport $profileProtected $existingBinding ($game.Count -gt 0)
+        $report | Add-Member -NotePropertyMembers @{
+            UserStartupPending=(Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending'))
+            SteamStartupPending=(Test-Path -LiteralPath (Join-Path $stateDir 'steam-startup.pending'))
+        }
+        $report
+        return
+    }
+    $decision = Get-RailProfileDecision $Mode $profileProtected $existingBinding
+    if ($StartupTrial) {
+        if (-not $profileProtected -or (Test-Path -LiteralPath (Join-Path $stateDir 'steam-startup.pending')) -or
+            (Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending'))) { throw 'Startup trial precondition failed.' }
+        if ($Mode -eq 'Play') {
+            $trialBinding=Get-RailBinding
+            if (-not $trialBinding -or $trialBinding.OriginalGame -or -not (Test-Path -LiteralPath (Join-Path $stateDir ("trial-"+$trialBinding.HostPid+"-"+$trialBinding.Epoch+".ready")) -PathType Leaf)) {
+                throw 'No unused startup trial in the current binding.'
+            }
+        }
+        $decision = 'trial'
+    }
+    if ($decision -eq 'status') { Get-RailState; return }
+    if ($decision -eq 'blocked') {
+        throw 'protected-windows-profile: no new child login, reconnect or Play. Use Status or Privacy. No settings were changed.'
+    }
+}
+
+$restoring = $Mode -in @('RestoreSteamStartup','RestoreUserStartup')
+if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
     if ($controller.Count -gt 0) {
-        if ($Mode -eq 'RestoreSteamStartup') { throw 'Let the active host restore its own startup setting.' }
+        if ($reattach) { throw 'An isolated host is already running.' }
+        if ($restoring) { throw 'Let the active host restore its own startup settings.' }
         if (-not (Get-RailBinding)) { throw 'Existing host is not ready.' }
         Get-RailState
         return
     }
     if ($Mode -eq 'Connect' -and $game.Count) { throw 'Existing game detected. No session opened.' }
+    if ($reattach) {
+        if ($game.Count -ne 1 -or $game[0].Id -ne $ExistingGame -or $game[0].SessionId -ne $ExistingChild) {
+            throw 'The selected original game is not the only running client in the designated child session.'
+        }
+        $original = Get-CimInstance Win32_Process -Filter "ProcessId=$ExistingGame"
+        if (-not $original.CreationDate -or $original.SessionId -ne $ExistingChild) { throw 'Could not verify the original game start time.' }
+        $birth = $original.CreationDate.ToUniversalTime().ToFileTimeUtc()
+    }
     $bin = & (Join-Path $PSScriptRoot 'build.ps1')
-    $argument = if ($Mode -eq 'Check') { 'probe' } elseif ($Mode -eq 'RestoreSteamStartup') { 'restore-steam' } else { 'connect' }
+    $argument = if ($Mode -eq 'Check') { 'probe' } elseif ($Mode -eq 'RestoreSteamStartup') { 'restore-steam' } elseif ($Mode -eq 'RestoreUserStartup') { 'restore-apps' } else { 'connect' }
+    if ($reattach) {
+        $op = if ($Mode -eq 'CheckReconnect') { 'reconnect-check' } else { 'reconnect' }
+        $argument = "$op $ExistingChild $ExistingGame $birth"
+    }
     if ($Mode -eq 'Connect') {
         $features = Join-Path $PSScriptRoot '..\..\.local\native\features.json'
         if (Test-Path -LiteralPath $features -PathType Leaf) {
@@ -98,25 +181,31 @@ if ($Mode -in @('Check','Connect','RestoreSteamStartup')) {
                 if ($prefs.pauseSteamStartup) { $argument = 'connect-pause-steam' }
             }
         }
+        if ($StartupTrial -and $argument -ne 'connect-pause-steam') { throw 'StartupTrial requires Steam pause.' }
+        if ($PauseStartupApps) { $argument += ' ' + ($PauseStartupApps -join ',') }
+        if ($StartupTrial) { $argument += ' startup-trial' }
     }
     $process = Start-Process -FilePath (Join-Path $bin 'RailHost.exe') -ArgumentList $argument -WindowStyle Hidden -PassThru
-    if ($Mode -eq 'RestoreSteamStartup') {
-        if (-not $process.WaitForExit(12000) -or $process.ExitCode) { throw 'Check the Steam startup state in Windows Settings.' }
-        Get-Content -LiteralPath $hostLog -Tail 2
+    if ($restoring) {
+        if (-not $process.WaitForExit(12000) -or $process.ExitCode) { throw 'Check the selected startup apps in Windows Settings and review check.log.' }
+        Get-Content -LiteralPath (Join-Path $stateDir 'check.log') -Tail 2
         return
     }
-    if ($Mode -eq 'Check') {
+    if ($Mode -in @('Check','CheckReconnect')) {
         if (-not $process.WaitForExit(12000)) { throw 'Probe timed out.' }
-        Get-Content -LiteralPath $hostLog -Tail 6
-        if ($process.ExitCode -ne 0) { throw 'Windows child session or RDP control unavailable.' }
+        $probeLog = if ($reattach) { 'reconnect-check.log' } else { 'check.log' }
+        Get-Content -LiteralPath (Join-Path $stateDir $probeLog) -Tail 6
+        if ($process.ExitCode -ne 0) { throw 'The isolated session probe failed.' }
         return
     }
-    for ($i=0; $i -lt 500 -and -not $process.HasExited; $i++) {
+    $readyChecks = if ($StartupTrial -and $Mode -eq 'Connect') { 2460 } else { 500 }
+    for ($i=0; $i -lt $readyChecks -and -not $process.HasExited; $i++) {
         $binding = Get-RailBinding
         if ($binding -and $binding.HostPid -eq $process.Id) { break }
         Start-Sleep -Milliseconds 250
     }
-    if ($process.HasExited -or -not $binding) {
+    if ($process.HasExited -or -not $binding -or $binding.HostPid -ne $process.Id -or
+        ($reattach -and ($binding.Child -ne $ExistingChild -or $binding.OriginalGame -ne $ExistingGame -or $binding.GameBirth -ne [string]$birth))) {
         Get-Content -LiteralPath $hostLog -Tail 6
         throw 'Isolated host did not become ready.'
     }
@@ -125,6 +214,7 @@ if ($Mode -in @('Check','Connect','RestoreSteamStartup')) {
     return
 }
 $binding = Get-RailBinding
+if ($resumeOnly -and -not $binding) { throw 'ResumeWorker requires the original connected host. No session was opened.' }
 if (-not $binding) { throw 'Connect a new isolated host first.' }
 if ($Mode -notin @('Show','Hide','StopWorker') -and (Test-Path -LiteralPath $manual)) {
     throw 'The child is under manual control. Hide it before resuming.'
@@ -163,13 +253,47 @@ if ($Mode -in @('StopWorker','CloseGame')) {
     return
 }
 
-if ($Mode -in @('SelfTest','Play','Replay') -and @(Get-RailWorker).Count) { throw 'A worker is already active.' }
+if ($Mode -in @('SelfTest','Play','Replay','ResumeWorker') -and -not $ReplaceWorker -and @(Get-RailWorker).Count) { throw 'A worker is already active.' }
 if ($Mode -in @('SelfTest','Replay') -and $game.Count) { throw 'Tests require a session without a game.' }
-if ($Mode -in @('Activate','Inspect') -and -not (Get-RailPipe 'pipe')) { throw 'No isolated game available.' }
+if ($Mode -in @('Activate','Inspect')) {
+    $inspectionTarget = Get-RailPipe 'pipe'
+    if (-not $inspectionTarget) { throw 'No isolated game available.' }
+}
 if ($Mode -eq 'Replay' -and -not (Test-Path -LiteralPath (Join-Path $stateDir 'replay\steps.json'))) {
     throw 'Prepare a private replay first.'
 }
-if ($Mode -eq 'Play') {
+if ($resumeOnly) {
+    if ($ReplaceWorker) {
+        $prior = @(Get-RailWorker)
+        $priorPipe = Get-RailPipe 'pipe'
+        if ($prior.Count -ne 1 -or -not $priorPipe -or $priorPipe.pid -ne $ExistingGame -or
+            (Get-RailPipe 'replay') -or (Test-Path -LiteralPath $manual)) { throw 'Original worker not available for replacement.' }
+        $priorId = $prior[0].Id
+    }
+    if ($binding.Child -ne $ExistingChild -or $game.Count -ne 1 -or $game[0].Id -ne $ExistingGame -or
+        $game[0].SessionId -ne $ExistingChild -or (Test-Path -LiteralPath (Join-Path $stateDir 'steam-startup.pending')) -or
+        (Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending'))) { throw 'ResumeWorker requires the original game and child.' }
+    $original = Get-CimInstance Win32_Process -Filter "ProcessId=$ExistingGame"
+    if (-not $original.CreationDate -or $original.SessionId -ne $ExistingChild) { throw 'Original game birth not verified.' }
+    $birth = $original.CreationDate.ToUniversalTime().ToFileTimeUtc()
+    if ($birth -lt [long]$binding.Epoch -or ($binding.GameBirth -and [long]$binding.GameBirth -ne $birth)) {
+        throw 'The game start time does not match the original session.'
+    }
+    # Avoid asking for consent if this project never tested this session or
+    # bound the requested game. The dispatcher repeats these checks after UAC.
+    $history = [IO.File]::ReadAllText($workerLog)
+    foreach ($evidence in @("selftest pass session=$ExistingChild .+", "bound game=$ExistingGame session=$ExistingChild")) {
+        $entry = [regex]::Match($history, "^([^\r\n ]+) $evidence\r?$", 'Multiline,RightToLeft')
+        if (-not $entry.Success) { throw 'Missing original test or game binding.' }
+        $when = [DateTimeOffset]::ParseExact($entry.Groups[1].Value,'o',[Globalization.CultureInfo]::InvariantCulture).UtcDateTime.ToFileTimeUtc()
+        if ($when -lt [long]$binding.Epoch -or ($evidence.StartsWith('selftest') -and $when -gt $birth) -or
+            ($evidence.StartsWith('bound') -and $when -lt $birth)) { throw 'Stale test or game binding.' }
+    }
+}
+if ($Mode -eq 'Play' -or $resumeOnly) {
+    if ($binding.OriginalGame -and ($game.Count -ne 1 -or $game[0].Id -ne $binding.OriginalGame)) {
+        throw 'The original game is required on a reconnected child session.'
+    }
     if ($game.Count -gt 1 -or ($game.Count -eq 1 -and $game[0].SessionId -ne $binding.Child)) {
         throw 'A game outside this isolated session is already running.'
     }
@@ -180,15 +304,37 @@ if ($Mode -eq 'Play') {
     $signature = Get-AuthenticodeSignature -LiteralPath $full
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName',$false) -notin
         @('miHoYo Co.,Ltd.', 'miHoYo Co., Ltd.', 'COGNOSPHERE PTE. LTD.')) { throw 'Unrecognized publisher or invalid signature.' }
-    [IO.File]::WriteAllText($gameFile,$full)
+    if (-not $resumeOnly) { [IO.File]::WriteAllText($gameFile,$full) }
 }
 
-$bin = & (Join-Path $PSScriptRoot 'build.ps1') -InspectRunningWorker:($Mode -in @('Inspect','Activate'))
+$bin = & (Join-Path $PSScriptRoot 'build.ps1') -InspectRunningWorker:($ReplaceWorker -or $Mode -in @('Inspect','Activate'))
 $startArgs = @{ FilePath=(Join-Path $bin 'RailWorker.exe'); ArgumentList=$Mode.ToLowerInvariant(); PassThru=$true; WindowStyle='Hidden' }
-# Only explicit Play requires a user-approved Windows elevation prompt.
-if ($Mode -eq 'Play') { $startArgs.Verb = 'RunAs' }
+# Only Play and explicit recovery of its original client request Windows consent.
+if ($Mode -eq 'Play' -or $resumeOnly) { $startArgs.Verb = 'RunAs' }
+if ($resumeOnly) { $startArgs.ArgumentList = "resume-worker $ExistingChild $ExistingGame $birth" }
+if ($ReplaceWorker) { $startArgs.ArgumentList += " $priorId" }
+if ($StartupTrial -and $Mode -eq 'Play') { $startArgs.ArgumentList = 'trial-play' }
 $before = if (Test-Path -LiteralPath $workerLog) { [IO.File]::ReadAllText($workerLog).Length } else { 0 }
 $dispatcher = Start-Process @startArgs
+if ($ReplaceWorker) {
+    # Keep the prior worker alive on cancellation or failed validation. No input
+    # ticket or credentials pass between versions. Stop only our bound endpoint.
+    $ack = "replace-ready dispatcher=$($dispatcher.Id) prior=$priorId"
+    $confirmed = $false
+    for ($i=0; $i -lt 70 -and -not $dispatcher.HasExited; $i++) {
+        if ([IO.File]::ReadAllText($workerLog).Substring($before).Contains($ack + "`r`n")) { $confirmed=$true; break }
+        Start-Sleep -Milliseconds 100
+    }
+    $currentPipe = Get-RailPipe 'pipe'
+    $currentWorkers = @(Get-RailWorker)
+    if (-not $confirmed -or $dispatcher.HasExited -or -not $currentPipe -or
+        $currentPipe.pipe -ne $priorPipe.pipe -or $currentPipe.pid -ne $ExistingGame -or
+        $currentWorkers.Count -ne 1 -or $currentWorkers[0].Id -ne $priorId -or (Test-Path -LiteralPath $manual)) {
+        throw 'Worker replacement not confirmed. No stop was sent.'
+    }
+    & node (Join-Path $PSScriptRoot '..\close.mjs') StopWorker $binding.Parent $binding.Child $binding.Epoch $ExistingGame $false
+    if ($LASTEXITCODE -ne 0) { throw 'Original worker stop was not confirmed.' }
+}
 if (-not $dispatcher.WaitForExit(20000) -or $dispatcher.ExitCode -ne 0) { throw 'Dispatch failed. Check worker.log.' }
 $ready = $false
 for ($i=0; $i -lt 120; $i++) {
@@ -197,10 +343,13 @@ for ($i=0; $i -lt 120; $i++) {
     try { $latest = [IO.File]::ReadAllText($workerLog).Substring($before) }
     catch [System.IO.IOException] { continue }
     if ($latest -match 'Z error ') { break }
-    if ($Mode -eq 'Play') { $ready = [bool](Get-RailPipe 'pipe') -and $latest -match 'worker-ready' }
+    if ($Mode -eq 'Play' -or $resumeOnly) { $ready = [bool](Get-RailPipe 'pipe') -and $latest -match 'worker-ready' }
     elseif ($Mode -eq 'Replay') { $ready = [bool](Get-RailPipe 'replay') -and $latest -match 'worker-ready' }
     elseif ($Mode -eq 'SelfTest') { $ready = $latest -match 'selftest pass' }
-    elseif ($Mode -eq 'Inspect') { $ready = $latest -match 'game-active=' }
+    elseif ($Mode -eq 'Inspect') {
+        $ready = $latest -match 'game-active=' -and
+            $latest -match ("(?m)inspection-complete game=" + [int]$inspectionTarget.pid + "\r?$")
+    }
     else { $ready = $latest -match 'active=True' }
     if ($ready) { break }
 }

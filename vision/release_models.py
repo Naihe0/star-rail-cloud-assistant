@@ -20,11 +20,13 @@ else:
     from train import offline_yolo
     from ui_review import SIGNAL_NAMES, check_run
 
+# Unchanged tensors retain their cache directory and run IDs across code releases.
+RELEASE_TAG = "v0.4.0"
 VERSION = "v0.3.0"
 RUN = "release-" + VERSION.replace(".", "-")
 LEGACY_VERSION = "v0.2.0"
 LEGACY_RUN = "release-" + LEGACY_VERSION.replace(".", "-")
-BASE = f"https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/{VERSION}"
+BASE = f"https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/{RELEASE_TAG}"
 MAX_SIZE = 8 * 1024 * 1024
 # Keep the original offline UI pointer compatible with the identical release pack.
 UI_SIZE = 896

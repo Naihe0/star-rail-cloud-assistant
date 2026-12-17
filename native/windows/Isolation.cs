@@ -4,8 +4,49 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.ComponentModel;
+using System.Management;
+using System.Text.RegularExpressions;
 
 namespace RailLocal {
+// Per-Windows-profile opt-out. Lives outside "active" so a teardown, a
+// fresh checkout or a rebuild cannot reset it. Never disable startup items
+// as a workaround for a protected desktop.
+internal static class ProfileGuard {
+    internal const int BlockedExit = 4;
+    internal const string FileName = "profile-protected.v1";
+    internal static bool IsProtected(string home) {
+        try {
+            if (String.IsNullOrWhiteSpace(home) || !System.IO.Path.IsPathRooted(home)) return true;
+            System.IO.File.GetAttributes(System.IO.Path.Combine(home, "StarRailNative", FileName));
+            return true; // Includes an empty marker, a directory or a reparse point.
+        } catch (System.IO.FileNotFoundException) { return false; }
+          catch (System.IO.DirectoryNotFoundException) { return false; }
+          catch (Exception) { return true; } // Inaccessible or indeterminate.
+    }
+    internal static bool Current {
+        get { return IsProtected(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)); }
+    }
+    internal static bool OpensSession(string operation) {
+        return operation=="connect" || operation=="connect-pause-steam" || operation=="reconnect";
+    }
+    internal static void RequireUnprotected() {
+        if (Current) throw new InvalidOperationException("protected-windows-profile");
+    }
+    // A trial is a single, separately selected, all-app startup measurement.
+    // It cannot alter the marker or authorize a normal login or a reconnect.
+    internal static void RequireTrialProfile() {
+        string home=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string path=System.IO.Path.Combine(home,"StarRailNative",FileName);
+        if (!System.IO.Path.IsPathRooted(home) || !Current ||
+            (System.IO.File.GetAttributes(path) & System.IO.FileAttributes.ReparsePoint)!=0 ||
+            System.IO.File.ReadAllText(path)!="Deny new Windows child logons and Play for this profile.\r\n")
+            throw new InvalidOperationException("unverified-trial-profile");
+    }
+    internal static string TrialPath(string dir,int host,long epoch) {
+        return System.IO.Path.Combine(dir,"trial-"+host+"-"+epoch+".ready");
+    }
+}
+
 internal static class Isolation {
     // The dispatcher and the isolated worker can log at the same instant.
     // A temporary sharing violation must not orphan an already started worker.
@@ -71,7 +112,29 @@ internal static class Isolation {
             new NTAccount(domain,user).Translate(typeof(SecurityIdentifier)).Value == Sid;
     }
     internal static bool Active(int id) {
-        return Query<bool>(id,8,(p,len)=>len>=4 && Marshal.ReadInt32(p)==0);
+        return ConnectionState(id)==0;
+    }
+    internal static bool Disconnected(int id) {
+        return ConnectionState(id)==4;
+    }
+    static int ConnectionState(int id) {
+        return Query<int>(id,8,(p,len)=>len>=4 ? Marshal.ReadInt32(p) : -1);
+    }
+    internal static Match LatestReady(string log) {
+        return Regex.Match(log,@"^[^\r\n ]+ ready parent=(\d+) child=(\d+) epoch=(\d+) pid=(\d+)(?: game=(\d+) born=(\d+))?\r?$",
+                           RegexOptions.Multiline | RegexOptions.RightToLeft);
+    }
+    // WMI exposes the start time even when the non-elevated host cannot open
+    // a query handle to the signed, elevated game process.
+    internal static long GameBirth(int pid,int session) {
+        using(var query=new ManagementObjectSearcher("SELECT CreationDate,SessionId,Name FROM Win32_Process WHERE ProcessId="+pid))
+        using(var result=query.Get()) {
+            foreach(ManagementObject row in result) using(row) {
+                if ((uint)row["SessionId"]==session && String.Equals((string)row["Name"],"StarRail.exe",StringComparison.OrdinalIgnoreCase))
+                    return ManagementDateTimeConverter.ToDateTime((string)row["CreationDate"]).ToUniversalTime().ToFileTimeUtc();
+            }
+        }
+        throw new InvalidOperationException("original-game-missing");
     }
     // The last two LARGE_INTEGERs of WTSINFOW are the logon and query times.
     internal static long Epoch(int id) {

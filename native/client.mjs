@@ -5,33 +5,15 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Buffer } from 'node:buffer';
 import { openGameSession } from '../session.mjs';
-import { createLumineWorker, movement } from './lumine/client.mjs';
+import { createRouteModel, movement } from './lumine/client.mjs';
+import { driveAction, extended } from './lumine/continuous.mjs';
 
 // Frame ownership never crosses a JSON boundary. A new observation, including
 // one from a concurrent caller, invalidates the preceding motion proof.
 const stamp = Symbol('native-observation');
 const motions = new WeakMap();
-const preferences = new URL('../.local/native/features.json', import.meta.url);
-
-// Separate from the shared browser profile. A file can opt into advice, never
-// motion. Assist requires a deliberate choice by the live session owner.
-export async function readNativeFeatures(file = preferences) {
-  let settings;
-  try {
-    settings = JSON.parse((await readFile(file,'utf8')).replace(/^\uFEFF/,''));
-  } catch (error) {
-    if (error.code === 'ENOENT' && file === preferences) return {};
-    throw error;
-  }
-  if (!settings || typeof settings !== 'object' || Array.isArray(settings) ||
-      Object.keys(settings).some(k => !['uiObjectAssist','lumineMode','pauseSteamStartup'].includes(k)) ||
-      ('pauseSteamStartup' in settings && typeof settings.pauseSteamStartup !== 'boolean') ||
-      ('uiObjectAssist' in settings && typeof settings.uiObjectAssist !== 'boolean') ||
-      ('lumineMode' in settings && !['off','shadow'].includes(settings.lumineMode))) {
-    throw TypeError('invalid-native-features');
-  }
-  return settings;
-}
+import { readNativeFeatures } from './lumine-toggle.mjs';
+export { readNativeFeatures } from './lumine-toggle.mjs';
 
 function send(pipe, line) {
   if (process.platform !== 'win32' || !/^RailLocal-[a-f0-9]{32}$/.test(pipe)) throw Error('invalid-native-pipe');
@@ -60,6 +42,46 @@ function send(pipe, line) {
     });
     socket.once('error', reject);
   });
+}
+
+// One contiguous, reversible gesture inside a reviewed puzzle canvas. No
+// standalone button-down/up, coordinates outside the region or replay input.
+function dragPoints(path, region, width, height) {
+  if (
+    !Array.isArray(path) ||
+    path.length < 2 ||
+    path.length > 16 ||
+    !Array.isArray(region) ||
+    region.length !== 4 ||
+    !Array.from(region).every(Number.isSafeInteger)
+  )
+    return;
+  const [left, top, w, h] = region;
+  if (w < 16 || h < 16 || left < 0 || top < 0 || left + w > width || top + h > height) return;
+  const coords = [];
+  let previous,
+    length = 0;
+  for (const p of path) {
+    if (!Array.isArray(p) || p.length !== 2) return;
+    const [x, y] = p;
+    if (
+      !Number.isSafeInteger(x) ||
+      !Number.isSafeInteger(y) ||
+      x < left ||
+      y < top ||
+      x >= left + w ||
+      y >= top + h
+    )
+      return;
+    if (previous) {
+      const span = Math.hypot(x - previous[0], y - previous[1]);
+      if (span < 3) return;
+      length += span;
+    }
+    coords.push(x, y);
+    previous = [x, y];
+  }
+  if (length <= Math.min(2200, 1.5 * width)) return coords.join(' ');
 }
 
 function checkBinding(identity) {
@@ -99,7 +121,7 @@ export function createChildAdapter(identity, request, { now = Date.now, verify }
   const { parent, session, pid, epoch, replay } = identity;
   const matches = checkBinding(identity);
   let busy = false, frame, stopped = false, account, cycle, frozen = false;
-  let navigating = false, generation = 0;
+  let navigating = false, generation = 0, holding = false;
   function invalidate() { generation++; frame = undefined; }
   const defined = value => typeof value === 'string' && value.trim().length > 0;
   const check = data => {
@@ -118,7 +140,7 @@ export function createChildAdapter(identity, request, { now = Date.now, verify }
     if (result.status !== 'active') throw Error(result.status || 'wrong-native-window');
     return { ...result, backend: 'child', parent, epoch };
   }
-  async function read(preferredWidth) {
+  async function read(preferredWidth, captureOnly = false) {
     invalidate();
     const requested = generation;
     if (preferredWidth !== undefined && (!Number.isSafeInteger(preferredWidth) ||
@@ -152,7 +174,25 @@ export function createChildAdapter(identity, request, { now = Date.now, verify }
         stopped = true;
         throw Error('native-account-or-cycle-changed');
       }
-      if (evidence.readOnly !== true) frame = { ticket, width, height, capturedAt, stamp: {} };
+      const gesture = evidence.taskDrag;
+      const attack = evidence.taskAttack;
+      const flight = evidence.taskFlight;
+      const altitude = !replay && flight?.costFree===true && flight.reversible===true &&
+        flight.objectiveVerified===true && flight.flightHud===true && flight.bothControls===true &&
+        ['up','down'].includes(flight.direction) && !gesture && attack===undefined && !evidence.navigation &&
+        !evidence.taskStep && !evidence.taskHotkey ? flight.direction : undefined;
+      const fieldAttack = !replay && attack?.kind === 'basic' && attack.costFree === true &&
+        attack.objectiveVerified === true && attack.enemyLocked === true && attack.attackIcon === true &&
+        attack.inRange === true && !gesture && !evidence.navigation && !evidence.taskHotkey && !evidence.taskStep;
+      const drag = !replay && gesture?.costFree===true && gesture.reversible===true
+        ? dragPoints(gesture.path,gesture.region,width,height) : undefined;
+      if (!captureOnly && evidence.readOnly !== true && (attack === undefined || fieldAttack) &&
+          (flight===undefined || altitude)) frame = {
+        ticket, width, height, capturedAt, stamp: {}, drag, fieldAttack, altitude,
+        taskHotkey: evidence.taskHotkey, stride: evidence.navigation?.allowStride === true,
+        continuous: evidence.navigation?.continuous === true,
+        taskStep: evidence.taskStep,
+      };
     }
     return { state: { ...info, [stamp]:frame?.stamp, evidence: evidence && Object.freeze({ ...evidence }) }, screenshot };
   }
@@ -164,44 +204,106 @@ export function createChildAdapter(identity, request, { now = Date.now, verify }
       const age = current && now() - current.capturedAt;
       if (!current || !Number.isSafeInteger(age) || age < 0 || age > 3000) throw Error('missing-or-expired-verification');
       const input = action(current);
+      if (current.fieldAttack && !input.startsWith('field-attack ')) throw Error('attack-only-frame');
+      if (current.altitude && !input.startsWith('altitude ')) throw Error('altitude-only-frame');
       let reply;
       try { reply = await request(input); }
       catch (error) { stopped = true; throw error; }
       if (!matches(reply)) { stopped = true; throw Error('child-changed-after-input'); }
+      if (input.startsWith('drive ')) return reply;
     });
   }
   const tab = Object.freeze({
     getAXState: () => exclusive(state),
-    getAXStateAndScreenshot: ({ preferredWidth } = {}) => exclusive(() => read(preferredWidth)),
+    getAXStateAndScreenshot: ({ preferredWidth, captureOnly } = {}) =>
+      exclusive(() => read(preferredWidth, captureOnly)),
     click: point => perform(({ width, height, ticket }) => {
       if (!Array.isArray(point) || point.length !== 2 || !point.every(Number.isSafeInteger) ||
           point[0] < 0 || point[0] >= width || point[1] < 0 || point[1] >= height) throw Error('invalid-client-point');
       return 'click ' + ticket + ' ' + point.join(' ');
     }),
-    pressKey: (target, key, options = {}) => perform(({ ticket }) => {
-      if (target !== null || !['F4','Escape','V','F'].includes(key) || Object.keys(options).length) {
+    fieldAttack: (...args) => perform(({ticket,fieldAttack,capturedAt}) => {
+      if (args.length || !fieldAttack || now()-capturedAt>650) throw Error('unverified-field-attack');
+      return 'field-attack ' + ticket + ' once';
+    }),
+    changeAltitude: (...args) => perform(({ticket,altitude,capturedAt}) => {
+      if (args.length || !altitude || now()-capturedAt>650) throw Error('unverified-flight');
+      return 'altitude ' + ticket + ' ' + altitude;
+    }),
+    drag: path => perform(({width,height,ticket,drag}) => {
+      if (!drag || dragPoints(path,[0,0,width,height],width,height)!==drag) throw Error('unverified-task-drag');
+      return 'drag ' + ticket + ' ' + drag;
+    }),
+    step: key => perform(({ticket,taskStep}) => {
+      if (replay || !['A','D','S','W'].includes(key) || taskStep?.key !== key ||
+          taskStep.costFree !== true || taskStep.reversible !== true) throw Error('unverified-task-step');
+      return 'walk ' + ticket + ' ' + key + ' 165';
+    }),
+    pressKey: (target, key, options = {}) => perform(({ ticket, taskHotkey }) => {
+      const taskKey = !replay && taskHotkey === key && ['R','J','M','Space'].includes(key);
+      if (target !== null || (!taskKey && !['F4','Escape','V','F'].includes(key)) || Object.keys(options).length) {
         throw Error('unsupported-local-key');
       }
       return 'key ' + ticket + ' ' + key;
     }),
     stop() { frame = undefined; stopped = true; },
   });
-  const move = (value, observation) => perform(current => {
-    if (current.stamp !== observation?.[stamp]) throw Error('different-motion-frame');
-    const action = movement(value);
-    if (action?.kind === 'walk') return 'walk ' + current.ticket + ' ' + action.key + ' ' + action.ms;
-    if (action?.kind === 'look' && !replay) return 'look ' + current.ticket + ' ' + action.dx;
-    throw Error('unsupported-local-motion');
-  }, true);
+  const move = async (value, observation) => {
+    let pulse = false;
+    const reply = await perform(current => {
+      if (current.stamp !== observation?.[stamp]) throw Error('different-motion-frame');
+      if (value?.kind === 'drive') {
+        const a = driveAction(value, true);
+        if (replay || !current.continuous || !a || now()-current.capturedAt > 500)
+          throw Error('unsupported-local-drive');
+        // Short, straight key presses need no mouse schedule. Keep the same
+        // ticket, duration and focus checks and wait for the actual key-up.
+        if (!holding && !a.dx && !a.start && a.ms <= 198) {
+          pulse = true;
+          return 'walk ' + current.ticket + ' W ' + a.ms;
+        }
+        // Arm cleanup before sending. Even a lost acknowledgement may mean
+        // that the worker is holding W on its independent, expiring timer.
+        holding = extended(a);
+        return ['drive', current.ticket, a.start, a.ms, a.dx].join(' ');
+      }
+      if (holding) throw Error('release-before-motion');
+      if (!replay && current.stride && value?.kind === 'stride' && value.ms === 396 &&
+          Object.keys(value).length === 2) return 'stride ' + current.ticket + ' 396';
+      const action = movement(value);
+      if (action?.kind === 'walk') return 'walk ' + current.ticket + ' ' + action.key + ' ' + action.ms;
+      if (action?.kind === 'look' && !replay) return 'look ' + current.ticket + ' ' + action.dx;
+      throw Error('unsupported-local-motion');
+    }, true);
+    return pulse ? { active:false, renewed:false, transport:'walk' } : reply;
+  };
+  async function brake() {
+    if (!holding) return;
+    holding = false;
+    try {
+      // Release does not consume a movement ticket or authorize new input.
+      const reply = await request('brake');
+      if (!matches(reply) || reply.active !== false || !Number.isSafeInteger(reply.heldMs) || reply.heldMs < 0)
+        throw Error('unknown-release');
+      return reply;
+    } catch (error) {
+      stopped = true;
+      throw error;
+    }
+  }
   motions.set(tab, {
     move,
+    brake,
     freeze(value) { frozen = value; invalidate(); },
     async withMotionFrames(run) {
       if (navigating || busy || frozen || stopped) throw Error('native-not-available');
       invalidate();
       navigating = true;
       try { return await run(); }
-      finally { navigating = false; invalidate(); }
+      finally {
+        try { await brake(); }
+        finally { navigating = false; invalidate(); }
+      }
     },
   });
   return tab;
@@ -233,13 +335,16 @@ export async function disconnectChild({ replay = false, closeGame = false, expec
 }
 
 export async function openNativeSession({ verify, replay = false, nativeResize = false,
-  lumineMode, ...options } = {}) {
+  routeAssist = false, expectedTakeover, ...options } = {}) {
+  if (typeof routeAssist !== 'boolean' || (routeAssist && replay)) throw Error('invalid-route-mode');
+  if (['lumineMode','travelLumineMode','routeLumineMode','lumineTakeover'].some(k=>Object.hasOwn(options,k)))
+    throw Error('invalid-lumine-mode: use the local takeover toggle');
   if (typeof verify !== 'function') throw new TypeError('需要核验当前客户端画面、账号和周期。');
   if (typeof replay !== 'boolean') throw TypeError('invalid-replay-option');
   const defaults = replay ? {} : await readNativeFeatures();
-  if (lumineMode === undefined) lumineMode = defaults.lumineMode ?? 'off';
+  const takeover = routeAssist && defaults.lumineTakeover === true;
+  if (expectedTakeover !== undefined && expectedTakeover !== takeover) throw Error('lumine-toggle-changed');
   if (options.uiObjectAssist === undefined) options.uiObjectAssist = defaults.uiObjectAssist;
-  if (!['off','shadow','assist'].includes(lumineMode)) throw TypeError('invalid-lumine-mode');
   const tab = await connectChild({ verify, replay });
   if (typeof nativeResize !== 'boolean') throw TypeError('Expected a boolean nativeResize option');
   const captureViewport = nativeResize ? preferredWidth =>
@@ -254,9 +359,16 @@ export async function openNativeSession({ verify, replay = false, nativeResize =
     if (evidence?.screenVerified !== true) return { ...evidence, screenVerified: false };
     return { ...evidence, width, height, coordinateSpace, [stamp]:state[stamp] };
   }, { captureViewport });
-  if (lumineMode === 'off') return { game, tab, observe };
-  const { createNativeNavigator } = await import('./navigator.mjs');
-  const navigation = createNativeNavigator({ game, observe, mode:lumineMode, replay,
-    ...motions.get(tab), home: options.trainingHome, startWorker:createLumineWorker });
-  return { game, tab, observe, navigation };
+  const session = { game, tab, observe };
+  if (routeAssist) {
+    const { makeRouteRunner } = await import('./route-view.mjs');
+    if (takeover) {
+      const segment = createRouteModel({home:options.trainingHome});
+      session.routeModel = { prepare:segment.prepare, close:segment.close };
+      session.travel = makeRouteRunner({ game, tab, motion:motions.get(tab), home:options.trainingHome, segment });
+    } else {
+      session.travel = makeRouteRunner({ game, tab, motion:motions.get(tab), home:options.trainingHome });
+    }
+  }
+  return session;
 }

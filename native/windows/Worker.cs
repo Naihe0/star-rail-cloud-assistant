@@ -7,7 +7,6 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
-using System.Text.RegularExpressions;
 
 namespace RailLocal {
 internal static partial class Worker {
@@ -38,10 +37,27 @@ internal static partial class Worker {
             throw new InvalidOperationException("not-in-child-session");
         MatchHost();
     }
-    static void Dispatch(string operation) {
+    static void CheckMeasuredSession(bool consume) {
+        MatchHost();
+        ProfileGuard.RequireTrialProfile();
+        string path=ProfileGuard.TrialPath(Dir,hostPid,epoch);
+        if ((File.GetAttributes(path) & FileAttributes.ReparsePoint)!=0 ||
+            File.GetLastWriteTimeUtc(path).ToFileTimeUtc()<hostStart ||
+            DateTime.UtcNow-File.GetLastWriteTimeUtc(path)>TimeSpan.FromMinutes(30) ||
+            File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
+            File.Exists(Path.Combine(Dir,"user-startup.pending")))
+            throw new InvalidOperationException("startup-trial-not-ready");
+        var ready=Isolation.LatestReady(File.ReadAllText(Path.Combine(Dir,"host.log")));
+        if (!ready.Success || ready.Groups[5].Success || ready.Groups[4].Value!=hostPid.ToString() ||
+            ready.Groups[3].Value!=epoch.ToString() || ready.Groups[2].Value!=child.ToString() ||
+            ready.Groups[1].Value!=parent.ToString()) throw new InvalidOperationException("trial-session-changed");
+        using(var token=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.None,4096,
+            consume?FileOptions.DeleteOnClose:FileOptions.None))
+            if (token.Length!=1 || token.ReadByte()!=10) throw new InvalidOperationException("invalid-trial-receipt");
+    }
+    static void Dispatch(string operation,int requestedChild=0,int requestedPid=0,long requestedBirth=0,int replaceWorker=0) {
         Isolation.CheckParent();
-        var ready=Regex.Match(File.ReadAllText(Path.Combine(Dir,"host.log")),
-            @"ready parent=(\d+) child=(\d+) epoch=(\d+) pid=(\d+)");
+        var ready=Isolation.LatestReady(File.ReadAllText(Path.Combine(Dir,"host.log")));
         if (!ready.Success) throw new InvalidOperationException("no-session");
         parent=int.Parse(ready.Groups[1].Value);
         child=int.Parse(ready.Groups[2].Value);
@@ -50,11 +66,52 @@ internal static partial class Worker {
         hostStart=Process.GetProcessById(hostPid).StartTime.ToUniversalTime().ToFileTimeUtc();
         if (Isolation.Id!=parent) throw new InvalidOperationException("not-the-controller");
         MatchHost();
-        bool play=operation=="play";
+        bool trial=operation=="trial-play";
+        bool resume=operation=="resume-worker";
+        bool play=operation=="play" || trial || resume;
+        if (trial) CheckMeasuredSession(false);
+        string originalGame="";
         if (!play && (operation=="replay" || operation=="selftest") &&
             Process.GetProcessesByName("StarRail").Length!=0) throw new InvalidOperationException("game-running");
         if(play) {
             if(!IsElevated()) throw new InvalidOperationException("windows-consent-required");
+            if (resume) {
+                if (requestedChild!=child || requestedPid<=0 || requestedBirth<=0 ||
+                    File.Exists(Path.Combine(Dir,"manual.flag")) ||
+                    File.Exists(Path.Combine(Dir,"user-startup.pending")) ||
+                    File.Exists(Path.Combine(Dir,"steam-startup.pending")))
+                    throw new InvalidOperationException("not-ready-to-resume");
+                var target=new ReconnectTarget(File.ReadAllText(Path.Combine(Dir,"host.log")),
+                    File.ReadAllText(Path.Combine(Dir,"worker.log")),child,requestedPid,requestedBirth);
+                if (target.Epoch!=epoch) throw new InvalidOperationException("original-child-mismatch");
+                target.VerifySession(false);
+                target.VerifyGame();
+                if (replaceWorker>0) {
+                    // Consent and target checks happen before the ordinary controller
+                    // is invited to stop the original worker. Never kill a process.
+                    ApprovedFile();
+                    using (var prior=Process.GetProcessById(replaceWorker)) {
+                        if (prior.SessionId!=child || prior.ProcessName!="RailWorker" ||
+                            prior.StartTime.ToUniversalTime().ToFileTimeUtc()<epoch)
+                            throw new InvalidOperationException("wrong-prior-worker");
+                        Note("replace-ready dispatcher="+Isolation.Pid+" prior="+replaceWorker);
+                        if(!prior.WaitForExit(15000)) throw new InvalidOperationException("prior-worker-not-closed");
+                    }
+                    MatchHost();
+                    target.VerifySession(false);
+                    target.VerifyGame();
+                    if (File.Exists(Path.Combine(Dir,"manual.flag")) ||
+                        File.Exists(Path.Combine(Dir,"user-startup.pending")) ||
+                        File.Exists(Path.Combine(Dir,"steam-startup.pending")))
+                        throw new InvalidOperationException("session-changed-before-replacement");
+                }
+                originalGame=String.Format(" {0} {1}",requestedPid,requestedBirth);
+            } else if (ready.Groups[5].Success) {
+                int pid=int.Parse(ready.Groups[5].Value);
+                long birth=long.Parse(ready.Groups[6].Value);
+                if (Isolation.GameBirth(pid,child)!=birth) throw new InvalidOperationException("original-game-mismatch");
+                originalGame=String.Format(" {0} {1}",pid,birth);
+            }
             ApprovedFile();
         }
         // Transient interactive launch. Only a caller already elevated by
@@ -74,7 +131,7 @@ internal static partial class Worker {
         dynamic action=def.Actions.Create(0);
         action.Path=Exe;
         action.WorkingDirectory=Path.GetDirectoryName(Exe);
-        action.Arguments=String.Format("child {0} {1} {2} {3} {4} {5}",operation,parent,child,epoch,hostPid,hostStart);
+        action.Arguments=String.Format("child {0} {1} {2} {3} {4} {5}{6}",operation,parent,child,epoch,hostPid,hostStart,originalGame);
         var registered=root.RegisterTaskDefinition(name,def,2,Isolation.Sid,null,3,null);
         try {
             MatchHost();
@@ -134,7 +191,16 @@ internal static partial class Worker {
         // synthetic test window may wait for it, before any button press.
         if(cursor.HasValue) {
             for(int i=0;!SetCursorPos(cursor.Value.X,cursor.Value.Y);i++) {
-                if(pid!=Isolation.Pid || i>=5) throw new Win32Exception();
+                if(pid!=Isolation.Pid || i>=5) {
+                    var error=new Win32Exception();
+                    if(pid==Isolation.Pid && focusTest) {
+                        int actual;
+                        Isolation.GetWindowThreadProcessId(Isolation.GetForegroundWindow(),out actual);
+                        Note("test-pointer-denied active-pid="+actual+" target="+Isolation.Pid+
+                             " regular="+RegularDesktop()+" pointer-in-test="+(WindowFromPoint(Cursor.Position)==target));
+                    }
+                    throw error;
+                }
                 Thread.Sleep(150);
                 CheckTarget(target,pid,cursor,focusTest);
             }
@@ -243,17 +309,28 @@ internal static partial class Worker {
     }
     [STAThread]
     public static int Main(string[] args) {
+        if (args.Length>0 && (args[0]=="play" || (args[0]=="child" && args.Length>1 && args[1]=="play")) &&
+            ProfileGuard.Current) return ProfileGuard.BlockedExit;
         try {
             Isolation.SetProcessDPIAware();
-            if(args.Length==1 && Array.IndexOf(new[]{"selftest","play","replay","activate","inspect"},args[0])>=0) {Dispatch(args[0]);return 0;}
-            if(args.Length!=7 || args[0]!="child") return 2;
+            if(args.Length==1 && Array.IndexOf(new[]{"selftest","play","replay","activate","inspect","trial-play"},args[0])>=0) {Dispatch(args[0]);return 0;}
+            if(args.Length==4 && args[0]=="resume-worker") {
+                Dispatch(args[0],int.Parse(args[1]),int.Parse(args[2]),long.Parse(args[3]));
+                return 0;
+            }
+            if(args.Length==5 && args[0]=="resume-worker" && int.Parse(args[4])>0) {
+                Dispatch(args[0],int.Parse(args[1]),int.Parse(args[2]),long.Parse(args[3]),int.Parse(args[4]));
+                return 0;
+            }
+            if((args.Length!=7 && (args.Length!=9 || (args[1]!="play" && args[1]!="resume-worker"))) || args[0]!="child") return 2;
+            if(args[1]=="resume-worker" && args.Length!=9) return 2;
             parent=int.Parse(args[2]);child=int.Parse(args[3]);epoch=long.Parse(args[4]);
             hostPid=int.Parse(args[5]);hostStart=long.Parse(args[6]);
             Guard();
             Note("worker pid="+Isolation.Pid+" session="+Isolation.Id+" display="+Screen.PrimaryScreen.Bounds);
             if(args[1]=="selftest") SelfTest();
             else if(args[1]=="replay") Replay();
-            else if(args[1]=="play") Play(args);
+            else if(args[1]=="play" || args[1]=="trial-play" || args[1]=="resume-worker") Play(args);
             else if(args[1]=="activate" || args[1]=="inspect") ActivateGame(args[1]=="inspect");
             else return 2;
             return 0;

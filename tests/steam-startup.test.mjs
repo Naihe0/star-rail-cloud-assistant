@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const run = promisify(execFile);
-test('Steam startup opt-in, single-field changes, user changes and crash recovery use only a stub',
+test('Steam and selected startup apps use only stub settings for pause, conflicts and crash recovery',
   { skip: process.platform !== 'win32' }, async () => {
     const dir = await mkdtemp(join(tmpdir(), 'rail-startup-test-'));
     const exe = join(dir, 'TestStartup.exe');
@@ -16,12 +16,14 @@ test('Steam startup opt-in, single-field changes, user changes and crash recover
     try {
       await run(compiler, ['/nologo','/target:exe','/platform:x64','/out:'+exe,
         fileURLToPath(new URL('../native/windows/Host.Steam.cs', import.meta.url)),
+        fileURLToPath(new URL('../native/windows/Host.UserStartup.cs', import.meta.url)),
+        fileURLToPath(new URL('./windows/UserStartupTests.cs', import.meta.url)),
         fileURLToPath(new URL('./windows/SteamStartupTests.cs', import.meta.url))],
         { windowsHide:true });
       const {stdout} = await run(exe, [], { windowsHide:true });
       assert.equal(stdout.trim(), 'verified');
     } finally {
-      for (const path of [exe, join(dir, 'steam-startup.pending')]) {
+      for (const path of [exe, join(dir, 'steam-startup.pending'), join(dir,'user-startup.pending')]) {
         try { await unlink(path); }
         catch (e) { if (e.code !== 'ENOENT') throw e; }
       }

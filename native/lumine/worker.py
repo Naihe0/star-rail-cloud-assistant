@@ -12,10 +12,13 @@ import time
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from weights import SPEC, verify
+import segment_policy
+import continuous
 
 GOALS = {
+    "detour": "前方受阻。观察最近移动和地形，在可见的空地内后退或侧移一步，绕开挡路物。只按 S、A、D 中的一个键。方向不明时保持静止。",
     "approach": "朝当前可见的蓝色菱形任务标记慢走一步。只允许一个方向键。看不到或已到达时保持静止。",
-    "align": "轻微水平转动视角，使可见的蓝色菱形任务标记靠近画面正中。看不到或已对齐时保持静止。",
+    "align": "脚下保持不动，只轻微水平转动视角，使指定任务标记靠近画面正中。看不到或已对齐时保持静止。",
     "landmark": "朝画面中指定路线前方唯一可见的入口慢走一步。只允许一个方向键。如果目标不唯一或已出现交互提示则保持静止。",
 }
 LIMIT = 11_000_000
@@ -55,21 +58,21 @@ def limited_action(slices):
     """Keep one continuous primitive or decline the entire batch."""
     decline = {"kind": "decline"}
     if len(slices) != 6:
-        return decline
+        return decline, "slot-count"
     dx, held = 0, []
     for (x, y, wheel), keys in slices:
         if y or wheel or len(keys) > 1 or (keys and keys[0] not in ("w", "a", "s", "d")):
-            return decline
+            return decline, "unsupported-control"
         if x and (abs(x) > 20 or (dx and (x < 0) != (dx < 0))):
-            return decline
+            return decline, "inconsistent-turn"
         dx += x
         held.append(keys[0] if keys else None)
     keys = [key for key in held if key]
     if keys:
         if dx or len(set(keys)) != 1 or held[:len(keys)] != keys:
-            return decline
-        return {"kind": "walk", "key": keys[0].upper(), "ms": len(keys) * 33}
-    return {"kind": "look", "dx": dx} if dx else {"kind": "wait"}
+            return decline, "mixed-or-gapped-movement"
+        return {"kind": "walk", "key": keys[0].upper(), "ms": len(keys) * 33}, None
+    return ({"kind": "look", "dx": dx} if dx else {"kind": "wait"}), None
 
 
 def viewport(jpeg):
@@ -104,11 +107,47 @@ def objective(req):
     return text
 
 
+def prior_control(value):
+    """Encode a previously executed bounded client action as six 33 ms slots."""
+    if not isinstance(value, dict):
+        raise ValueError("bad-history")
+    keys = [""] * 6
+    dx = 0
+    if value.get("kind") == "drive":
+        dx, keys = continuous.drive_history(value)
+    elif (set(value) == {"kind", "dx"} and value["kind"] == "look"
+            and type(value["dx"]) is int and 0 < abs(value["dx"]) <= 120):
+        dx = value["dx"]
+    elif (set(value) == {"kind", "key", "ms"} and value["kind"] == "walk"
+          and value["key"] in ("W", "A", "S", "D") and type(value["ms"]) is int
+          and value["ms"] in range(33, 199, 33)):
+        keys[:value["ms"] // 33] = [value["key"]] * (value["ms"] // 33)
+    else:
+        raise ValueError("bad-history")
+    return ("<|action_start|>" + str(dx) + " 0 0"
+            + "".join("<|action_sep|>" + (" " + key if key else "") for key in keys)
+            + "<|action_end|>")
+
+
+def photo(data):
+    return {"role": "user", "content": [{"type": "image_url",
+            "image_url": {"url": "data:image/jpeg;base64," + data}}]}
+
+
 def write(data):
     print(json.dumps(data, allow_nan=False), file=sys.__stdout__, flush=True)
 
 
-def run(root):
+def check_policy(req, *, offline=False):
+    # This gate runs before any frame decoding or model call. A pipe message
+    # cannot opt a live process into the replay protocol.
+    if not offline and (not isinstance(req, dict) or req.get("goal") != "segment"
+                        or not isinstance(req.get("segment"), dict)
+                        or req["segment"].get("inputMode") != "continuous"):
+        raise ValueError("structured-navigation-required")
+
+
+def run(root, *, offline=False):
     start = time.perf_counter()
     configure(root)
     import torch
@@ -118,18 +157,22 @@ def run(root):
         return
     from sash import server
     from sash.protocol.action_validation import parse_output
-    from sash.special_tokens import IM_END
-    # Same engine as the official --stateless --no-reasoning server, without
-    # starting uvicorn, creating a request log or accepting any network clients.
+    # Structured scoring starts stateless. Only offline comparison opens
+    # an Instant window, without an HTTP listener or request log.
     server._reasoning = False
     server._stateless = True
     server._kv_window = 32768
     server._force_thinking_steps = -1
     server.init_engine()
-    template = Path("sash/assets/default_prompt.txt").read_text(encoding="utf-8")
-    if not all(key in template for key in ("<thinking_mode>", "<instruction>")):
-        raise RuntimeError("unrecognized-template")
-    write({"ready": SPEC["revision"], "engine": SPEC["serverRevision"],
+    journey = None
+    if offline:
+        from sash.special_tokens import IM_END
+        from journey import Journey
+        template = Path("sash/assets/default_prompt.txt").read_text(encoding="utf-8")
+        if not all(key in template for key in ("<thinking_mode>", "<instruction>")):
+            raise RuntimeError("unrecognized-template")
+        journey = Journey(server, template, parse_output, IM_END)
+    write({"ready": SPEC["revision"], "engine": SPEC["serverRevision"], "offline": offline,
            "loadMs": round((time.perf_counter()-start)*1000),
            "peakMiB": round(torch.cuda.max_memory_allocated()/2**20)})
     while line := sys.stdin.buffer.readline(LIMIT):
@@ -139,22 +182,70 @@ def run(root):
             req = json.loads(line)
             if req == {"close": True}:
                 return
-            task = objective(req)
+            check_policy(req, offline=offline)
+            if journey is not None and isinstance(req, dict) and req.get("goal") == "journey":
+                start = time.perf_counter()
+                data = viewport(base64.b64decode(req["jpeg"], validate=True))
+                result = journey.infer(req, photo(data))
+                write({**result, "ms": round((time.perf_counter() - start) * 1000, 2),
+                       "peakMiB": round(torch.cuda.max_memory_allocated() / 2**20)})
+                continue
+            if journey is not None and journey.scope is not None:
+                journey.clear()
+            history = req.pop("history", []) if isinstance(req, dict) else []
+            if not isinstance(history, list) or len(history) > 2:
+                raise ValueError("bad-history")
+            segment = isinstance(req, dict) and req.get("goal") == "segment"
+            if segment:
+                segment_policy.objective(req)
+                mode = req["segment"].get("inputMode", "pulse")
+                if mode == "native":
+                    task = continuous.native_task(req)
+            else:
+                mode = "pulse"
+                task = objective(req)
+            max_history = (1 if mode == "native" or req["segment"]["phase"] == "recover" else 0) if segment else 2
+            if len(history) > max_history:
+                raise ValueError("bad-history")
             start = time.perf_counter()
             data = viewport(base64.b64decode(req["jpeg"], validate=True))
-            system = template.replace("<thinking_mode>", "Instant").replace("<instruction>", task)
-            messages = [{"role": "system", "content": system},
-                        {"role": "user", "content": [{"type": "image_url",
-                         "image_url": {"url": "data:image/jpeg;base64," + data}}]}]
-            reply, _ = server._handle_chat(messages, max_tokens=128, action_only=True)
-            _, actions = parse_output(reply.removesuffix(IM_END))
-            proposal = limited_action(actions)
+            pairs = []
+            for step in history:
+                if not isinstance(step, dict) or set(step) != {"jpeg", "value"}:
+                    raise ValueError("bad-history")
+                if mode == "pulse" and isinstance(step["value"], dict) and step["value"].get("kind") == "drive":
+                    raise ValueError("bad-history")
+                prior = prior_control(step["value"])
+                parse_output(prior)
+                pairs.append((photo(viewport(base64.b64decode(step["jpeg"], validate=True))), step["value"]))
+            score = None
+            if segment and mode != "native":
+                proposal, rejection, score = segment_policy.decide(server, torch, req, photo(data), pairs)
+            elif offline:
+                system = template.replace("<thinking_mode>", "Instant").replace("<instruction>", task)
+                messages = [{"role": "system", "content": system}]
+                for image, value in pairs:
+                    messages.extend([image, {"role": "assistant", "content": prior_control(value)}])
+                messages.append(photo(data))
+                reply, _ = server._handle_chat(messages, max_tokens=128, action_only=True)
+                if mode == "native":
+                    proposal, rejection = continuous.normalize(reply.removesuffix(IM_END), parse_output)
+                else:
+                    _, actions = parse_output(reply.removesuffix(IM_END))
+                    proposal, rejection = limited_action(actions)
+            else:
+                raise ValueError("structured-navigation-required")
             write({"proposal": proposal, "ms": round((time.perf_counter()-start)*1000, 2),
+                   "rejection": rejection, "choiceScore": score,
                    "peakMiB": round(torch.cuda.max_memory_allocated()/2**20)})
         except (OSError, ValueError, KeyError, TypeError):
+            if journey is not None and journey.scope is not None:
+                journey.clear()
             write({"error": "invalid-frame-or-proposal"})
 
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["--offline"]):
+        raise SystemExit("expected model root and optional --offline")
     with contextlib.redirect_stdout(sys.stderr):
-        run(Path(sys.argv[1]).resolve(strict=True))
+        run(Path(sys.argv[1]).resolve(strict=True), offline=len(sys.argv) == 3)

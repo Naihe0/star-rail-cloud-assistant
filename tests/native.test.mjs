@@ -39,6 +39,32 @@ test('one reviewed window cannot authorize another process, viewport, or a later
   await assert.rejects(createReviewVerifier(metadata, edited, request, () => 101)(metadata, jpg), /screen-changed/);
 });
 
+test('native mission shortcuts require a fresh matching task key and never run in replay', async () => {
+  const live = { ...binding, replay: false };
+  let taskHotkey;
+  const calls = [];
+  const tab = createChildAdapter(live, async line => {
+    calls.push(line);
+    return { ...live, ...(line === 'frame' ? frame : {}) };
+  }, { verify: () => ({ ...ready, taskHotkey }) });
+  for (const hotkey of ['R', 'J', 'M', 'Space']) {
+    taskHotkey = undefined;
+    await tab.getAXStateAndScreenshot();
+    await assert.rejects(tab.pressKey(null, hotkey), /unsupported-local-key/);
+    taskHotkey = hotkey;
+    await tab.getAXStateAndScreenshot();
+    await tab.pressKey(null, hotkey);
+    assert.equal(calls.at(-1), 'key ' + proof + ' ' + hotkey);
+    await assert.rejects(tab.pressKey(null, hotkey), /verification/);
+    const replay = fixture({ verify: () => ({ ...ready, taskHotkey }) });
+    await replay.read();
+    await assert.rejects(replay.tab.pressKey(null, hotkey), /unsupported-local-key/);
+  }
+  taskHotkey = 'R';
+  await tab.getAXStateAndScreenshot();
+  await assert.rejects(tab.pressKey(null, 'J'), /unsupported-local-key/);
+});
+
 function fixture(options = {}) {
   const calls = [];
   const env = { time: 9000, evidence: ready, payload: frame, target: binding };
@@ -58,28 +84,23 @@ test('a controller cannot bind itself, a reused identity or an ambiguous endpoin
   await assert.rejects(disconnectChild({ replay: true, closeGame: true }), /invalid-close-mode/);
 });
 
-test('a shadow or scan review cannot issue a ticket and cannot silently select assist',async()=>{
+test('a read-only scan cannot issue a ticket and retired modes cannot re-enable navigation',async()=>{
   const base=await readNativeFeatures(new URL('../config/native-features.example.json',import.meta.url));
-  assert.deepEqual(base,{lumineMode:'off',uiObjectAssist:false,pauseSteamStartup:false});
+  assert.deepEqual(base,{lumineTakeover:false,uiObjectAssist:false,pauseSteamStartup:false});
   await assert.rejects(readNativeFeatures(new URL('../config/profile.example.json',import.meta.url)),/features/);
-  await assert.rejects(openNativeSession({verify(){},lumineMode:'autopilot'}),/invalid-lumine/);
+  for(const mode of ['assist','shadow','autopilot'])
+    await assert.rejects(openNativeSession({verify(){},lumineMode:mode}),/invalid-lumine/);
   const request={...ready,reviewId:'2'.repeat(24),flow:'scan'};
   const metadata={...binding,...frame,reviewId:request.reviewId,capturedAt:100};
   const ref={width:1280,height:720,data:new Uint8Array(1280*720*4)};
-  const navigation={sceneId:'field',kind:'activity',goal:'align',reversible:true,freeRoam:true,costFree:true};
-  for(const extra of [{},{flow:'shadow',navigation}]) {
-    const verify=createReviewVerifier(metadata,ref,{...request,...extra},()=>101);
-    const evidence=await verify(metadata,jpg);
-    assert.equal(evidence.readOnly,true);
-    const f=fixture({verify:()=>evidence});
-    await f.read();
-    await assert.rejects(f.tab.click([3,5]),/verification/);
-    assert.deepEqual(f.calls,['frame']);
-  }
-  for(const patch of [{kind:'main'},{allowMovement:true},{sceneId:''},{costFree:false},{goal:'landmark'}]) {
-    assert.throws(()=>createReviewVerifier(metadata,ref,{...request,flow:'shadow',navigation:{...navigation,...patch}}),
-      /verified-free-navigation/);
-  }
+  const verify=createReviewVerifier(metadata,ref,request,()=>101);
+  const evidence=await verify(metadata,jpg);
+  assert.equal(evidence.readOnly,true);
+  const f=fixture({verify:()=>evidence});
+  await f.read();
+  await assert.rejects(f.tab.click([3,5]),/verification/);
+  assert.deepEqual(f.calls,['frame']);
+  assert.throws(()=>createReviewVerifier(metadata,ref,{...request,flow:'shadow'}),/invalid-native-review/);
 });
 
 test('a verified screenshot is one-use and the adapter never scales coordinates twice', async () => {
@@ -286,4 +307,188 @@ test('stage operator binds only the reviewed action to the current native viewpo
   assert.deepEqual(sent.controls[0].capture, { width:1280, height:720, left:0, top:0, sourceWidth:1920, sourceHeight:1080 });
   observation.cycleId = 'changed';
   assert.equal((await step(() => assert.fail('unverified'))).mode, 'agent');
+});
+
+test('a reviewed short step uses the exact live direction and consumes the frame', async () => {
+  const live = { ...binding, replay: false };
+  const calls = [];
+  let taskStep;
+  const tab = createChildAdapter(live, async (line) => {
+    calls.push(line);
+    return { ...live, ...(line === 'frame' ? frame : {}) };
+  }, { verify: () => ({ ...ready, taskStep }) });
+  for (const evidence of [undefined, { key: 'D', costFree: true }, { key: 'A', costFree: true, reversible: true }]) {
+    taskStep = evidence;
+    await tab.getAXStateAndScreenshot();
+    await assert.rejects(tab.step('D'), /unverified-task-step/);
+  }
+  taskStep = { key: 'D', costFree: true, reversible: true };
+  await tab.getAXStateAndScreenshot();
+  await tab.step('D');
+  await assert.rejects(tab.step('D'), /missing-or-expired-verification/);
+  assert.equal(calls.filter(line => line.startsWith('walk ')).length, 1);
+  assert.match(calls.at(-1), /^walk [^ ]+ D 165$/);
+});
+
+test('a single verified field attack has no caller-controlled key, point or hold', async () => {
+  const required = { kind:'basic', costFree:true, objectiveVerified:true, enemyLocked:true, attackIcon:true, inRange:true };
+  let now=0;
+  let details;
+  const commands=[];
+  const make = replay => createChildAdapter({...binding,replay}, async line => {
+    if (line!=='frame') commands.push(line);
+    return { ...binding, replay, ...frame };
+  }, { now:()=>now, verify:()=>({...ready,...details}) });
+  const tab=make(false);
+  for (const patch of [undefined, ...Object.keys(required).map(key=>({...required,[key]:false}))]) {
+    details={taskAttack:patch};
+    await tab.getAXStateAndScreenshot();
+    await assert.rejects(tab.fieldAttack(), /missing-or-expired|unverified-field/);
+  }
+  for (const patch of [{navigation:{}},{taskHotkey:'F'},{readOnly:true},{taskStep:{}},{taskDrag:{}},{blocker:'popup'}]) {
+    details={taskAttack:required,...patch};
+    await tab.getAXStateAndScreenshot();
+    await assert.rejects(tab.fieldAttack(), /missing-or-expired/);
+  }
+  details={taskAttack:required};
+  const replay=make(true);
+  await replay.getAXStateAndScreenshot();
+  await assert.rejects(replay.fieldAttack(), /missing-or-expired/);
+  await tab.getAXStateAndScreenshot({captureOnly:true});
+  await assert.rejects(tab.fieldAttack(), /missing-or-expired/);
+  await tab.getAXStateAndScreenshot();
+  await assert.rejects(tab.click([640,360]), /attack-only-frame/);
+  await tab.getAXStateAndScreenshot();
+  await assert.rejects(tab.fieldAttack([640,360]), /unverified-field-attack/);
+  await tab.getAXStateAndScreenshot();
+  now+=651;
+  await assert.rejects(tab.fieldAttack(), /unverified-field-attack/);
+  await tab.getAXStateAndScreenshot();
+  await tab.fieldAttack();
+  await assert.rejects(tab.fieldAttack(), /missing-or-expired/);
+  assert.deepEqual(commands,['field-attack '+proof+' once']);
+});
+
+test('a flight pulse is bound to one fresh, reviewed altitude control and no generic mouse action', async () => {
+  const required={direction:'up',costFree:true,reversible:true,objectiveVerified:true,flightHud:true,bothControls:true};
+  const commands=[];
+  let details, now=0;
+  const make=replay=>createChildAdapter({...binding,replay},async line=>{
+    if(line!=='frame') commands.push(line);
+    return {...binding,replay,...frame};
+  },{now:()=>now,verify:()=>({...ready,...details})});
+  const tab=make(false);
+  for(const k of Object.keys(required)){
+    details={taskFlight:{...required,[k]:false}};
+    await tab.getAXStateAndScreenshot();
+    await assert.rejects(tab.changeAltitude(),/missing-or-expired/);
+  }
+  for(const patch of [{taskAttack:{}},{taskDrag:{}},{navigation:{}},{readOnly:true},{taskStep:{}},
+    {blocker:'popup'},{taskHotkey:'F'}]){
+    details={taskFlight:required,...patch};
+    await tab.getAXStateAndScreenshot();
+    await assert.rejects(tab.changeAltitude(),/missing-or-expired/);
+  }
+  details={taskFlight:required};
+  const replay=make(true);
+  await replay.getAXStateAndScreenshot();
+  await assert.rejects(replay.changeAltitude(),/missing-or-expired/);
+  await tab.getAXStateAndScreenshot();
+  await assert.rejects(tab.click([640,360]),/altitude-only-frame/);
+  await tab.getAXStateAndScreenshot();
+  await assert.rejects(tab.changeAltitude('down'),/unverified-flight/);
+  await tab.getAXStateAndScreenshot();
+  now+=651;
+  await assert.rejects(tab.changeAltitude(),/unverified-flight/);
+  for(const direction of ['up','down']){
+    details={taskFlight:{...required,direction}};
+    await tab.getAXStateAndScreenshot();
+    await tab.changeAltitude();
+    await assert.rejects(tab.changeAltitude(),/missing-or-expired/);
+  }
+  assert.deepEqual(commands,['altitude '+proof+' up','altitude '+proof+' down']);
+});
+
+test('a puzzle gesture is bound to one verified path, region and live window', async () => {
+  const live = { ...binding, replay: false };
+  const calls = [];
+  const path = [
+    [460, 410],
+    [471, 380],
+    [509, 380],
+  ];
+  const allowed = { path, region: [400, 300, 200, 200], costFree: true, reversible: true };
+  let taskDrag;
+  const tab = createChildAdapter(
+    live,
+    async (line) => {
+      calls.push(line);
+      return { ...live, ...(line === 'frame' ? frame : {}) };
+    },
+    { verify: () => ({ ...ready, taskDrag }) }
+  );
+  for (const patch of [
+    null,
+    { costFree: false },
+    { reversible: false },
+    { region: [480, 300, 60, 80] },
+    { region: [0, 0, 1500, 800] },
+    { path: [[460, 410]] },
+    {
+      path: [
+        [460, 410],
+        [461, 410],
+      ],
+    },
+    {
+      path: [
+        [460, 410],
+        [471.1, 380],
+      ],
+    },
+    {
+      path: [
+        [460, 410],
+        [-1, 300],
+      ],
+    },
+    { path: [, path[2]] },
+    { path: Array.from({ length: 17 }, (_, i) => [460, 330 + i * 6]) },
+    {
+      region: [0, 0, 1280, 720],
+      path: [
+        [50, 30],
+        [1220, 40],
+        [30, 45],
+      ],
+    },
+  ]) {
+    taskDrag = patch && { ...allowed, ...patch };
+    await tab.getAXStateAndScreenshot();
+    await assert.rejects(tab.drag(taskDrag?.path ?? path), /unverified-task-drag/);
+  }
+  taskDrag = structuredClone(allowed);
+  await tab.getAXStateAndScreenshot();
+  taskDrag.path[0][0]++;
+  await assert.rejects(tab.drag(taskDrag.path), /unverified-task-drag/);
+  taskDrag = allowed;
+  await tab.getAXStateAndScreenshot();
+  await tab.drag(path);
+  await assert.rejects(tab.drag(path), /verification/);
+  assert.deepEqual(
+    calls.filter((s) => s !== 'frame'),
+    ['drag ' + proof + ' 460 410 471 380 509 380']
+  );
+  const replay = fixture({ verify: () => ({ ...ready, taskDrag }) });
+  await replay.read();
+  await assert.rejects(replay.tab.drag(path), /unverified-task-drag/);
+});
+
+test('capture-only observations discard both the previous and current input tickets', async () => {
+  const f = fixture({ verify: () => ready });
+  await f.read();
+  await f.tab.getAXStateAndScreenshot({ captureOnly: true });
+  await assert.rejects(f.tab.click([100, 100]), /missing-or-expired/);
+  await f.read();
+  await f.tab.click([100, 100]);
 });

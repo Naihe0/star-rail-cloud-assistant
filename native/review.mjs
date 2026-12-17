@@ -1,12 +1,15 @@
 // A short, explicitly reviewed segment. Capture, recognition and the daily
 // planner must still agree on the fresh frame before every action.
-import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash, randomBytes } from 'node:crypto';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { decodeTrainingJpeg } from '../automation/decode-jpeg.mjs';
 import { resizeViewport } from '../automation/tab-observer.mjs';
 import { classifyGameFrame } from '../automation/observe-game.mjs';
 import { createStageOperator } from './stage.mjs';
-import { openNativeSession } from './client.mjs';
+import { openNativeSession, readNativeFeatures } from './client.mjs';
+import { liveNavigation } from './lumine-toggle.mjs';
+import { createRouteVerifier } from './route-hud.mjs';
+import { createTravelSession, travelSessionEnded } from './travel-session.mjs';
 
 const root = new URL('../.local/native/', import.meta.url);
 const bindingFields = ['parent', 'session', 'pid', 'epoch', 'replay', 'width', 'height'];
@@ -83,24 +86,34 @@ function accepts(view, request, first) {
   return false;
 }
 
+// Bind the handoff to the same verified task even when a new process opens
+// the next leg. The caller still chooses a new route and reviews the image.
+function travelScope(request) {
+  const { sessionId, cycleId, navigation } = request;
+  const fields = [sessionId, cycleId, navigation?.kind, navigation?.sceneId];
+  if (navigation?.tone === 'purple') fields.push(navigation.tone);
+  if (!fields.every(readable)) throw Error('invalid-travel-scope');
+  return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
+}
+
 export function createReviewVerifier(metadata, reference, request, now = Date.now) {
   const { sessionId, cycleId, reviewId, flow } = request;
   if (!readable(sessionId) || !readable(cycleId) || !/^[a-f0-9]{24}$/.test(reviewId) ||
-      metadata.reviewId !== reviewId || !['stage','claims','resume','scan','shadow'].includes(flow) ||
+      metadata.reviewId !== reviewId || !['stage','claims','resume','scan','travel'].includes(flow) ||
       !Number.isSafeInteger(metadata.capturedAt) || metadata.jpegWidth !== reference.width ||
       metadata.jpegHeight !== reference.height) throw Error('invalid-native-review');
   if (flow === 'resume' && (!['relic','calyx'].includes(request.family) || !readable(request.selectedStageId))) {
     throw Error('expected-approved-relic-or-calyx');
   }
-  const readOnly = flow === 'scan' || flow === 'shadow';
-  const target = request.navigation;
-  if (flow === 'scan' && !scopes.includes(request.scope ?? 'all')) throw Error('unrecognized-scan-scope');
-  if (flow === 'shadow' && (!readable(target?.sceneId) || !['adventure','activity','universe'].includes(target.kind) ||
-      !['approach','align','landmark'].includes(target.goal) ||
-      (target.kind === 'universe') !== (target.goal === 'landmark') || target.freeRoam !== true ||
-      target.costFree !== true || target.reversible !== true || target.allowMovement !== undefined)) {
-    throw Error('verified-free-navigation-required');
+  if (flow === 'travel') {
+    if ((request.fromTravel !== undefined || metadata.travelScope !== undefined) &&
+        metadata.travelScope !== travelScope(request)) {
+      throw Error('different-travel-scope');
+    }
+    return createRouteVerifier(metadata, reference, request, matchesPreview, now);
   }
+  const readOnly = flow === 'scan';
+  if (flow === 'scan' && !scopes.includes(request.scope ?? 'all')) throw Error('unrecognized-scan-scope');
   let first = true, stopped = false;
   return async (info, jpeg) => {
     const age = now() - metadata.capturedAt;
@@ -116,9 +129,7 @@ export function createReviewVerifier(metadata, reference, request, now = Date.no
     }
     // Manual preview review binds the exact visible page, even if no rule
     // knows its name yet. A read-only verifier never issues an input ticket.
-    if (readOnly) return {sessionId,cycleId,auth:'ready',blocker:'none',screenVerified:true,readOnly:true,
-      navigation:flow === 'shadow' ? {kind:target.kind,sceneId:target.sceneId,
-        costFree:true,reversible:true,freeRoam:true} : undefined};
+    if (readOnly) return {sessionId,cycleId,auth:'ready',blocker:'none',screenVerified:true,readOnly:true};
     const scope = flow === 'claims' ? 'daily' : flow === 'stage' ? 'stage' : 'battle';
     let view = await classifyGameFrame(image, { scope });
     if (flow === 'resume' && !first && view.kind === 'unknown') {
@@ -143,10 +154,40 @@ export function createReviewVerifier(metadata, reference, request, now = Date.no
   };
 }
 
-async function loadReview(request, replay) {
-  const name = replay ? 'replay' : 'preview';
-  const metadata = JSON.parse(await readFile(new URL(name + '.json', root), 'utf8'));
-  const jpeg = await readFile(new URL(name + '.jpg', root));
+// The final verified field frame may be reviewed directly for the next
+// segment. Never refresh its age, carry over intent or create a new ticket.
+export function travelPreview(state, jpeg, request, reviewId = randomBytes(12).toString('hex')) {
+  if (
+    request?.flow !== 'travel' ||
+    state?.replay !== false ||
+    !Number.isSafeInteger(state.capturedAt) ||
+    state.jpegWidth !== 1280 ||
+    state.jpegHeight !== 720 ||
+    !Buffer.isBuffer(jpeg) ||
+    !/^[a-f0-9]{24}$/.test(reviewId)
+  )
+    return;
+  const keys = [...bindingFields, 'capturedAt', 'jpegWidth', 'jpegHeight'];
+  return {
+    ...Object.fromEntries(keys.map((k) => [k, state[k]])),
+    reviewId,
+    travelScope: travelScope(request),
+    sha256: createHash('sha256').update(jpeg).digest('hex'),
+  };
+}
+
+async function loadReview(request, replay, reviewRoot = root) {
+  const resume = request.fromTravel;
+  if (
+    resume !== undefined &&
+    (replay || request.flow !== 'travel' || typeof resume !== 'string' || !/^[a-f0-9]{24}$/.test(resume))
+  )
+    throw Error('invalid-travel-preview');
+  const name = resume ? 'travel-' + resume : replay ? 'replay' : 'preview';
+  const data = JSON.parse(await readFile(new URL(name + '.json', reviewRoot), 'utf8'));
+  const metadata = resume ? data.preview : data;
+  if (!metadata) throw Error('unverified-travel-preview');
+  const jpeg = await readFile(new URL(name + '.jpg', reviewRoot));
   if (metadata.replay !== replay || metadata.sha256 !== createHash('sha256').update(jpeg).digest('hex')) {
     throw Error('wrong-or-replaced-preview');
   }
@@ -154,22 +195,129 @@ async function loadReview(request, replay) {
   const verify = createReviewVerifier(metadata, reference, request);
   // Only one caller can consume this local review, including after a crash.
   const used = new URL('used/', root);
-  await mkdir(used, { recursive:true });
-  await writeFile(new URL(metadata.reviewId, used), '', { flag:'wx' });
+  await mkdir(used, { recursive: true });
+  await writeFile(new URL(metadata.reviewId, used), '', { flag: 'wx' });
   return verify;
 }
 
-export async function runReviewed(input, { replay = false } = {}) {
+// A timeout can occur between sending input and observing the first new
+// frame. In that case the last JPEG still shows the pre-input position.
+export function canReviewTravelFrame(result, events, capturedAt) {
+  if (
+    travelSessionEnded(result) ||
+    !Number.isSafeInteger(capturedAt) ||
+    ['stale-frame', 'frozen-feedback', 'expired-evidence', 'cancelled'].includes(result.reason)
+  )
+    return false;
+  const lastInput = events.findLast((event) => event.event === 'input');
+  return !lastInput || capturedAt > lastInput.ended;
+}
+
+async function reviewedLeg(request, travel, signal, reviewRoot = root, observationLog, watch) {
+  const { sessionId, cycleId } = request;
+  const events = [];
+  const modelFrames = new Map();
+  watch?.start();
+  let last, preview, capturedAt;
+  const result = await travel({
+    intent: { ...request.navigation, sessionId, cycleId, signal },
+    settlePreview: request.navigation.settlePreview !== false,
+    async record(event) {
+      events.push(event);
+      if (event.event === 'input') watch?.input(event.action);
+      if (observationLog && (event.requestId || event.event === 'model-skipped'))
+        await logObservation('lumine.jsonl', event);
+    },
+    modelFrame: observationLog && ((requestId, phase, jpeg) => {
+      const file = 'lumine-' + requestId + '-' + phase + '.jpg';
+      modelFrames.set(file, jpeg);
+      return file;
+    }),
+    onFrame: (jpeg, at, state, view) => {
+      if (view) watch?.frame(jpeg, view);
+      last = jpeg;
+      preview = state;
+      capturedAt = at;
+    },
+  });
+  const name = 'travel-' + request.reviewId;
+  async function logObservation(file, row) {
+    await appendFile(new URL(file, observationLog), JSON.stringify({
+      ...row, at: new Date(row.at ?? Date.now()).toISOString(), sceneId: request.navigation.sceneId,
+      mode: 'live', task: request.task, routeId: request.reviewId,
+    }) + '\n');
+  }
+  const reviewable = last && canReviewTravelFrame(result, events, capturedAt);
+  const settled = !result.stats?.terminalReadOnly &&
+    !['field-changed', 'interaction-changed', 'unsettled-field'].includes(result.reason);
+  preview =
+    reviewable && settled && preview?.capturedAt === capturedAt
+      ? travelPreview(preview, last, request)
+      : undefined;
+  const sha256 = reviewable ? (preview?.sha256 ?? createHash('sha256').update(last).digest('hex')) : undefined;
+  // In-memory submissions have no request file. Persist only replay inputs,
+  // never a reusable copy of the authorization or the full request.
+  const { sceneId, stallMs, timeoutMs, stopDistance, ignoreDistantPrompts } = request.navigation;
+  const trace = observationLog && {
+    sceneId, reviewId:request.reviewId, stallMs, timeoutMs, stopDistance, ignoreDistantPrompts,
+    proof:reviewable ? { sha256, capturedAt } : undefined,
+  };
+  await writeFile(new URL(name + '.json', reviewRoot), JSON.stringify({ events, result, preview, trace }), { flag: 'wx' });
+  if (reviewable) await writeFile(new URL(name + '.jpg', reviewRoot), last, { flag: 'wx' });
+  await Promise.all([...modelFrames].map(([file, jpeg]) => writeFile(new URL(file, observationLog), jpeg, { flag: 'wx' })));
+  if (observationLog) await logObservation('navigation.jsonl', { result, log: name + '.json',
+    ...(reviewable ? { proof: name + '.jpg' } : {}) });
+  if (!reviewable) return result;
+  return {
+    ...result,
+    review: {
+      file: name + '.jpg',
+      log: name + '.json',
+      sha256,
+      ...(preview ? { next: { fromTravel: request.reviewId, reviewId: preview.reviewId } } : {}),
+    },
+  };
+}
+
+export async function openReviewedTravel({ sessionId, cycleId, reviewRoot = root, observationLog, captureTraining, watch, requireTakeover = false }) {
+  const takeover = (await readNativeFeatures()).lumineTakeover === true;
+  if (requireTakeover && !takeover) throw Error('lumine-takeover-disabled');
+  return createTravelSession({
+    sessionId,
+    cycleId,
+    load: (request) => {
+      request.navigation = liveNavigation(request.navigation, takeover);
+      return loadReview(request, false, reviewRoot);
+    },
+    execute: (request, travel, signal) => reviewedLeg(request, travel, signal, reviewRoot, observationLog, watch),
+    open: (verify) =>
+      openNativeSession({
+        verify,
+        nativeResize: true,
+        routeAssist: true,
+        uiObjectAssist: true,
+        expectedTakeover: takeover,
+        captureTraining,
+      }),
+  });
+}
+
+export async function runReviewed(input, { replay = false, reviewRoot = root, observationLog } = {}) {
   if (typeof replay !== 'boolean') throw Error('invalid-replay-option');
   const request = structuredClone(input);
   const { flow, sessionId, cycleId } = request;
-  const verify = await loadReview(request, replay);
+  if (observationLog && (flow !== 'travel' || replay)) throw Error('expected-live-travel-observation');
+  const takeover = flow==='travel' && !replay && (await readNativeFeatures()).lumineTakeover === true;
+  if (flow==='travel') request.navigation = liveNavigation(request.navigation, takeover);
+  const verify = await loadReview(request, replay, reviewRoot);
   const date = new Intl.DateTimeFormat('sv-SE').format(new Date());
   const captureSession = date + '-native';
-  const { game, tab, observe: capture, navigation } = await openNativeSession({
-    verify, replay, nativeResize:true, captureSession,
-    uiObjectAssist: replay && (['scan','shadow'].includes(flow) || request.guardUi === true) ? true : undefined,
-    lumineMode: flow === 'shadow' ? (replay ? 'shadow' : undefined) : 'off',
+  const moving = flow === 'travel';
+  const { game, tab, observe: capture, travel, routeModel } = await openNativeSession({
+    verify, replay, nativeResize:true, captureSession, routeAssist:moving,
+    captureTraining: observationLog ? false : undefined,
+    uiObjectAssist: moving || replay && (flow === 'scan' || request.guardUi === true) ? true : undefined,
+    expectedTakeover: takeover,
   });
   async function observe(options) {
     // Up to three read-only polls for an animation. No ticket is available
@@ -191,6 +339,10 @@ export async function runReviewed(input, { replay = false } = {}) {
   }
   const options = { sessionId, cycleId, observe, onReceipt };
   try {
+    if (moving) {
+      await routeModel?.prepare();
+      return await reviewedLeg(request, travel, undefined, reviewRoot, observationLog);
+    }
     if (flow === 'scan') {
       let review;
       const result = await game.scan({sessionId,cycleId,observe,scope:request.scope ?? 'all',
@@ -202,11 +354,6 @@ export async function runReviewed(input, { replay = false } = {}) {
         },
       });
       return {...result,readOnly:true,review};
-    }
-    if (flow === 'shadow') {
-      if (navigation?.mode !== 'shadow') return {mode:'agent',reason:'native-shadow-disabled'};
-      const {kind,sceneId,goal} = request.navigation;
-      return await navigation.run({kind,sceneId,goal,sessionId,cycleId});
     }
     if (flow === 'claims') {
       return await game.runDailyClaims({ ...options, allowSupply: request.allowSupply === true,
@@ -220,9 +367,11 @@ export async function runReviewed(input, { replay = false } = {}) {
       guardUi:request.guardUi });
     return await advance(() => request.stage);
   } finally {
-    tab.stop();
-    await navigation?.close();
-    await game.closeUiDetector();
-    await game.closeDuDetector();
+    const cleanup = await Promise.allSettled([
+      Promise.resolve().then(() => tab.stop()), routeModel?.close(),
+      game.closeUiDetector(), game.closeDuDetector(),
+    ]);
+    const failed = cleanup.find((entry) => entry.status === 'rejected');
+    if (failed) throw failed.reason;
   }
 }

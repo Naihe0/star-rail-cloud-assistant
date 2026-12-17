@@ -1,10 +1,16 @@
 # Star Rail Cloud Assistant
 
-让能操作浏览器的 Agent 在《云·星穹铁道》里执行每日实训、刷取开拓力、差分宇宙和货币战争。Agent 绑定已登录的游戏标签页，脚本读取当前画面、执行一次动作，再用新画面核对结果。命令行也能独立运行离线回放、查询游戏资料、测试识别逻辑。
+让 Agent 在《云·星穹铁道》里执行每日实训、消耗开拓力、推进差分宇宙和货币战争。Windows 本地客户端还支持连续寻路和剧情交互。脚本在操作前核对画面，操作后用新画面确认结果。也可以只在命令行运行离线回放、查询资料和测试识别逻辑。
 
-[v0.3.0 发布说明和可选模型](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.3.0) · [模型用途与验证结果](docs/models.md)
+[v0.4.0 发布说明和可选模型](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) · [模型用途与验证结果](docs/models.md) · [寻路回放结果](docs/lumine2-plan.md#当前验收记录)
 
-当前源码还提供 [Windows 本地分身](native/README.md)，已实测简中每日实训、遗器和花萼。游戏在单独的子会话内运行，启动时需要用户处理一次 Windows 提权提示。[通用界面 YOLO](vision/README.md#通用界面区域检测)可给任务导航、交互提示、弹窗与体力设置提供局部图和数字复核。[Lumine 2](native/lumine/README.md)仅供本地分身按需测试短距离导航。浏览器流程不启动它。
+| 使用方式 | 适合的任务 | 准备工作 |
+| --- | --- | --- |
+| [浏览器云游戏](automation/README.md) | 每日、体力、宇宙、活动 | Node.js 24、已登录的标签页、能操作该标签页的 Agent |
+| [Windows 本地分身](native/README.md) | 简中每日、遗器与花萼、冒险和同行任务 | 启用 Windows 子会话，先核对账号保护。启动游戏时由用户处理系统提权提示 |
+| [本地连续寻路](native/TRAVEL.md) | 追踪蓝色或紫色任务标记、靠近交互点 | 在分身上安装界面 YOLO 和视觉环境。默认规则寻路，可选 Lumine 2 |
+
+同一 Windows 用户的分身会共享配置，并可能在登录时启动其他应用。使用前请先检查[主账号保护](native/README.md#保护日常使用的-windows-账号)。需要完全隔离时请避免在日常账号中新建分身。
 
 ## 第一次使用
 
@@ -40,9 +46,15 @@ node automation/replay.mjs automation/sample-daily.json
 
 GPU、Linux、macOS 和手动设置见[安装说明](vision/README.md#首次设置)。模型启动失败时仍可用规则继续游戏。Lumine 2 另行安装。
 
+### 本地寻路与升级
+
+装好 [Lumine 2](native/lumine/README.md#准备) 后用 `node native/lumine-toggle.mjs on` 开启，`off` 恢复规则寻路，`status` 查看状态。新会话生效。从 v0.3.0 升级且曾配置旧导航模式的用户，运行一次 `on` 或 `off` 即可迁移。云游戏不加载 Lumine 2。
+
+开启后用[静默整段寻路](native/TRAVEL.md#静默整段寻路)。脚本提供目标、距离和地形线索，模型对动作选项评分，脚本复核后控制行走和转向。每段只返回一次摘要和至多一张压缩图。多层平台、楼梯和路人提示仍可能需要 Agent 接手。原生 Instant 只用于离线对照。
+
 ## 让 Agent 开始
 
-在支持标签页截图、点击和键盘输入的 Agent 中打开这个仓库，在浏览器里登录并打开云游戏。可以直接说 **“操作我已打开的游戏标签页，做今天的每日实训。”** 仓库里的 [AGENTS.md](AGENTS.md) 告诉 Agent 怎样加载本机偏好、调用脚本，以及何时接手。Codex 的 Chrome 标签页接入有完整示例；其他宿主可按相同接口提供观察器和标签页驱动。[实机接入与接口](automation/README.md)
+在支持标签页截图、点击和键盘输入的 Agent 中打开这个仓库，在浏览器里登录并打开云游戏。可以直接说 **“操作我已打开的游戏标签页，做今天的每日实训。”** 仓库里的 [AGENTS.md](AGENTS.md) 告诉 Agent 怎样加载本机偏好、调用脚本，以及何时接手。[实机接入示例](automation/README.md)使用 Codex 的 Chrome 标签页。其他宿主可按相同接口提供观察器和标签页驱动。
 
 | 入口 | 当前覆盖 |
 | --- | --- |
@@ -50,7 +62,7 @@ GPU、Linux、macOS 和手动设置见[安装说明](vision/README.md#首次设�
 | 每日实训与开拓力 | 识别英文和部分简中任务卡、五档、免费补给、派遣和结算。按回执核对金额，按授权执行关卡入场。 |
 | 差分／模拟宇宙 | 核对存档与目标、饰品提取、事件和机台导航。英文版《乐园漫记》可用 `game.runDuRooms` 串联部分房型的开箱、战斗、免费选项评分和出口导航。 |
 | 货币战争 | 已适配的赛季可续局、开战和领指定奖励。Agent 选择阵容、投资及路线。 |
-| 限时活动与冒险 | Agent 按任务与当前画面推进，遇到已覆盖的流程复用脚本。 |
+| 限时活动、冒险与同行 | Agent 选择目标与分支。Windows 分身可用[本地任务寻路和交互](native/TRAVEL.md)跟踪简中蓝标和同行紫标、尝试绕障、等待对话和复核免费操作。 |
 | 游戏资料和视觉训练 | 按名称和玩法检索资料。星琼图标检测器用于离线审核。默认使用规则识别。可选配[界面分类器](vision/README.md#辅助识别与回放)复核页面，或启用[差分宇宙目标检测器](vision/README.md#差分宇宙目标检测)辅助导航。 |
 
 识别器以英文游戏界面为基准。新语言、UI 布局、版本或未覆盖的房型由 Agent 核对画面。脚本不会主动打开浏览器、登录或从终端独立代玩。[玩法与版本笔记](docs/playbook.md) · [资料目录](automation/content/README.md) · [视觉训练](vision/README.md)

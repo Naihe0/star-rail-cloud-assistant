@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 using System.Globalization;
+using System.Linq;
 
 namespace RailLocal {
 [ComImport, Guid("302D8188-0052-4807-806A-362B628F9AC5"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -27,7 +28,7 @@ sealed class Host : Form {
     [DllImport("wtsapi32.dll",SetLastError=true)] static extern bool WTSLogoffSession(IntPtr server,int id,bool wait);
     static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "StarRailNative","active");
-    static readonly string LogPath = Path.Combine(Dir,"host.log");
+    static string LogPath = Path.Combine(Dir,"host.log");
     static readonly string Manual = Path.Combine(Dir,"manual.flag");
     static void Note(string text) {
         Isolation.AppendLog(LogPath,DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture)+" "+text+"\r\n");
@@ -47,8 +48,20 @@ sealed class Host : Form {
     int child = -1;
     long epoch, started;
     readonly SteamStartupPause steam = new SteamStartupPause(new WindowsSteamStartup(), Dir, Note);
-    long shellReadyAt = -1;
+    readonly UserStartupPause apps = new UserStartupPause(new WindowsUserStartup(), Dir, Note);
+    string selectedApps;
+    bool trial;
+    string trialFile;
+    bool StartupPaused { get { return steam.Active || apps.Active; } }
+    void RestoreStartup() {
+        try { if (apps.Active) apps.RestorePending(); }
+        finally { if (steam.Active) steam.RestorePending(); }
+    }
+    int shellPid = -1;
+    long nextShellCheck;
+    string parentSteam;
     bool published;
+    ReconnectTarget reconnect;
     string last = "";
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
     readonly Stopwatch life = Stopwatch.StartNew();
@@ -97,7 +110,43 @@ sealed class Host : Form {
         control.SecuredSettings2.AudioRedirectionMode=2;
         Note("configured local-only focus=false clipboard=false audio=off size=1920x1080");
     }
-    void Start(bool pauseSteam) {
+    void Start(bool pauseSteam,ReconnectTarget target=null) {
+        if (!trial) ProfileGuard.RequireUnprotected();
+        else {
+            ProfileGuard.RequireTrialProfile();
+            if (!pauseSteam || target!=null || UserStartupPause.SelectApps(selectedApps).Length!=9 ||
+                File.Exists(Path.Combine(Dir,"steam-startup.pending")) || apps.Pending ||
+                selectedApps.Split(',').Any(a=>apps.Preview(a)!=1))
+                throw new InvalidOperationException("incomplete-trial-set");
+        }
+        reconnect=target;
+        if (target!=null) CheckReconnect(target);
+        else StartNewChild(pauseSteam);
+        if (!trial) ProfileGuard.RequireUnprotected();
+        else {
+            ProfileGuard.RequireTrialProfile();
+            if (!steam.VerifyPaused() || !apps.VerifyPaused(9))
+                throw new InvalidOperationException("trial-not-fully-paused");
+        }
+        control.Connect();
+        Note(target==null ? "connecting" : "reconnecting child="+target.Child+" epoch="+target.Epoch+" game="+target.Game+" born="+target.Birth);
+        timer.Interval=300;
+        timer.Tick += (sender,e) => {
+            try { TickHost(); }
+            catch(Exception failure) { Report(failure); Finish(); }
+        };
+        timer.Start();
+        Application.Run();
+    }
+    static void CheckReconnect(ReconnectTarget target) {
+        if (File.Exists(Manual) || File.Exists(Path.Combine(Dir,"host.command")))
+            throw new InvalidOperationException("manual-or-pending-command");
+        if (Array.Exists(Process.GetProcessesByName("RailWorker"),p=>p.SessionId==target.Child))
+            throw new InvalidOperationException("work-in-progress");
+        target.VerifyGame();
+        target.VerifySession(true);
+    }
+    void StartNewChild(bool pauseSteam) {
         int prior=Isolation.Child();
         if (prior!=-1) {
             // WTSGetChildSessionId can retain a deleted session ID after an interrupted sign-in.
@@ -108,21 +157,20 @@ sealed class Host : Form {
             }
         }
         if (Process.GetProcessesByName("StarRail").Length>0) throw new InvalidOperationException("game-already-open");
-        steam.Begin(pauseSteam,Array.Exists(Process.GetProcessesByName("steam"),p=>p.SessionId==Isolation.Id));
+        if (apps.Pending) throw new InvalidOperationException("user-startup-recovery-required");
+        if (pauseSteam || selectedApps!=null) SteamShellEvidence.CheckLog();
+        parentSteam=SteamIdentity(Isolation.Id);
+        steam.Begin(pauseSteam,parentSteam.Length>0);
+        if (selectedApps!=null) apps.Begin(selectedApps);
         started=DateTime.UtcNow.ToFileTimeUtc();
-        control.Connect();
-        Note("connecting");
-        timer.Interval=300;
-        timer.Tick += (sender,e) => {
-            try { TickHost(); }
-            catch(Exception failure) { Report(failure); Finish(); }
-        };
-        timer.Start();
-        Application.Run();
+    }
+    static string SteamIdentity(int session) {
+        return String.Join(",",Process.GetProcessesByName("steam").Where(p=>p.SessionId==session)
+            .OrderBy(p=>p.Id).Select(p=>p.Id+":"+p.StartTime.ToUniversalTime().Ticks));
     }
     void TickHost() {
         string commandFile=Path.Combine(Dir,"host.command");
-        if(File.Exists(commandFile)) {
+        if(published && File.Exists(commandFile)) {
             string op=File.ReadAllText(commandFile).Trim();
             File.Delete(commandFile);
             if(op=="show") {
@@ -154,7 +202,17 @@ sealed class Host : Form {
         }
         if(child<=0) {
             int candidate = Isolation.Child();
-            if(state==1 && signedIn && candidate>0 && candidate!=Isolation.Id && Isolation.Active(candidate)) {
+            if (reconnect!=null) {
+                reconnect.VerifySession(false);
+                if (state==1 && Isolation.Active(candidate)) {
+                    if (File.Exists(Manual)) throw new InvalidOperationException("manual-mode");
+                    Isolation.CheckPair(reconnect.Parent,reconnect.Child,reconnect.Epoch);
+                    reconnect.VerifyGame();
+                    child=reconnect.Child; epoch=reconnect.Epoch;
+                } else if (life.Elapsed.TotalSeconds>25) {
+                    Note("reconnect-timeout"); Finish(); return;
+                }
+            } else if(state==1 && signedIn && candidate>0 && candidate!=Isolation.Id && Isolation.Active(candidate)) {
                 long logged=Isolation.Epoch(candidate);
                 if(logged<started-20000000L) throw new InvalidOperationException("preexisting-login");
                 Isolation.CheckPair(Isolation.Id,candidate,logged);
@@ -165,22 +223,51 @@ sealed class Host : Form {
             }
         } else Isolation.CheckPair(Isolation.Id,child,epoch);
         if (child<=0 || published) return;
-        if (steam.Active) {
-            // RDP login completes before Explorer processes delayed startup
-            // entries. Keep the caller waiting until the setting is restored.
-            if (life.Elapsed.TotalSeconds>120) throw new InvalidOperationException("child-shell-timeout");
-            if (!Array.Exists(Process.GetProcessesByName("explorer"), p=>p.SessionId==child)) {
-                shellReadyAt=-1;
-                return;
+        if (StartupPaused) {
+            // Explorer can spend 30 s on each system startup notification.
+            // Wait for the same balanced event sequence, never publish or
+            // restore solely because a timer expired.
+            if (life.Elapsed.TotalSeconds>(trial ? 600 : 115))
+                throw new InvalidOperationException("child-shell-evidence-timeout");
+            if (life.ElapsedMilliseconds<nextShellCheck) return;
+            nextShellCheck=life.ElapsedMilliseconds+950;
+            var shells=Process.GetProcessesByName("explorer").Where(p=>p.SessionId==child).ToArray();
+            if (shells.Length!=1) return;
+            var shell=shells[0];
+            if (shellPid<0) { shellPid=shell.Id; Note("child-shell-running pid="+shellPid); }
+            if (shell.Id!=shellPid || shell.StartTime.ToUniversalTime().ToFileTimeUtc()<started)
+                throw new InvalidOperationException("child-shell-changed");
+            if (SteamIdentity(Isolation.Id)!=parentSteam || SteamIdentity(child).Length>0)
+                throw new InvalidOperationException("steam-process-changed");
+            long complete=SteamShellEvidence.Completed(shell,apps.WasLaunched);
+            // No full startup pass followed this sign-in. Fail through
+            // normal synchronous child logoff before restoring the profile.
+            if (trial && complete < 0 && life.Elapsed.TotalSeconds>60)
+                throw new InvalidOperationException("child-shell-run-missing");
+            if (complete<=0) return;
+            Note("child-shell-startup-complete pid="+shellPid+" record="+complete);
+            if (trial && (!steam.VerifyPaused() || !apps.VerifyPaused(9)))
+                throw new InvalidOperationException("startup-selection-changed");
+            RestoreStartup();
+            if (SteamIdentity(Isolation.Id)!=parentSteam || SteamIdentity(child).Length>0)
+                throw new InvalidOperationException("steam-process-changed");
+            Note("steam-processes-verified parent="+(parentSteam.Length>0 ? "unchanged" : "absent")+" child=absent");
+            if (trial) {
+                if (apps.Pending || File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
+                    selectedApps.Split(',').Any(a=>apps.Preview(a)!=1) ||
+                    !new WindowsSteamStartup().Approval().SequenceEqual(new byte[]{2,0,0,0,0,0,0,0,0,0,0,0}))
+                    throw new InvalidOperationException("trial-restore-check");
+                string name=ProfileGuard.TrialPath(Dir,Isolation.Pid,epoch);
+                using(var file=new FileStream(name,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
+                    trialFile=name;
+                    file.WriteByte(10);
+                }
+                Note("trial-verified count=10");
             }
-            if (shellReadyAt<0) {shellReadyAt=life.ElapsedMilliseconds; Note("child-shell-running");}
-            if (life.ElapsedMilliseconds-shellReadyAt<20000) return;
-            steam.RestorePending();
-            if (Array.Exists(Process.GetProcessesByName("steam"),p=>p.SessionId==child))
-                Note("unexpected-steam-in-child");
         }
-        Note(String.Format("ready parent={0} child={1} epoch={2} pid={3}",
-                         Isolation.Id,child,epoch,Isolation.Pid));
+        var ready=String.Format("ready parent={0} child={1} epoch={2} pid={3}",Isolation.Id,child,epoch,Isolation.Pid);
+        if (reconnect!=null) ready+=" game="+reconnect.Game+" born="+reconnect.Birth;
+        Note(ready);
         published=true;
     }
     void Finish() {
@@ -190,35 +277,87 @@ sealed class Host : Form {
     }
     void Cleanup() {
         timer.Dispose();
+        if (trialFile!=null && File.Exists(trialFile)) File.Delete(trialFile);
+        // Restoring while a pending logon can still launch startup entries
+        // reintroduces the Steam race. On failure terminate only our new
+        // child login, synchronously, before restoring the setting.
+        if (StartupPaused && !published && started>0) {
+            int candidate=child>0 ? child : Isolation.Child();
+            if (candidate>0 && candidate!=Isolation.Id) {
+                try {
+                    long logged=Isolation.Epoch(candidate);
+                    if (logged<started-20000000L || !Isolation.IsOurs(candidate))
+                        throw new InvalidOperationException("unverified-failed-child");
+                    if (!WTSLogoffSession(IntPtr.Zero,candidate,true)) throw new Win32Exception();
+                    Note("unready-child-logged-off");
+                } catch(Win32Exception e) {
+                    if (e.NativeErrorCode!=2 || Array.Exists(Process.GetProcesses(),p=>p.SessionId==candidate)) throw;
+                }
+            } else if (signedIn || (control!=null && control.Connected!=0)) {
+                try { if(control.Connected!=0) control.Disconnect(); } catch(Exception e) {Report(e);}
+                throw new InvalidOperationException("pending-logon-steam-restore-deferred");
+            }
+        }
         try { if(control!=null && control.Connected!=0) control.Disconnect(); } catch(Exception e) {Report(e);}
-        if (steam.Active) steam.RestorePending();
+        RestoreStartup();
         Note("host-exit");
     }
     [STAThread]
     public static int Main(string[] args) {
-        if (args.Length!=1 || Array.IndexOf(new[]{"check","probe","connect","connect-pause-steam","restore-steam"},args[0])<0) return 2;
+        if (args.Length==0) return 2;
+        bool reattach=args[0]=="reconnect" || args[0]=="reconnect-check";
+        bool fresh=args[0]=="connect" || args[0]=="connect-pause-steam";
+        bool trial=args.Length==3 && args[0]=="connect-pause-steam" && args[2]=="startup-trial";
+        int child=0, game=0;
+        long birth=0;
+        if (reattach) {
+            if (args.Length!=4 || !int.TryParse(args[1],out child) || !int.TryParse(args[2],out game) ||
+                !long.TryParse(args[3],out birth) || child<1 || game<1 || birth<1) return 2;
+        } else if (fresh && (args.Length==2 || trial)) {
+            try { UserStartupPause.SelectApps(args[1]); } catch (InvalidOperationException) { return 2; }
+        } else if (args.Length!=1 || Array.IndexOf(new[]{"check","probe","connect","connect-pause-steam","restore-steam","restore-apps"},args[0])<0) return 2;
+        // Before the mutex, ownership log, Steam guard and ActiveX login.
+        if (ProfileGuard.OpensSession(args[0]) && ProfileGuard.Current && !trial) return ProfileGuard.BlockedExit;
         bool created;
         using(var mutex=new Mutex(true,@"Local\RailNative-Host",out created)) {
             if (!created) return 3;
             Directory.CreateDirectory(Dir);
-            File.WriteAllText(LogPath,"");
+            string ownershipLog=LogPath;
+            if (args[0]=="reconnect-check") LogPath=Path.Combine(Dir,"reconnect-check.log");
+            else if (!reattach && args[0]!="connect" && args[0]!="connect-pause-steam") LogPath=Path.Combine(Dir,"check.log");
+            if (args[0]!="reconnect") File.WriteAllText(LogPath,"");
             try {
-                if(args[0]=="restore-steam") {
-                    new SteamStartupPause(new WindowsSteamStartup(),Dir,Note).RestorePending();
-                    Note("steam-startup recovery-check-complete"); return 0;
+                if(args[0]=="restore-steam" || args[0]=="restore-apps") {
+                    int pendingChild=Isolation.Child();
+                    if (pendingChild>0 && Array.Exists(Process.GetProcesses(),p=>p.SessionId==pendingChild))
+                        throw new InvalidOperationException("child-still-running-steam-restore-deferred");
+                    if(args[0]=="restore-apps") new UserStartupPause(new WindowsUserStartup(),Dir,Note).RestorePending();
+                    else new SteamStartupPause(new WindowsSteamStartup(),Dir,Note).RestorePending();
+                    Note(args[0]+" recovery-check-complete"); return 0;
                 }
-                File.Delete(Path.Combine(Dir,"host.command"));
+                if (!reattach && args[0]!="check" && args[0]!="probe") File.Delete(Path.Combine(Dir,"host.command"));
                 Note(String.Format("check session={0} console={1} enabled={2} child={3} active={4} ours={5} epoch={6}",
                     Isolation.Id,Isolation.ConsoleId(),Isolation.Enabled(),Isolation.Child(),Isolation.Active(Isolation.Id),
                     Isolation.IsOurs(Isolation.Id),Isolation.Epoch(Isolation.Id)));
                 Isolation.CheckParent();
                 if (args[0]=="check") return 0;
+                ReconnectTarget target=null;
+                if (reattach) {
+                    target=new ReconnectTarget(File.ReadAllText(ownershipLog),File.ReadAllText(Path.Combine(Dir,"worker.log")),child,game,birth);
+                    CheckReconnect(target);
+                    if (args[0]=="reconnect-check") {
+                        Note("verified disconnected child="+target.Child+" epoch="+target.Epoch+" game="+target.Game+" born="+target.Birth);
+                        return 0;
+                    }
+                }
                 Isolation.SetProcessDPIAware();
                 Application.OleRequired();
                 using(var window=new Host()) {
                     try {
                         window.Prepare();
-                        if(args[0]=="connect" || args[0]=="connect-pause-steam") window.Start(args[0]=="connect-pause-steam");
+                        window.trial=trial;
+                        if (fresh && args.Length>=2) window.selectedApps=args[1];
+                        if(reattach || args[0]=="connect" || args[0]=="connect-pause-steam") window.Start(args[0]=="connect-pause-steam",target);
                     } finally {window.Cleanup();}
                 }
                 return 0;

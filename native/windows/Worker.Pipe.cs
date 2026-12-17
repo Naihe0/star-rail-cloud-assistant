@@ -16,7 +16,9 @@ internal static partial class Worker {
     static readonly JavaScriptSerializer Json=new JavaScriptSerializer {MaxJsonLength=12000000};
 
     static object Execute(string line,ref bool done) {
+        if(line=="brake" && replayHandle==IntPtr.Zero) return Brake();
         Guard();
+        if(line.StartsWith("drive ",StringComparison.Ordinal)) return Drive(line);
         if(line=="frame" || line.StartsWith("frame ",StringComparison.Ordinal)) {
             int width=0;
             if (line!="frame" && (!int.TryParse(line.Substring(6),out width) || width<768 || width>4096))
@@ -25,6 +27,7 @@ internal static partial class Worker {
             if(replayHandle!=IntPtr.Zero) AfterFrame();
             return result;
         }
+        if(forward.Active) forward.Stop();
         if(line=="status") {
             string status="active";
             try {GameWindow();}
@@ -52,6 +55,7 @@ internal static partial class Worker {
         bool replay=replayHandle!=IntPtr.Zero;
         string location=Path.Combine(Dir,replay?"replay.json":"pipe.json");
         bool done=false;
+        using(var watchdog=new System.Threading.Timer(state=>forward.Watch(),null,12,12))
         using(var server=new NamedPipeServerStream(id,PipeDirection.InOut,1,PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous,4096,65536,policy)) {
             File.WriteAllText(location,Json.Serialize(new {pipe=id,session=child,parent=parent,pid=game.Id,epoch=epoch.ToString(),replay=replay}));
@@ -67,6 +71,7 @@ internal static partial class Worker {
                         }
                         server.EndWaitForConnection(wait);
                     }
+                    bool inputPending=false;
                     try {
                         int source;
                         if(!GetNamedPipeClientSessionId(server.SafePipeHandle,out source) || source!=parent) continue;
@@ -79,18 +84,31 @@ internal static partial class Worker {
                         }
                         if(used==0 || bytes[used-1]!=10) throw new IOException("bad request");
                         string line=Encoding.ASCII.GetString(bytes,0,used-1);
+                        // A read can be repeated with a fresh ticket. An unacknowledged
+                        // action must stop the worker, since the game may have received it.
+                        inputPending=line!="status" && line!="frame" && !line.StartsWith("frame ",StringComparison.Ordinal);
                         object answer;
                         try { answer=Execute(line,ref done);active.Restart(); }
-                        catch (InvalidOperationException e) { answer=new {ok=false,error=e.Message}; }
+                        catch (InvalidOperationException e) {
+                            ticket=null;
+                            forward.Watch();
+                            try { forward.Stop(); } catch(InvalidOperationException) { done=true; }
+                            answer=new {ok=false,error=e.Message};
+                        }
                         byte[] output=Encoding.UTF8.GetBytes(Json.Serialize(answer)+"\n");
                         if(!server.WriteAsync(output,0,output.Length).Wait(5000)) throw new IOException("write timeout");
                         var ack=server.ReadAsync(bytes,0,1);
-                        if(!ack.Wait(2500)) return;
-                    } catch (IOException) { ticket=null; }
-                    catch (AggregateException) {ticket=null;}
-                    finally {if(server.IsConnected) server.Disconnect();}
+                        if(!ack.Wait(2500) || ack.Result!=1 || bytes[0]!=49) throw new IOException("missing reply acknowledgement");
+                    } catch (IOException) { ticket=null;forward.Stop();if(inputPending) done=true; }
+                    catch (AggregateException) { ticket=null;forward.Stop();if(inputPending) done=true; }
+                    // EndWaitForConnection succeeded. Framework reports IsConnected=false
+                    // for a broken pipe, but it still requires Disconnect before the next wait.
+                    finally {server.Disconnect();}
                 }
-            } finally {File.Delete(location);Note("worker-exit");}
+            } finally {
+                try { forward.Stop(); }
+                finally {File.Delete(location);Note("worker-exit");}
+            }
         }
     }
 }

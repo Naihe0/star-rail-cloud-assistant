@@ -1,14 +1,14 @@
-# v0.3.0 可选检测模型
+# v0.4.0 可选检测模型
 
-三款检测器使用 Ultralytics YOLO11n。运行游戏默认只需 Node.js 和能控制已授权游戏标签页的 Agent。需要视觉辅助时再按[安装说明](../vision/README.md#首次设置)下载。界面分类器依赖逐张截图的训练特征，仅供本机训练使用。
+三款检测器使用 Ultralytics YOLO11n。v0.4.0 沿用 v0.3.0 的参数包、校验值和缓存目录。已安装的用户无需重复下载。运行游戏默认只需 Node.js 和能控制已授权游戏标签页的 Agent。需要视觉辅助时再按[安装说明](../vision/README.md#首次设置)下载。界面分类器依赖逐张截图的训练特征，仅供本机训练使用。
 
-| [发布附件](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.3.0) | 作用 | SHA-256 |
+| [发布附件](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) | 作用 | SHA-256 |
 | --- | --- | --- |
-| [`ui-yolo11n.npz`](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.3.0/ui-yolo11n.npz) | 11 类界面区域、交互提示与开拓力设置 | `8deeb0b4f7c87b6aa82744dea36cb361bd0086da2c3be9ccd56e7242b52e3d1b` |
-| [`du-yolo11n.npz`](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.3.0/du-yolo11n.npz) | 差分宇宙导航候选框 | `23265645c6fec991f7b4230122501d90f5b2c2045b1bf4d8dae9a0483d9d5f06` |
-| [`jade-yolo11n.npz`](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.3.0/jade-yolo11n.npz) | 离线预筛星琼图标 | `86afd2464574714825a7e23efbff793d9da5f74a774138cc2037d42b870053c6` |
+| [`ui-yolo11n.npz`](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.4.0/ui-yolo11n.npz) | 11 类界面区域、交互提示与开拓力设置 | `8deeb0b4f7c87b6aa82744dea36cb361bd0086da2c3be9ccd56e7242b52e3d1b` |
+| [`du-yolo11n.npz`](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.4.0/du-yolo11n.npz) | 差分宇宙导航候选框 | `23265645c6fec991f7b4230122501d90f5b2c2045b1bf4d8dae9a0483d9d5f06` |
+| [`jade-yolo11n.npz`](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.4.0/jade-yolo11n.npz) | 离线预筛星琼图标 | `86afd2464574714825a7e23efbff793d9da5f74a774138cc2037d42b870053c6` |
 
-[安装器](../vision/release_models.py)在下载和推理前核验文件。手动下载时可对照 [SHA256SUMS.txt](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.3.0/SHA256SUMS.txt)。模型存放在训练根目录的 `pretrained/v0.3.0/`，每个文件只含 499 个数值数组，加载时禁用 pickle。原始检查点、训练日志、个人截图和逐图特征均不在发布附件内。校验失败时先确认版本和下载是否完整，勿关闭校验。重新安装保留已有的模型选择与开关。
+[安装器](../vision/release_models.py)在下载和推理前核验文件。手动下载时可对照 [SHA256SUMS.txt](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.4.0/SHA256SUMS.txt)。模型存放在训练根目录的 `pretrained/v0.3.0/`，每个文件只含 499 个数值数组，加载时禁用 pickle。原始检查点、训练日志、个人截图和逐图特征均不在发布附件内。校验失败时先确认版本和下载是否完整，勿关闭校验。重新安装保留已有的模型选择与开关。
 
 ## 验证结果与适用范围
 
@@ -55,4 +55,4 @@ Get-FileHash "$ui/evaluation/predictions.json", "$ui/pack-evaluation/predictions
 
 项目原创代码继续按 [MIT](../LICENSE) 提供。可选的三款微调模型按 [GNU AGPL-3.0](AGPL-3.0.txt) 发布。包含 Ultralytics 与这些模型的组合版本按 AGPL-3.0 提供，独立使用本项目的 MIT 源码仍可沿用 MIT。分发组合版本或通过网络提供修改后的程序时，请遵守适用的源代码提供等义务。[Ultralytics 许可说明](https://www.ultralytics.com/license)
 
-对应的[完整项目源码与配置](https://github.com/Naihe0/star-rail-cloud-assistant/tree/v0.3.0)、[训练与推理脚本](../vision)、[上游 Ultralytics 8.4.225 源码](https://github.com/ultralytics/ultralytics/tree/v8.4.225)及上述参数文件均公开提供。上游库使用原版，游戏名称、素材和第三方数据的权利保留给各自权利人。
+对应的[完整项目源码与配置](https://github.com/Naihe0/star-rail-cloud-assistant/tree/v0.4.0)、[训练与推理脚本](../vision)、[上游 Ultralytics 8.4.225 源码](https://github.com/ultralytics/ultralytics/tree/v8.4.225)及上述参数文件均公开提供。上游库使用原版，游戏名称、素材和第三方数据的权利保留给各自权利人。
