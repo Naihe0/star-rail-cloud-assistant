@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','PreviewStartup','Privacy','ProtectProfile')]
+    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','PreviewStartup','Privacy','ProtectProfile')]
     [string]$Mode = 'Status',
     [string]$GamePath,
     [int]$ExistingChild,
@@ -126,6 +126,8 @@ if ($Mode -in 'Privacy','ProtectProfile','Connect','Reconnect','Play') {
         $report | Add-Member -NotePropertyMembers @{
             UserStartupPending=(Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending'))
             SteamStartupPending=(Test-Path -LiteralPath (Join-Path $stateDir 'steam-startup.pending'))
+            SessionMarkersPending=(Test-Path -LiteralPath (Join-Path $stateDir 'session-markers.pending'))
+            ConsoleStartup=(Get-RailConsoleStartup)
         }
         $report
         return
@@ -148,7 +150,7 @@ if ($Mode -in 'Privacy','ProtectProfile','Connect','Reconnect','Play') {
     }
 }
 
-$restoring = $Mode -in @('RestoreSteamStartup','RestoreUserStartup')
+$restoring = $Mode -in @('RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers')
 if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
     if ($controller.Count -gt 0) {
         if ($reattach) { throw 'An isolated host is already running.' }
@@ -167,7 +169,7 @@ if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
         $birth = $original.CreationDate.ToUniversalTime().ToFileTimeUtc()
     }
     $bin = & (Join-Path $PSScriptRoot 'build.ps1')
-    $argument = if ($Mode -eq 'Check') { 'probe' } elseif ($Mode -eq 'RestoreSteamStartup') { 'restore-steam' } elseif ($Mode -eq 'RestoreUserStartup') { 'restore-apps' } else { 'connect' }
+    $argument = if ($Mode -eq 'Check') { 'probe' } elseif ($Mode -eq 'RestoreSteamStartup') { 'restore-steam' } elseif ($Mode -eq 'RestoreUserStartup') { 'restore-apps' } elseif ($Mode -eq 'RestoreSessionMarkers') { 'restore-markers' } else { 'connect' }
     if ($reattach) {
         $op = if ($Mode -eq 'CheckReconnect') { 'reconnect-check' } else { 'reconnect' }
         $argument = "$op $ExistingChild $ExistingGame $birth"
@@ -187,7 +189,12 @@ if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
     }
     $process = Start-Process -FilePath (Join-Path $bin 'RailHost.exe') -ArgumentList $argument -WindowStyle Hidden -PassThru
     if ($restoring) {
-        if (-not $process.WaitForExit(12000) -or $process.ExitCode) { throw 'Check the selected startup apps in Windows Settings and review check.log.' }
+        if (-not $process.WaitForExit(12000) -or $process.ExitCode) {
+            if ($Mode -eq 'RestoreSessionMarkers') {
+                throw 'Session marker recovery deferred. Check Privacy and check.log. Do not delete session keys manually.'
+            }
+            throw 'Check the selected startup apps in Windows Settings and review check.log.'
+        }
         Get-Content -LiteralPath (Join-Path $stateDir 'check.log') -Tail 2
         return
     }
@@ -234,10 +241,15 @@ if ($Mode -in @('Show','Hide','End')) {
     }
     if ($Mode -eq 'End') {
         $hostProcess = Get-Process -Id $binding.HostPid -ErrorAction SilentlyContinue
-        if ($hostProcess -and -not $hostProcess.WaitForExit(10000)) { throw 'Host still running. Check host.log.' }
-        if ([IO.File]::ReadAllText($hostLog) -notmatch 'end-requested') { throw 'No verified child logoff acknowledgement.' }
+        if ($hostProcess -and -not $hostProcess.WaitForExit(30000)) { throw 'Host still running. Check host.log.' }
+        $ack = 'end-verified child=' + $binding.Child + ' epoch=' + $binding.Epoch
+        $log = [IO.File]::ReadAllText($hostLog)
+        if ($log -notmatch ('(?m)^\S+ ' + [regex]::Escape($ack) + '\r?$') -or
+            (Test-Path -LiteralPath (Join-Path $stateDir 'session-markers.pending'))) {
+            throw 'Child logoff or startup marker verification incomplete. Check host.log and Privacy.'
+        }
     }
-    Get-Content -LiteralPath $hostLog -Tail 2
+    Get-Content -LiteralPath $hostLog -Tail 3
     return
 }
 

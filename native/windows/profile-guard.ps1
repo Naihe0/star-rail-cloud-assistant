@@ -42,6 +42,54 @@ function Get-RailProfileDecision {
     return 'normal'
 }
 
+# Only the original Explorer's completed desktop phase is evidence for
+# this sign-in. Unavailable logs and a later Explorer restart are unknown.
+function Get-RailStartupOutcome([object[]]$Records) {
+    $phase = 0
+    $run = $once = $runEnds = $onceEnds = 0
+    foreach ($record in $Records) {
+        if ($record.Properties.Count -ne 1) { continue }
+        $value = $record.Properties[0].Value
+        if ($record.Id -eq 9648 -and $value -eq 'DesktopStartupApps') {
+            if ($phase -ne 0) { return 'Unknown' }
+            $phase = 1
+        } elseif ($phase -eq 1 -and $record.Id -eq 9649 -and $value -eq 'DesktopStartupApps') {
+            $phase = 2
+        } elseif ($phase -eq 2 -and $record.Id -eq 9649 -and $value -eq 'Finalize') {
+            if ($run -gt 0 -and $run -eq $runEnds) { return 'RunObserved' }
+            if ($run -eq 0 -and $runEnds -eq 0 -and $once -gt 0 -and $once -eq $onceEnds) { return 'RunOnceOnly' }
+            return 'Unknown'
+        } elseif ($phase -eq 1 -and $value -eq 'Software\Microsoft\Windows\CurrentVersion\Run') {
+            if ($record.Id -eq 9705) { $run++ }
+            if ($record.Id -eq 9706) { $runEnds++ }
+        } elseif ($phase -eq 1 -and $value -eq 'Software\Microsoft\Windows\CurrentVersion\RunOnce') {
+            if ($record.Id -eq 9705) { $once++ }
+            if ($record.Id -eq 9706) { $onceEnds++ }
+        }
+    }
+    return 'Unknown'
+}
+
+function Get-RailConsoleStartup {
+    try {
+        $number = [Diagnostics.Process]::GetCurrentProcess().SessionId
+        $shells = @(Get-Process -Name explorer -ErrorAction Stop | Where-Object { $_.SessionId -eq $number })
+        if ($shells.Count -ne 1) { return 'Unknown' }
+        $shell = $shells[0]
+        $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo\$number"
+        $time = Get-ItemPropertyValue -LiteralPath $key -Name LastLogonTime -ErrorAction Stop
+        if ($time -is [byte[]] -and $time.Length -eq 8) { $time = [BitConverter]::ToInt64($time,0) }
+        if ($time -isnot [long] -or [math]::Abs(($shell.StartTime - [datetime]::FromFileTime($time)).TotalSeconds) -gt 30) {
+            return 'Unknown'
+        }
+        $filter = @{ LogName='Microsoft-Windows-Shell-Core/Operational'; Id=9648,9649,9705,9706
+            StartTime=$shell.StartTime; EndTime=$shell.StartTime.AddMinutes(15) }
+        $records = @(Get-WinEvent -FilterHashtable $filter -Oldest -ErrorAction Stop |
+            Where-Object { $_.ProcessId -eq $shell.Id -and $_.TimeCreated -ge $shell.StartTime })
+        Get-RailStartupOutcome -Records $records
+    } catch { return 'Unknown' }
+}
+
 function Get-RailProfileReport {
     param([bool]$Protected, [bool]$Bound, [bool]$GamePresent)
     $userEntries = 0

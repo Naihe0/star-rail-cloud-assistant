@@ -142,9 +142,22 @@ node native/preview.mjs
 & $rail Status
 & $rail End
 & $rail Status
+& $rail Privacy
 ```
 
 `CloseGame` 仅请求已绑定的隔离客户端正常关闭。等待 `GamePresent=False` 和 `WorkerCount=0` 后，`End` 注销本项目创建的子会话。只清理自己本次创建且没有交给用户使用的会话。若用户需要接手，先 `StopWorker` 保留游戏，再按用户要求 `Show`。手动模式下工作进程禁止输入。关闭查看窗口后仍需显式 `Hide` 结束手动模式。游戏仍在本次项目子会话内时按[接回原游戏](#接回仍在运行的原游戏)操作并重新核验。工作进程空闲 20 分钟后自行退出，回放上限为 2 分钟空闲。
+
+### 注销后核对自启动
+
+同一账号登录多个桌面时，Windows 有时会复用会话编号。我们在本机观察到，旧编号下保留的 [Explorer 执行标记](https://www.hexacorn.com/blog/2019/02/23/beyond-good-ol-run-key-part-104/)和跳过常规 `Run` 枚举同时出现。应用的自启开关可以全部保持启用。两处状态分别核对。
+
+1. [宿主](windows/Host.SessionMarkers.cs)在连接前记录已有标记。核实子会话归属后，将登录时间和新标记时间写入当前 Windows 用户保护的 `active\session-markers.pending`。这份记录只含数字，分身运行期间保留。断线或隐藏窗口时保留原会话。
+2. `End` 会等待 [Windows 注销](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtslogoffsession)，检查会话已消失且没有残留进程。宿主只在当前用户的 `Explorer\SessionInfo\<子会话编号>` 下清理本次新建、时间仍匹配且为空的 `StartupHasBeenRun` 和 `RunStuffHasBeenRun`。保留原有标记、主桌面和其他会话。清理后回读，再输出带本次编号和登录时间的 `end-verified`。
+3. 运行 `& $rail Privacy`。正常收尾后 `SessionMarkersPending`、`SteamStartupPending`、`UserStartupPending` 应均为 `False`。若宿主意外退出，先用 `Status` 和原会话记录确认游戏及分身状态。原游戏还在时保留收据。已注销时，可用 `& $rail RestoreSessionMarkers` 重试。新建分身前也会尝试处理旧收据。编号已复用、时间或内容不符时停止并查看 `check.log` 或 `host.log`，不要按编号手动删除。
+
+主桌面下次登录后，`Privacy` 的 `ConsoleStartup` 读取该次资源管理器的 Shell-Core 事件。`RunObserved` 表示常规启动项已被枚举，各应用的运行结果另查。`RunOnceOnly` 表示只看到了单次启动项。`Unknown` 表示事件不完整、资源管理器已重启或无法确定。清理旧分身不会重放本次主桌面的启动命令。
+
+离线测试运行 `node --test tests/session-markers.test.mjs tests/native-profile-guard.test.mjs`。测试用 [RegLoadAppKey](https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-regloadappkeyw) 加载独立临时注册表，无需创建 Windows 子会话。
 
 ## 从预览接入工作流
 

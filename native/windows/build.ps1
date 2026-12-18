@@ -23,7 +23,7 @@ foreach ($target in $targets) {
             ($target -eq 'Host' -and $_.Path -eq $exe) -or
             ($target -eq 'Worker' -and $InspectRunningWorker -and ($_.Path -eq $exe -or -not $_.Path))
         })) {continue}
-    & $compiler /nologo /platform:x64 /optimize+ /target:winexe /codepage:65001 "/out:$exe" $shared $entry @extra
+    & $compiler /nologo /platform:x64 /optimize+ /target:winexe /codepage:65001 /reference:System.Security.dll "/out:$exe" $shared $entry @extra
     if ($LASTEXITCODE -ne 0) { throw "Build failed: $target" }
 }
 Write-Output $dir

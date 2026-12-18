@@ -49,6 +49,8 @@ sealed class Host : Form {
     long epoch, started;
     readonly SteamStartupPause steam = new SteamStartupPause(new WindowsSteamStartup(), Dir, Note);
     readonly UserStartupPause apps = new UserStartupPause(new WindowsUserStartup(), Dir, Note);
+    readonly SessionMarkers markers = new SessionMarkers(Dir,new ExplorerMarkers(),Isolation.LoggedOff,Note);
+    bool logoffRequested;
     string selectedApps;
     bool trial;
     string trialFile;
@@ -58,7 +60,7 @@ sealed class Host : Form {
         finally { if (steam.Active) steam.RestorePending(); }
     }
     int shellPid = -1;
-    long nextShellCheck;
+    long nextShellCheck, nextMarkerCheck;
     string parentSteam;
     bool published;
     ReconnectTarget reconnect;
@@ -120,7 +122,12 @@ sealed class Host : Form {
                 throw new InvalidOperationException("incomplete-trial-set");
         }
         reconnect=target;
-        if (target!=null) CheckReconnect(target);
+        if (target!=null) {
+            CheckReconnect(target);
+            // A host from before marker tracking may have no receipt.
+            // Preserve everything already present in that login.
+            if (!markers.Pending) markers.BeforeConnect();
+        }
         else StartNewChild(pauseSteam);
         if (!trial) ProfileGuard.RequireUnprotected();
         else {
@@ -158,6 +165,9 @@ sealed class Host : Form {
         }
         if (Process.GetProcessesByName("StarRail").Length>0) throw new InvalidOperationException("game-already-open");
         if (apps.Pending) throw new InvalidOperationException("user-startup-recovery-required");
+        if (markers.Pending && !markers.Complete(Isolation.Id))
+            throw new InvalidOperationException("old-marker-session-still-running");
+        markers.BeforeConnect();
         if (pauseSteam || selectedApps!=null) SteamShellEvidence.CheckLog();
         parentSteam=SteamIdentity(Isolation.Id);
         steam.Begin(pauseSteam,parentSteam.Length>0);
@@ -167,6 +177,11 @@ sealed class Host : Form {
     static string SteamIdentity(int session) {
         return String.Join(",",Process.GetProcessesByName("steam").Where(p=>p.SessionId==session)
             .OrderBy(p=>p.Id).Select(p=>p.Id+":"+p.StartTime.ToUniversalTime().Ticks));
+    }
+    void CaptureMarkers(int session,long birth) {
+        markers.Bind(Isolation.Id,session,birth);
+        markers.Capture();
+        nextMarkerCheck=life.ElapsedMilliseconds+1000;
     }
     void TickHost() {
         string commandFile=Path.Combine(Dir,"host.command");
@@ -188,7 +203,11 @@ sealed class Host : Form {
                     Array.Exists(Process.GetProcessesByName("StarRail"),p=>p.SessionId==child)) {
                     Note("close-game-first"); return;
                 }
+                // A marker conflict must not prevent closing the game desktop.
+                try { CaptureMarkers(child,epoch); } catch (Exception e) { Report(e); }
+                Isolation.CheckPair(Isolation.Id,child,epoch);
                 if (!WTSLogoffSession(IntPtr.Zero,child,false)) throw new Win32Exception();
+                logoffRequested=true;
                 Note("end-requested");
                 Finish();return;
             }
@@ -221,8 +240,15 @@ sealed class Host : Form {
             } else if (life.Elapsed.TotalSeconds>120) {
                 Note("connection-timeout");Finish();return;
             }
+            if (child>0) CaptureMarkers(child,epoch);
         } else Isolation.CheckPair(Isolation.Id,child,epoch);
-        if (child<=0 || published) return;
+        if (child<=0) return;
+        // With no startup pause, the binding can be published before
+        // Explorer creates its keys. Cover a subsequent external logoff too.
+        if (markers.WaitingForShell && life.Elapsed.TotalSeconds<600 && life.ElapsedMilliseconds>=nextMarkerCheck) {
+            CaptureMarkers(child,epoch);
+        }
+        if (published) return;
         if (StartupPaused) {
             // Explorer can spend 30 s on each system startup notification.
             // Wait for the same balanced event sequence, never publish or
@@ -265,6 +291,8 @@ sealed class Host : Form {
                 Note("trial-verified count=10");
             }
         }
+        Isolation.CheckPair(Isolation.Id,child,epoch);
+        CaptureMarkers(child,epoch);
         var ready=String.Format("ready parent={0} child={1} epoch={2} pid={3}",Isolation.Id,child,epoch,Isolation.Pid);
         if (reconnect!=null) ready+=" game="+reconnect.Game+" born="+reconnect.Birth;
         Note(ready);
@@ -286,9 +314,14 @@ sealed class Host : Form {
             if (candidate>0 && candidate!=Isolation.Id) {
                 try {
                     long logged=Isolation.Epoch(candidate);
-                    if (logged<started-20000000L || !Isolation.IsOurs(candidate))
+                    if (logged<started-20000000L || !Isolation.IsOurs(candidate) || Isolation.Child()!=candidate ||
+                        (child>0 && logged!=epoch) || Isolation.ConsoleId()==candidate)
                         throw new InvalidOperationException("unverified-failed-child");
+                    try { CaptureMarkers(candidate,logged); } catch (Exception e) { Report(e); }
+                    if (Isolation.Epoch(candidate)!=logged || Isolation.Child()!=candidate)
+                        throw new InvalidOperationException("failed-child-changed");
                     if (!WTSLogoffSession(IntPtr.Zero,candidate,true)) throw new Win32Exception();
+                    logoffRequested=true;
                     Note("unready-child-logged-off");
                 } catch(Win32Exception e) {
                     if (e.NativeErrorCode!=2 || Array.Exists(Process.GetProcesses(),p=>p.SessionId==candidate)) throw;
@@ -299,7 +332,26 @@ sealed class Host : Form {
             }
         }
         try { if(control!=null && control.Connected!=0) control.Disconnect(); } catch(Exception e) {Report(e);}
-        RestoreStartup();
+        try { RestoreStartup(); }
+        finally {
+            if (logoffRequested && !markers.Bound)
+                throw new InvalidOperationException("unverified-marker-owner");
+            if (markers.Bound) {
+                // End is asynchronous. Do not report success on the request
+                // alone. A disconnected game can remain alive for reconnect.
+                var wait=Stopwatch.StartNew();
+                while (!markers.Complete(Isolation.Id)) {
+                    if (wait.ElapsedMilliseconds>=(logoffRequested ? 20000 : 2500)) {
+                        Note("session-markers-deferred");
+                        if (logoffRequested) throw new InvalidOperationException("child-logoff-unconfirmed");
+                        break;
+                    }
+                    Thread.Sleep(150);
+                }
+            }
+        }
+        if (logoffRequested && child>0 && !markers.Bound && !markers.Pending)
+            Note("end-verified child="+child+" epoch="+epoch);
         Note("host-exit");
     }
     [STAThread]
@@ -315,7 +367,7 @@ sealed class Host : Form {
                 !long.TryParse(args[3],out birth) || child<1 || game<1 || birth<1) return 2;
         } else if (fresh && (args.Length==2 || trial)) {
             try { UserStartupPause.SelectApps(args[1]); } catch (InvalidOperationException) { return 2; }
-        } else if (args.Length!=1 || Array.IndexOf(new[]{"check","probe","connect","connect-pause-steam","restore-steam","restore-apps"},args[0])<0) return 2;
+        } else if (args.Length!=1 || Array.IndexOf(new[]{"check","probe","connect","connect-pause-steam","restore-steam","restore-apps","restore-markers"},args[0])<0) return 2;
         // Before the mutex, ownership log, Steam guard and ActiveX login.
         if (ProfileGuard.OpensSession(args[0]) && ProfileGuard.Current && !trial) return ProfileGuard.BlockedExit;
         bool created;
@@ -327,6 +379,11 @@ sealed class Host : Form {
             else if (!reattach && args[0]!="connect" && args[0]!="connect-pause-steam") LogPath=Path.Combine(Dir,"check.log");
             if (args[0]!="reconnect") File.WriteAllText(LogPath,"");
             try {
+                if (args[0]=="restore-markers") {
+                    var pending=new SessionMarkers(Dir,new ExplorerMarkers(),Isolation.LoggedOff,Note);
+                    if (!pending.Complete(Isolation.Id)) throw new InvalidOperationException("marker-session-still-running");
+                    Note("restore-markers recovery-check-complete"); return 0;
+                }
                 if(args[0]=="restore-steam" || args[0]=="restore-apps") {
                     int pendingChild=Isolation.Child();
                     if (pendingChild>0 && Array.Exists(Process.GetProcesses(),p=>p.SessionId==pendingChild))

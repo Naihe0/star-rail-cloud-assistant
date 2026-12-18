@@ -117,6 +117,20 @@ internal static class Isolation {
     internal static bool Disconnected(int id) {
         return ConnectionState(id)==4;
     }
+    // Disconnected is still a live login. Do not treat access denied, a stale
+    // WTS child pointer, or an empty process list alone as proof of logoff.
+    internal static bool LoggedOff(int child) {
+        CheckParent();
+        if (child<=0 || child==Id || child==ConsoleId())
+            throw new InvalidOperationException("invalid-logoff-target");
+        try { ConnectionState(child); return false; }
+        catch (Win32Exception error) {
+            if (error.NativeErrorCode!=2 && error.NativeErrorCode!=7022 && error.NativeErrorCode!=1168) throw;
+        }
+        var processes=Process.GetProcesses();
+        try { return !Array.Exists(processes,p=>p.SessionId==child); }
+        finally { foreach (var process in processes) process.Dispose(); }
+    }
     static int ConnectionState(int id) {
         return Query<int>(id,8,(p,len)=>len>=4 ? Marshal.ReadInt32(p) : -1);
     }
