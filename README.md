@@ -1,24 +1,36 @@
-# Star Rail Cloud Assistant
+# 星轨助手 · Star Rail Cloud Assistant
 
-**[安装 Codex 插件](docs/plugin.md)** · [GitHub 发布页](https://github.com/Naihe0/star-rail-cloud-assistant/releases) · [源码与本地客户端设置](#第一次使用)
+让 Codex 在《云·星穹铁道》里核对每日实训、领取奖励、刷遗器和位面饰品，也能协助挑战差分宇宙和货币战争。支持 Windows 和 macOS，Windows 还可使用本地游戏分身。
 
-Windows 和 Mac 上的 Codex 用户可先安装星轨助手，在新对话里选择插件，说「打开星轨助手面板」或「先核对云星穹铁道的每日实训，不领奖」。v0.9 将 11 类任务、模型、工具、资料库、记录和设置集中在同一面板。首次使用会配置本机视觉环境和模型，Windows 分身、Lumine 2 接口与训练脚本随插件提供。云游戏使用本地 Chrome 扩展和 Node.js 24。
+## 一句话安装
 
-让 Agent 在《云·星穹铁道》里执行每日实训、消耗开拓力、推进差分宇宙和货币战争。Windows 本地客户端还支持连续寻路和剧情交互。脚本在操作前核对画面，操作后用新画面确认结果。也可以只在命令行运行离线回放、查询资料和测试识别逻辑。
+**点击下方代码框右上角的复制按钮，粘贴到本机 Codex 对话里发送。** 无需手动下载或克隆仓库。
 
-[插件下载](https://github.com/Naihe0/star-rail-cloud-assistant/releases/latest) · [可选模型文件](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) · [模型用途与验证结果](docs/models.md) · [寻路回放结果](docs/lumine2-plan.md#当前验收记录)
+```text
+请按 https://github.com/Naihe0/star-rail-cloud-assistant/blob/main/docs/plugin.md 安装并初始化星轨助手插件，报告版本和模型状态。
+```
+
+Codex 会检查本机环境，安装插件并配置适用的视觉模型，最后列出插件版本和每个模型的状态。首次安装需要联网，可能会下载 Python、PyTorch 和模型文件。安装期间不会启动游戏、登录账号或创建定时任务。
+
+**装好后**，在新对话中用 `@` 选择 **星轨助手**，说「打开星轨助手面板」。想试试云游戏时，在 Chrome 登录并打开游戏，授权 Codex 操作该标签页，再说「检查今天的每日实训和开拓力，先不领取」。
+
+[安装要求与故障排查](docs/plugin.md#安装) · [下载 ZIP](https://github.com/Naihe0/star-rail-cloud-assistant/releases/latest) · [模型说明](docs/models.md) · [从源码运行](#从源码运行)
+
+## 选择使用方式
 
 | 使用方式 | 适合的任务 | 准备工作 |
 | --- | --- | --- |
-| [浏览器云游戏](automation/README.md) | 每日、体力、宇宙、活动 | Node.js 24、已登录的标签页、能操作该标签页的 Agent |
-| [Windows 本地分身](native/README.md) | 简中每日、遗器与花萼、冒险和同行任务 | 启用 Windows 子会话，先核对账号保护。启动游戏时由用户处理系统提权提示 |
-| [本地连续寻路](native/TRAVEL.md) | 追踪蓝色或紫色任务标记、靠近交互点 | 在分身上安装界面 YOLO 和视觉环境。默认规则寻路，可选 Lumine 2 |
+| [浏览器云游戏](docs/plugin.md#第一次使用) | 每日、开拓力、宇宙、活动 | 在 Chrome 登录游戏，并允许 Codex 操作该标签页 |
+| [Windows 本地分身](docs/plugin.md#本地分身和实验室) | 简中每日、刷本、冒险和同行任务 | 安装游戏，核对账号保护，启动时由用户确认 Windows 提权 |
+| [本地连续寻路](native/TRAVEL.md) | 追踪蓝色或紫色任务标记、靠近交互点 | 在 Windows 分身中使用，默认按规则寻路，可选装 Lumine 2 |
 
-同一 Windows 用户的分身会共享配置，并可能在登录时启动其他应用。使用前请先检查[主账号保护](native/README.md#保护日常使用的-windows-账号)。在插件“工具 → 应用自启保护”中可选择[动态暂停](native/README.md#当前用户应用自启保护)。新建分身时按当次扫描临时暂停当前用户已开启的自启应用，等待启动队列完成后恢复。全机组件、计划任务与原本关闭的项保持原状。需要完全隔离时请避免在日常账号中新建分身。
+同一 Windows 账号的分身会共享配置，登录时可能启动其他应用。新建前请先检查[主账号保护](native/README.md#保护日常使用的-windows-账号)。插件的「工具 → 应用自启保护」可以在登录期间[临时暂停当前用户的自启应用](native/README.md#当前用户应用自启保护)，启动队列结束后恢复。全机组件、计划任务和原本关闭的项默认保持原状。
 
-## 第一次使用
+<a id="第一次使用"></a>
 
-需要 Node.js 24（含 npm）和 Git。下面的命令可在 PowerShell、macOS 或 Linux 终端运行。
+## 从源码运行
+
+已安装插件的用户可以跳过本节。开发和离线回放需要 Node.js 24（含 npm）和 Git。下面的命令可在 PowerShell、macOS 或 Linux 终端运行。
 
 ```sh
 git clone https://github.com/Naihe0/star-rail-cloud-assistant.git
@@ -40,7 +52,7 @@ node automation/replay.mjs automation/sample-daily.json
 
 ### 可选的 YOLO 视觉辅助
 
-默认安装只用规则，不需要 Python 或独立显卡。在 Windows 准备好 Python 3.12 并完成基础设置后，可在 PowerShell 运行以下命令安装 CPU 环境与三款检测器。
+源码版默认只用规则，不需要 Python 或独立显卡。在 Windows 准备好 Python 3.12 并完成基础设置后，可在 PowerShell 运行以下命令安装 CPU 环境与三款检测器。
 
 ```powershell
 .\vision\setup.ps1 -Cpu -Models
@@ -56,7 +68,9 @@ GPU、Linux、macOS 和手动设置见[安装说明](vision/README.md#首次设�
 
 开启后用[静默整段寻路](native/TRAVEL.md#静默整段寻路)。脚本提供目标、距离和地形线索，模型对动作选项评分，脚本复核后控制行走和转向。每段只返回一次摘要和至多一张压缩图。多层平台、楼梯和路人提示仍可能需要 Agent 接手。原生 Instant 只用于离线对照。
 
-## 让 Agent 开始
+<a id="让-agent-开始"></a>
+
+## 让 Agent 使用源码版
 
 在支持标签页截图、点击和键盘输入的 Agent 中打开这个仓库，在浏览器里登录并打开云游戏。可以直接说 **“操作我已打开的游戏标签页，做今天的每日实训。”** 仓库里的 [AGENTS.md](AGENTS.md) 告诉 Agent 怎样加载本机偏好、调用脚本，以及何时接手。[实机接入示例](automation/README.md)使用 Codex 的 Chrome 标签页。其他宿主可按相同接口提供观察器和标签页驱动。
 
@@ -70,6 +84,8 @@ GPU、Linux、macOS 和手动设置见[安装说明](vision/README.md#首次设�
 | 游戏资料和视觉训练 | 按名称和玩法检索资料。星琼图标检测器用于离线审核。默认使用规则识别。可选配[界面分类器](vision/README.md#辅助识别与回放)复核页面，或启用[差分宇宙目标检测器](vision/README.md#差分宇宙目标检测)辅助导航。 |
 
 识别器以英文游戏界面为基准。新语言、UI 布局、版本或未覆盖的房型由 Agent 核对画面。脚本不会主动打开浏览器、登录或从终端独立代玩。[玩法与版本笔记](docs/playbook.md) · [资料目录](automation/content/README.md) · [视觉训练](vision/README.md)
+
+[可选模型文件](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) · [模型验证结果](docs/models.md) · [寻路回放结果](docs/lumine2-plan.md#当前验收记录)
 
 ## 本地开发
 

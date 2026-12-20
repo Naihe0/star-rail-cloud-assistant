@@ -1,22 +1,57 @@
 # 星轨助手 · Codex 插件
 
-适用于 Windows 和 macOS 的本地 Codex。云游戏需要能截图、点击、按键的 Chrome 工具和本机 Node.js 24。无需游戏密码、API 密钥、独立显卡或 npm 安装。浏览器授权与游戏登录由用户完成。插件使用本机已授权的浏览器工具，不能让云端 Codex 直接访问你的电脑。
+适用于 Windows 和 macOS 上的本机 Codex。复制[首页的一句话](https://github.com/Naihe0/star-rail-cloud-assistant#一句话安装)即可委托安装。使用云游戏时，Codex 需要能在已授权的 Chrome 标签页截图、点击和按键。
 
 ## 安装
 
-[下载安装包](https://github.com/Naihe0/star-rail-cloud-assistant/releases)后完整解压，保留隐藏目录 `.agents`。在解压目录运行 `codex plugin marketplace add .`。也可以跳过下载，在已配置 Codex CLI 和 Git 的电脑上使用以下命令从 GitHub 安装。
+请 Codex 在当前对话完成下面三步，最后报告插件版本和模型状态。保留已有偏好与私有模型。安装无需游戏密码或 API 密钥，不启动游戏或分身，不创建定时任务，不下载可选的 Lumine 2。
+
+### 1. 检查本机环境
+
+检查 `codex plugin --help`、`git --version` 和 `node --version`。需要支持插件的 Codex CLI、Git 和 Node.js 24 或更新版本。优先使用本机或 Codex 自带的工具。缺少依赖时，在当前授权范围内补齐。需要用户处理系统提示时，说明具体操作，完成后接着安装。
+
+### 2. 从 GitHub 安装
+
+先用 `codex plugin marketplace list --json` 检查 `star-rail-tools`。首次安装按顺序执行以下命令。已添加本仓库时先执行第三条，只补做缺失的步骤。若同名市场指向其他来源，保留原配置并向用户说明冲突。
 
 ```sh
-codex plugin marketplace add Naihe0/star-rail-cloud-assistant --ref main
-codex plugin add star-rail@star-rail-tools
+codex plugin marketplace add Naihe0/star-rail-cloud-assistant --ref main --json
+codex plugin add star-rail@star-rail-tools --json
 codex plugin list --marketplace star-rail-tools --json
 ```
 
-本地解压安装时，将第一行换成 `codex plugin marketplace add .`，之后保留该目录。确认 installed 和 enabled 均为 true。首次打开插件运行设置，在新对话中用 @ 选择星轨助手。若插件列表尚未刷新，重新打开桌面应用。插件由本项目的 GitHub 市场分发。
+确认列表里的 `star-rail@star-rail-tools` 来自本仓库，`installed` 和 `enabled` 均为 `true`。记下版本和第二条命令返回的 **`installedPath`**。已有安装也可从已启用的 `star-rail:setup` 技能文件所在目录向上两级定位插件根目录，用 `plugin.json` 核对名称和版本。
+
+### 3. 在同一对话中初始化
+
+以 **`installedPath` 指向的安装目录** 为工作目录运行以下命令。即使当前对话尚未加载插件工具，也可以直接运行。无需克隆仓库或运行源码版的 `setup.mjs`。
+
+```sh
+node cli.mjs init
+node cli.mjs entry
+node cli.mjs models
+```
+
+核对 `entry` 返回的 `configured` 为 `true`、版本与安装记录一致，且 `init` 返回的 `result` 为 `done`。这三项用来确认插件配置和离线自检。再核对 `init` 返回的 `installation.state` 和 `models` 输出。
+
+| 初始化状态 | 如何处理 |
+| --- | --- |
+| `ready` | 逐项核验模型。只有 `enabled: true` 且 `state: verified` 才报已启用。保留用户主动关闭的模型。 |
+| `running` | 已有安装进程。等待它结束，用 `node cli.mjs overview` 检查进度，完成后再核验。 |
+| `partial` | 查看 `installation.errors`，排查网络、磁盘或运行环境。修复后用 `node cli.mjs prepare` 重试，再执行上面的核验。如仍有失败，分别列出可用功能和未完成项。 |
+
+向用户简报插件版本、启用状态，以及界面分类器、通用界面检测、差分宇宙检测和离线星琼检测的状态。自检使用模拟画面，浏览器与游戏连接留到首次使用时验证。
+
+<details>
+<summary>手动从 ZIP 安装</summary>
+
+从[发布页](https://github.com/Naihe0/star-rail-cloud-assistant/releases/latest)下载推荐的插件 ZIP，完整解压并保留隐藏目录 `.agents`。在解压目录将第一条安装命令换成 `codex plugin marketplace add . --json`，核实来源是该目录，其余步骤相同。请保留该目录。
+
+</details>
 
 ## 第一次使用
 
-在新对话选择星轨助手，说 **“打开星轨助手面板，自动配置本机模型”**。无需单独克隆项目、安装 Python 或运行 npm。安装缓存内的 `cli.mjs init` 由设置技能调用。默认面板首次连接也会准备模型。宿主需要能运行 Node.js 24。完成配置后打开已授权的 Chrome 游戏页，或让助手按委托进入。只有游戏在前端运营方服务器可用、浏览器可控制且已登录时才能操作游戏。
+安装完成后，在新对话用 `@` 选择 **星轨助手**，说「打开星轨助手面板」。若插件列表还没刷新，重新打开 Codex。使用云游戏时，在 Chrome 登录并打开游戏，授权 Codex 操作该标签页。
 
 - 第一次可说“检查我今天的实训和普通开拓力，先不领取”。确认后可说“领取免费补给、实训和派遣，最多用 40 普通开拓力刷一次遗器”。
 - 其他示例包括“继续差分宇宙的当前存档”“查看限时活动，优先已有进度的”“查询三月七的资料”。操作剧情或资源时告诉助手范围。自动登录、Windows 提权、验证码和游戏授权保留给用户。插件不会充值、抽卡或用星琼补充体力。
