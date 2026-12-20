@@ -1,0 +1,262 @@
+{
+  "asOf": "2026-12-08",
+  "gameVersion": "4.7",
+  "entries": [
+    {
+      "id": "4997",
+      "kind": "character",
+      "en": "Silver Wolf LV.999",
+      "zh": "银狼LV.999",
+      "fields": {
+        "techniqueName": "This? Absolute Meta!",
+        "toggleSummon": true,
+        "summonInputCost": 0,
+        "normalEnemyDefeatCost": 1,
+        "path": "Elation",
+        "combatType": "Imaginary",
+        "stars": 5
+      }
+    },
+    {
+      "id": "4737",
+      "kind": "character",
+      "en": "Sparxie",
+      "zh": "火花",
+      "fields": {
+        "path": "Elation",
+        "combatType": "Fire",
+        "stars": 5
+      }
+    },
+    {
+      "id": "10192",
+      "kind": "character",
+      "en": "Pearl",
+      "zh": "真珠",
+      "fields": {
+        "path": "Elation",
+        "combatType": "Ice",
+        "stars": 5
+      }
+    },
+    {
+      "id": "10393",
+      "kind": "character",
+      "en": "Aeon ★ Aha",
+      "zh": "星神★阿哈",
+      "fields": {
+        "path": "Elation",
+        "combatType": "Quantum",
+        "stars": 5
+      }
+    },
+    {
+      "id": "9049",
+      "kind": "event",
+      "en": "Collab Product",
+      "zh": "联名产品",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero",
+          "The Human Comedy"
+        ]
+      }
+    },
+    {
+      "id": "9121",
+      "kind": "event",
+      "en": "Pineapple Bread",
+      "zh": "菠萝面包",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero",
+          "The Human Comedy"
+        ]
+      }
+    },
+    {
+      "id": "10001",
+      "kind": "event",
+      "en": "Insights from the Universal Dancer",
+      "zh": "寰宇舞者的启示",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero",
+          "The Human Comedy"
+        ]
+      }
+    },
+    {
+      "id": "10274",
+      "kind": "curio",
+      "en": "Unmelting Snow in Memory",
+      "zh": "记忆中不化的雪",
+      "fields": {
+        "obtainCost": 200,
+        "discardGain": 500,
+        "expansions": [
+          "Arcadian Chronicles"
+        ],
+        "stars": 1
+      }
+    },
+    {
+      "id": "9967",
+      "kind": "curio",
+      "en": "Rubert Empire Mechanical Cogwheel",
+      "zh": "鲁珀特帝国机械齿轮",
+      "fields": {
+        "fragmentsPerDomain": 50,
+        "destructionAbove": 750,
+        "fragmentLoss": "all",
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero",
+          "The Human Comedy"
+        ],
+        "stars": 1
+      }
+    },
+    {
+      "id": "10276",
+      "kind": "curio",
+      "en": "Antique Leather",
+      "zh": "古老真皮",
+      "fields": {
+        "affectedItems": "curios",
+        "loseOnAcquisition": 3,
+        "gainOnDiscard": 6,
+        "expansions": [
+          "Arcadian Chronicles"
+        ],
+        "stars": 1
+      }
+    },
+    {
+      "id": "2702",
+      "kind": "curio",
+      "en": "Self-Consciousness Relaxation",
+      "zh": "自我意识的舒张压",
+      "fields": {
+        "lockedAutoBattle": true,
+        "teamDamagePercent": 30,
+        "teamMaxHpPercent": 30
+      }
+    },
+    {
+      "id": "9928",
+      "kind": "curio",
+      "en": "Sealing Wax of The Hunt",
+      "zh": "巡猎火漆",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero",
+          "The Human Comedy"
+        ],
+        "stars": 1
+      }
+    },
+    {
+      "id": "9405",
+      "kind": "equation",
+      "en": "Comet Handler",
+      "zh": "彗星调教师",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles"
+        ],
+        "stars": 2
+      }
+    },
+    {
+      "id": "9520",
+      "kind": "blessing",
+      "en": "Long Day's Journey into Day",
+      "zh": "《白日漫漫路迢迢》",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero"
+        ],
+        "path": "Elation",
+        "stars": 2
+      }
+    },
+    {
+      "id": "9485",
+      "kind": "blessing",
+      "en": "Arrows Leap Like Meteors",
+      "zh": "激箭流星远",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero"
+        ],
+        "path": "Hunt",
+        "stars": 2
+      }
+    },
+    {
+      "id": "9575",
+      "kind": "blessing",
+      "en": "Serene Storm",
+      "zh": "宁静风暴",
+      "fields": {
+        "expansions": [
+          "Arcadian Chronicles",
+          "Protean Hero"
+        ],
+        "path": "Harmony",
+        "stars": 1
+      }
+    },
+    {
+      "id": "8455",
+      "kind": "tutorial",
+      "en": "Divergent Universe: Mask",
+      "zh": "差分宇宙•面具",
+      "fields": {
+        "wishpowerDependsOnMask": true,
+        "gainMiracleOnLevelUp": true,
+        "grandMiracleEveryLevels": 4
+      }
+    },
+    {
+      "id": "8457",
+      "kind": "tutorial",
+      "en": "Divergent Universe: Random Waypoint and Fixed Waypoint",
+      "zh": "差分宇宙•随机站点和固定站点",
+      "fields": {
+        "fixedDestinations": [
+          "boss",
+          "conversion",
+          "respite"
+        ]
+      }
+    },
+    {
+      "id": "8458",
+      "kind": "tutorial",
+      "en": "Divergent Universe: Shuffle",
+      "zh": "差分宇宙•洗牌",
+      "fields": {
+        "discardAllOfferedAfterChoosing": true,
+        "refillFromDiscardsWhenEmpty": true
+      }
+    },
+    {
+      "id": "8459",
+      "kind": "tutorial",
+      "en": "Divergent Universe: Domain Level",
+      "zh": "差分宇宙•区域等级",
+      "fields": {
+        "mostDomainsCanLevelUp": true,
+        "levelUpEnhancesContents": true
+      }
+    }
+  ]
+}

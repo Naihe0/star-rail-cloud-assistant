@@ -1,0 +1,10 @@
+{
+  "browserProfile": null,
+  "timeZone": null,
+  "preferredStageKinds": [],
+  "captureTraining": false,
+  "screenAssist": false,
+  "uiObjectAssist": false,
+  "duObjectAssist": false,
+  "duStrategyMode": "hybrid"
+}

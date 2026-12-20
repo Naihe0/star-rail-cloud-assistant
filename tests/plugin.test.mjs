@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { spawnSync } from 'node:child_process'
+import { connect, compressViewport, preview, version } from '../plugins/star-rail/cloud.mjs'
+import { getPreferences, setKinds, setup } from '../plugins/star-rail/lib/settings.mjs'
+import { check } from '../plugins/star-rail/lib/check.mjs'
+
+const homeFor = async t => {
+  const home = await mkdtemp(join(tmpdir(),'rail plugin 星 '))
+  t.after(()=>rm(home,{recursive:true,force:true}))
+  return home
+}
+const root = new URL('../plugins/star-rail/',import.meta.url)
+test('marketplace points to a portable package, onboarding and skill links',async()=>{
+  const catalog=JSON.parse(await readFile(new URL('../.agents/plugins/marketplace.json',import.meta.url)))
+  const manifest=JSON.parse(await readFile(new URL('plugin.json',root)))
+  assert.equal(catalog.plugins[0].name,manifest.name)
+  assert.equal(catalog.plugins[0].source.path,'./plugins/star-rail')
+  assert.equal(await version(),manifest.version)
+  assert.ok((await readFile(new URL(manifest.extensions['com.openai'].onboardingSkill,root),'utf8')).includes('name: setup'))
+  for(const skill of await readdir(new URL('skills/',root))) {
+    const url=new URL('skills/'+skill+'/SKILL.md',root)
+    const body=await readFile(url,'utf8')
+    assert.ok(body.startsWith('---\nname: '+skill+'\n'))
+    for(const [,path] of body.matchAll(/\]\(([^)]+)\)/g)){
+      assert.ok(new URL(path,url).href.startsWith(root.href))
+      assert.ok((await readFile(new URL(path,url))).length)
+    }
+  }
+})
+test('installation outside a checkout, dry check, and durable personal settings',async t=>{
+  const home=await homeFor(t)
+  const first=await check(home)
+  assert.equal(first.configured,false)
+  assert.equal(first.browser,'not-tested')
+  assert.equal(first.result,'done')
+  assert.deepEqual(await readdir(home),[])
+  const run=(...args)=>spawnSync(process.execPath,[fileURLToPath(new URL('cli.mjs',root)),...args],
+    {cwd:home,env:{...process.env,STAR_RAIL_ASSISTANT_HOME:home},encoding:'utf8'})
+  assert.equal(run('init').status,0)
+  assert.equal(run('prefer','relic','ornament').status,0)
+  assert.deepEqual((await setup(home)).preferredStageKinds,['relic','ornament'])
+  assert.equal(JSON.parse(run('entry').stdout).entry,new URL('cloud.mjs',root).href)
+  await assert.rejects(()=>setKinds(['relic','relic'],home))
+  await assert.rejects(()=>setKinds(['refill'],home))
+  await writeFile(join(home,'profile.json'),'{bad')
+  await assert.rejects(()=>getPreferences(home))
+  await assert.rejects(()=>setup(home))
+  assert.equal(await readFile(join(home,'profile.json'),'utf8'),'{bad')
+})
+test('the installed engine performs JPEG capture and never promotes a blank or unverified view',async t=>{
+  const home=await homeFor(t)
+  const jpeg=await compressViewport({width:1120,height:630,data:new Uint8Array(1120*630*4).fill(64)})
+  let state='verified-example',calls=0
+  const tab={click(){assert.fail()},getAXState(){return state},getScreenshot(){return jpeg}}
+  const {game,observe,close}=await connect(tab,{home,verify:ax=>{
+    calls++
+    return ax==='verified-example'?{auth:'ready',blocker:'none',sessionId:'test',cycleId:'test-cycle',screenVerified:true}:{auth:'unknown'}
+  }})
+  const p=await preview(tab)
+  assert.equal(p.width,1120)
+  const scan=()=>game.scan({observe,sessionId:'test',cycleId:'test-cycle',maxFrames:1,scope:'daily'})
+  assert.equal((await scan()).view.kind,'unknown')
+  state='other'
+  assert.equal((await scan()).mode,'agent')
+  state='登录失效'
+  assert.equal((await scan()).mode,'stop')
+  state='verified-example'
+  assert.equal((await scan()).mode,'stop')
+  assert.equal(calls,2)
+  await close()
+})

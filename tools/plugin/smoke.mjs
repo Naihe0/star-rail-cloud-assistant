@@ -1,0 +1,74 @@
+// Manual integration test. No ChatGPT account, model calls, browser, or personal config.
+import { spawn, spawnSync } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { dirname, join, resolve } from 'node:path'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { strict as assert } from 'node:assert'
+import { fileURLToPath } from 'node:url'
+
+const source=process.argv[2]?resolve(process.argv[2]):fileURLToPath(new URL('../../',import.meta.url))
+const version=JSON.parse(readFileSync(join(source,'plugins/star-rail/plugin.json'),'utf8')).version
+const tmp=mkdtempSync(join(tmpdir(),'star-rail-test-'))
+const cwd=join(tmp,'empty')
+const allowed=new Set(['PATH','SYSTEMROOT','WINDIR','SYSTEMDRIVE','COMSPEC','PATHEXT','TEMP','TMP','PROGRAMFILES','PROGRAMFILES(X86)','PROGRAMDATA','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS'])
+const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>allowed.has(k.toUpperCase())))
+for (const k of ['CODEX_HOME','HOME','USERPROFILE','APPDATA','LOCALAPPDATA','XDG_CONFIG_HOME','XDG_CACHE_HOME','STAR_RAIL_ASSISTANT_HOME']) {
+  env[k]=join(tmp,k)
+  mkdirSync(env[k])
+}
+mkdirSync(cwd)
+const options={cwd,env,windowsHide:true}
+const codex=process.platform==='win32'?'codex.exe':'codex'
+function run(file,...args){
+  const out=spawnSync(file,args,{...options,encoding:'utf8',timeout:30000})
+  if (out.status!==0)throw out.error??Error(out.stderr.slice(0,500))
+  return JSON.parse(out.stdout)
+}
+async function listSkills(){
+  const child=spawn(codex,['app-server','--stdio'],options)
+  const lines=createInterface({input:child.stdout})
+  const send=msg=>child.stdin.write(JSON.stringify(msg)+'\n')
+  child.stderr.resume()
+  const timeout=setTimeout(()=>child.kill(),25000)
+  try {
+    send({id:1,method:'initialize',params:{clientInfo:{name:'rail_smoke',title:'Plugin check',version},capabilities:{}}})
+    for await (const line of lines){
+      const msg=JSON.parse(line)
+      if(msg.error)throw Error(msg.error.message)
+      if(msg.id===1){
+        send({method:'initialized'})
+        send({id:2,method:'skills/list',params:{cwds:[cwd],forceReload:true}})
+      }
+      if(msg.id===2)return msg.result.data[0].skills.filter(s=>s.enabled&&s.name.startsWith('star-rail:'))
+    }
+    throw Error('skills/list did not return')
+  } finally {
+    clearTimeout(timeout)
+    child.stdin.end()
+    await new Promise(done=>{
+      if(child.exitCode!==null||child.signalCode!==null)return done()
+      const grace=setTimeout(()=>child.kill(),3000)
+      child.once('close',()=>{clearTimeout(grace);done()})
+    })
+  }
+}
+try {
+  const market=run(codex,'plugin','marketplace','add',source,'--json')
+  assert.equal(market.marketplaceName,'star-rail-tools')
+  const installed=run(codex,'plugin','add','star-rail@star-rail-tools','--json')
+  assert.equal(installed.version,version)
+  const skills=await listSkills()
+  for(const name of ['daily','quests','setup','universe']){
+    const skill=skills.find(s=>s.name==='star-rail:'+name)
+    assert.ok(skill?.path.includes('cache')&&skill.path.includes(tmp),name+' missing from test cache')
+  }
+  const cli=join(dirname(skills[0].path),'..','..','cli.mjs')
+  const check=run(process.execPath,cli,'init')
+  assert.equal(check.result,'done')
+  assert.equal(check.version,version)
+  assert.equal(check.dataHome,env.STAR_RAIL_ASSISTANT_HOME)
+  console.log(JSON.stringify({version,skills:skills.map(s=>s.name),jpeg:check.jpeg,offline:check.result}))
+} finally {
+  rmSync(tmp,{recursive:true,force:true,maxRetries:3})
+}

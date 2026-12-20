@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "star-rail",
+  "version": "0.5.0",
+  "description": "在已授权的 Chrome 云游戏标签核对每日实训、收取免费奖励，按本次预算使用普通开拓力。支持差分宇宙和货币战争辅助。",
+  "author": { "name": "Naihe0" },
+  "repository": "https://github.com/Naihe0/star-rail-cloud-assistant",
+  "license": "MIT",
+  "keywords": ["star-rail", "星穹铁道", "每日实训"],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/setup/SKILL.md",
+      "interface": {
+        "displayName": "星轨助手",
+        "developerName": "Naihe0",
+        "shortDescription": "云·星穹铁道每日实训、开拓力和玩法辅助",
+        "longDescription": "本机执行的非官方助手。在你指定的浏览器标签中核对画面，按授权范围完成任务并报告实际回执。需要本地 Codex、Node.js 24 及 Chrome 浏览器控制权限。",
+        "websiteURL": "https://github.com/Naihe0/star-rail-cloud-assistant",
+        "category": "Productivity",
+        "capabilities": ["Read", "Write"],
+        "brandColor": "#3947A5",
+        "defaultPrompt": [
+          "只核对云星穹铁道今天的活跃度、奖励和普通开拓力。",
+          "完成每日实训至 500，领取当日免费奖励。",
+          "刷一次已确认的遗器或位面饰品，最多用 40 普通开拓力。"
+        ]
+      }
+    }
+  }
+}

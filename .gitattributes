@@ -3,3 +3,5 @@
 *.py text eol=lf
 *.json text eol=lf
 *.md text eol=lf
+/plugins/star-rail/runtime/*.mjs linguist-generated=true
+/plugins/star-rail/runtime/NOTICE.txt text eol=lf

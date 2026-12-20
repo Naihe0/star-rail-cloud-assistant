@@ -1,0 +1,12 @@
+{
+  "name": "star-rail-tools",
+  "interface": { "displayName": "Star Rail Cloud Assistant" },
+  "plugins": [
+    {
+      "name": "star-rail",
+      "source": { "source": "local", "path": "./plugins/star-rail" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "intent": {
+    "flow": "daily", "sessionId": "sample", "cycleId": "demo-cycle",
+    "plan": { "drainAfterCap": true }
+  },
+  "expected": ["daily.claimTier", "daily.dismissReward"],
+  "expectedResult": "done",
+  "frames": [
+    {
+      "flow": "daily", "screen": "daily.training",
+      "observation": {"sequence": 1, "capturedAt": 1000, "sessionId": "sample", "cycleId": "demo-cycle", "auth": "ready", "screenVerified": true, "blocker": "none", "stateKey": "five-tiers-available"},
+      "daily": {
+        "visibleActions": ["daily.claimTier"],
+        "training": {"activity": 500, "tiers": ["claimable", "claimable", "claimable", "claimable", "claimable"]}
+      }
+    },
+    {
+      "flow": "daily", "screen": "daily.reward",
+      "observation": {"sequence": 2, "capturedAt": 2000, "sessionId": "sample", "cycleId": "demo-cycle", "auth": "ready", "screenVerified": true, "blocker": "none", "stateKey": "five-tier-receipt"},
+      "daily": {"visibleActions": ["daily.dismissReward"], "rewardSource": "activityTier", "itemsVerified": true}
+    },
+    {
+      "flow": "daily", "screen": "daily.training",
+      "observation": {"sequence": 3, "capturedAt": 3000, "sessionId": "sample", "cycleId": "demo-cycle", "auth": "ready", "screenVerified": true, "blocker": "none", "stateKey": "five-tiers-claimed"},
+      "daily": {
+        "training": {"activity": 500, "tiers": ["claimed", "claimed", "claimed", "claimed", "claimed"]},
+        "supplyStatus": "claimed", "ordinaryPower": 0
+      }
+    }
+  ]
+}
