@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
-import { connect, compressViewport, preview, version } from '../plugins/star-rail/cloud.mjs'
+import { checkStorage, connect, compressViewport, preview, version } from '../plugins/star-rail/cloud.mjs'
 import { getPreferences, setKinds, setup } from '../plugins/star-rail/lib/settings.mjs'
 import { check } from '../plugins/star-rail/lib/check.mjs'
 
@@ -15,6 +15,45 @@ const homeFor = async t => {
   return home
 }
 const root = new URL('../plugins/star-rail/',import.meta.url)
+test('workspace mode uses the same private folder in the CLI and Chrome while preserving device history',async t=>{
+  const base=await homeFor(t)
+  const normal=join(base,'default')
+  const dir=join(base,'.local','plugin-state')
+  const run=(...args)=>{
+    const r=spawnSync(process.execPath,[fileURLToPath(new URL('cli.mjs',root)),...args],{
+      cwd:base,env:{...process.env,STAR_RAIL_ASSISTANT_HOME:normal},encoding:'utf8'})
+    assert.equal(r.status,0,r.stderr)
+    return JSON.parse(r.stdout)
+  }
+  assert.equal(run('--workspace','status').job,null)
+  assert.deepEqual(await readdir(base),[])
+  assert.deepEqual(await checkStorage(dir),{writable:true,status:'ready'})
+  assert.deepEqual(await readdir(dir),[])
+  await assert.rejects(()=>checkStorage('relative'))
+  const reserved=join(base,'file')
+  await writeFile(reserved,'original')
+  assert.equal((await checkStorage(reserved)).writable,false)
+  assert.equal(await readFile(reserved,'utf8'),'original')
+  run('--workspace','init')
+  const {home,storage}=run('--workspace','entry')
+  assert.equal(storage,'workspace')
+  assert.equal(home,dir)
+  assert.equal(await readFile(join(dir,'.gitignore'),'utf8'),'*\n')
+  const {job}=run('--workspace','plan','inspect')
+  const jpeg=await compressViewport({width:320,height:180,data:new Uint8Array(320*180*4).fill(62)})
+  const tab={getAXState(){return 'mock'},getScreenshot(){return jpeg},click(){assert.fail()}}
+  const session=await connect(tab,{home,jobId:job.id,verify:state=>state==='mock'?{
+    auth:'ready',blocker:'none',screenVerified:true,sessionId:'test',cycleId:'today'}:null})
+  try{
+    assert.equal((await session.job.status()).next,'verify-frame')
+    await session.observe()
+    assert.equal((await session.job.status()).next,'ready')
+    assert.equal(run('--workspace','status').job.id,job.id)
+    assert.equal(run('status').job,null)
+    await session.job.finish()
+  }finally{await session.close()}
+  assert.equal(run('--workspace','status').job.status,'finished')
+})
 test('marketplace points to a portable package, onboarding and skill links',async()=>{
   const catalog=JSON.parse(await readFile(new URL('../.agents/plugins/marketplace.json',import.meta.url)))
   const manifest=JSON.parse(await readFile(new URL('plugin.json',root)))

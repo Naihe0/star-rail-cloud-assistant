@@ -89,6 +89,23 @@ test('pause between review and click invalidates the Chrome binding after a resu
   assert.deepEqual(clicks,[])
 })
 
+test('Windows and Mac cold connection can check job.status before the first verified frame',async t=>{
+  const {rail,state,clicks}=await mock(t,{managed:true})
+  const first=await rail.job.status()
+  assert.equal(first.status,'queued')
+  assert.equal(first.bound,false)
+  assert.equal(first.next,'verify-frame')
+  assert.equal(first.pending,null)
+  state.ax='game'
+  await rail.observe()
+  const bound=await rail.job.status()
+  assert.equal(bound.id,first.id)
+  assert.equal(bound.bound,true)
+  assert.equal(bound.status,'running')
+  assert.equal(bound.next,'ready')
+  assert.deepEqual(clicks,[])
+})
+
 test('managed cloud connector records a single quoted batch and verified settlement',async t=>{
   const {batch,home,jobId,clicks,rail}=await mock(t,{managed:true})
   assert.equal(rail.game.start,undefined)

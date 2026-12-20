@@ -5,6 +5,7 @@ import { stageBatch } from './lib/stage.mjs'
 import { jobDriver } from './lib/jobs.mjs'
 import { modelOptions } from './lib/models.mjs'
 export { version, decodeTrainingJpeg, resizeViewport, compressViewport }
+export { checkStorage } from './lib/settings.mjs'
 export { reviewJpeg } from './runtime/engine.mjs'
 
 export async function preview(tab, width=960) {
@@ -90,7 +91,7 @@ export async function connect(tab,{verify,home,captureTraining=false,jobId}={}) 
       return engine.runBattleResume({...options,observe})
     }),
   }):engine
-  const job=driver?Object.freeze({status:()=>driver.guard(),progress:driver.progress,
+  const job=driver?Object.freeze({status:driver.status,progress:driver.progress,
     settle:driver.settle,finish:driver.finish}):undefined
   return {game,observe,close,batch,job,version:await version()}
 }

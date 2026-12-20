@@ -7,7 +7,11 @@
 ```js
 const first = await rail.preview(tab)
 await nodeRepl.emitImage(first.jpeg)
+// 在定义 verify 前核对账号别名和周期，避免闭包读取到尚未赋值的变量。
 const {game,observe,close,batch,job,version} = await rail.connect(tab,{verify,jobId})
+const firstFrame = await observe({preferredWidth:1200})
+const binding = await job?.status()
+// 日常任务须确认 binding.bound 为 true，且 firstFrame.observation 已核实。
 let afterInputAt = Date.now() - 1
 const inspectPage = (scope,expect)=>game.scan({sessionId,cycleId,observe,scope,expect,afterInputAt})
 ```

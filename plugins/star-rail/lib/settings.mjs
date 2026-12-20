@@ -1,5 +1,5 @@
 import { homedir, platform } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, isAbsolute } from 'node:path'
 import { mkdir, readFile, writeFile, rename, unlink } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { readProfile } from '../runtime/engine.mjs'
@@ -28,6 +28,32 @@ export async function atomicJSON(path, value) {
   await writeFile(tmp, JSON.stringify(value,null,2)+'\n', { flag:'wx', mode:0o600 })
   try { await rename(tmp,path) }
   finally { await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e}) }
+}
+
+// Probe from the browser's own runtime. A successfully installed CLI or MCP
+// service can have different write access from the tab-bound environment.
+export async function checkStorage(home=dataHome()) {
+  if(typeof home!=='string'||!isAbsolute(home))throw Error('absolute-home-required')
+  const probe=join(home,'.probe-'+randomUUID())
+  let written=false
+  try {
+    await mkdir(home,{recursive:true,mode:0o700})
+    await writeFile(probe,'1',{flag:'wx',mode:0o600})
+    written=true
+    await unlink(probe)
+    return {status:'ready',writable:true}
+  }catch(e){
+    if(written)await unlink(probe).catch(()=>{})
+    const denied=['EACCES','EPERM','EROFS'].includes(e.code)||/sandbox|permission denied|not permitted/i.test(e.message)
+    return {status:denied?'restricted':'unavailable',writable:false}
+  }
+}
+
+export async function setupWorkspace(home) {
+  await mkdir(home,{recursive:true,mode:0o700})
+  try{await writeFile(join(home,'.gitignore'),'*\n',{flag:'wx',mode:0o600})}
+  catch(e){if(e.code!=='EEXIST')throw e}
+  return setup(home)
 }
 
 export async function setup(home=dataHome()) {

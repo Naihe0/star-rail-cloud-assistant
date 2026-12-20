@@ -37,7 +37,15 @@ codex plugin list --marketplace star-rail-tools --json
 
 在本机新对话里可以说“查询上一次用了多少体力”“暂停这台电脑上的日常”或“核对后接着做”。插件的本机 MCP 服务通过标准输入输出提供 rail_status、rail_history、rail_plan 和 rail_control。运行记录只保留最近 50 个任务。任务编号仅用于本机记录，Windows 和 Mac 不会互相同步。同一账号请逐台运行。
 
-暂停会拦住该任务后续的插件输入，已发送到游戏的操作仍可能完成。恢复操作只会重新排队，需由当前对话核对同一账号与游戏周期再绑定。终止后不能恢复。尚未确认的副本消耗会单独列出。关掉对话不会手动替你退出正在计时的云游戏。
+暂停会拦住该任务后续的插件输入，已发送到游戏的操作仍可能完成。恢复操作只会重新排队，需由当前对话核对同一账号与游戏周期再绑定。终止后不能恢复。尚未确认的副本消耗会单独列出。关掉对话不会自动退出正在计时的云游戏。
+
+从 0.8.1 起，连接建立后可以立即查询 `job.status()`。首次核验前显示 `queued` 和 `verify-frame`。只有通过角色与周期核验且由本连接持有的任务会显示 `bound: true`。另一个对话运行中的任务会显示 `in-use`。
+
+### 只能写入项目目录时
+
+部分 macOS 环境允许本机 MCP 写入用户目录，同时将 Chrome 工具限制在当前项目内。插件的 daily 技能会先用 `rail.checkStorage()` 验证。若发现写入限制，可以告诉 Codex “用当前项目模式继续”。无需修改系统权限。此模式使用当前工作目录的 `.local/plugin-state`，初始化会添加该目录自己的 Git 忽略文件。执行时保持工作目录不变。
+
+项目中的记录使用 `node <插件路径>/cli.mjs --workspace status`、`--workspace history`、`--workspace control` 和 `--workspace panel` 等命令查看或控制。浏览器绑定会使用 `--workspace entry` 返回的 home。默认面板与项目面板数据各自独立。每个目录同一时间只允许一个任务。切勿在两个目录同时操作同一账号或重复登记已执行的预算。
 
 若对话里没有发现 MCP 工具，重开本地对话核对 Node.js 是否在 PATH 中。也能使用插件目录下的 `node cli.mjs status` 与 `node cli.mjs history` 检查同一份记录。
 

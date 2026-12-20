@@ -104,12 +104,22 @@ export async function controlJob(id,action,home=dataHome()){
 export function jobDriver(id,home=dataHome()){
   protect(validId(id),'invalid-job-id')
   const owner=randomUUID()
-  let identity,closed=false
+  let identity,closed=false,verified=false
   const identify=(sessionId,cycleId)=>{
     protect([sessionId,cycleId].every(v=>typeof v==='string'&&v.trim()&&v.length<180),'unverified-identity')
     return digest(id,sessionId,cycleId)
   }
-  const assertOwner=j=>protect(!closed&&identity&&j.identity===identity&&j.status==='running'&&j.owner===owner,'job-inactive')
+  const owns=j=>!closed&&!!identity&&j.identity===identity&&j.status==='running'&&j.owner===owner
+  const assertOwner=j=>protect(owns(j),'job-inactive')
+  // A status query is observational. Only verify() can claim a queued job.
+  // Distinguish this connection from another conversation's running job.
+  async function status(){
+    const j=target(await load(home),id)
+    const bound=owns(j)
+    const next=bound?(verified?'ready':'verify-frame'):closed||completed.has(j.status)?'closed':
+      j.status==='paused'?'paused':identity?'reconnect':j.status==='queued'?'verify-frame':'in-use'
+    return {...summary(j),bound,next}
+  }
   const update=fn=>change(home,state=>{
     const j=target(state,id)
     assertOwner(j)
@@ -118,6 +128,7 @@ export function jobDriver(id,home=dataHome()){
     return summary(j)
   })
   async function verify(evidence){
+    verified=false
     const {sessionId,cycleId,auth,blocker,screenVerified}=evidence??{}
     if(['expired','captcha','remoteLogin'].includes(auth)){
       await change(home,state=>{
@@ -134,6 +145,7 @@ export function jobDriver(id,home=dataHome()){
     if(identity){
       assertOwner(target(await load(home),id))
       protect(key===identity,'identity-changed')
+      verified=true
       return
     }
     await change(home,state=>{
@@ -143,17 +155,19 @@ export function jobDriver(id,home=dataHome()){
       j.identity=key;j.owner=owner;j.status='running';j.updated=Date.now()
     })
     identity=key
+    verified=true
   }
   async function guard(permission='read'){
     const j=target(await load(home),id)
     assertOwner(j)
+    protect(verified,'verify-frame')
     if(permission==='claims')protect(j.goal==='daily'&&!j.pending,'claims-not-allowed')
     else if(permission==='stage')protect(j.budget>0&&j.goal!=='inspect'&&j.pending,'stage-not-reserved')
     else protect(permission==='read','input-not-allowed')
     return summary(j)
   }
   async function reserve({phase,stageId,kind,cost,runs,sessionId,cycleId,batchId}){
-    protect(identity===identify(sessionId,cycleId)&&validId(batchId),'batch-identity')
+    protect(verified&&identity===identify(sessionId,cycleId)&&validId(batchId),'batch-identity')
     const key=digest(id,batchId,stageId,kind,runs,cost)
     return update(j=>{
       protect(j.kinds.includes(kind)&&j.goal!=='inspect'&&count(runs)&&runs>0&&cost===runs*(kind==='calyx'?10:40),'stage-not-allowed')
@@ -203,5 +217,5 @@ export function jobDriver(id,home=dataHome()){
     })
     closed=true
   }
-  return {verify,guard,reserve,settle,progress,receipt,finish,detach}
+  return {verify,status,guard,reserve,settle,progress,receipt,finish,detach}
 }

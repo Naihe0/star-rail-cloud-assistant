@@ -16,6 +16,36 @@ const homeFor=async t=>{
 const plan={goal:'daily',budget:40,kinds:['relic','ornament']}
 const evidence={auth:'ready',blocker:'none',screenVerified:true,sessionId:'local-nickname',cycleId:'test-cycle'}
 const batch={...evidence,batchId:randomUUID(),phase:'setup',stageId:'secret-stage',runs:1,cost:40,kind:'relic'}
+test('early status never claims a queued job or confuses its owner with another chat',async t=>{
+  const home=await homeFor(t)
+  const planState=await planJob(plan,home)
+  const {id}=planState
+  const first=jobDriver(id,home),second=jobDriver(id,home)
+  assert.deepEqual(await first.status(),{...planState,bound:false,next:'verify-frame'})
+  await first.verify({...evidence,screenVerified:false})
+  assert.deepEqual(await first.status(),{...planState,bound:false,next:'verify-frame'})
+  await assert.rejects(()=>first.guard('claims'))
+  await assert.rejects(()=>first.reserve(batch))
+  await second.verify(evidence)
+  assert.equal((await first.status()).next,'in-use')
+  assert.equal((await first.status()).bound,false)
+  assert.equal((await second.status()).next,'ready')
+  await second.verify({...evidence,blocker:'unknown'})
+  assert.equal((await second.status()).next,'verify-frame')
+  await assert.rejects(()=>second.guard('claims'),/verify-frame/)
+  await assert.rejects(()=>second.reserve(batch))
+  await second.verify(evidence)
+  assert.equal((await second.status()).next,'ready')
+  await controlJob(id,'pause',home)
+  assert.equal((await second.status()).next,'paused')
+  await controlJob(id,'resume',home)
+  assert.equal((await second.status()).next,'reconnect')
+  await first.verify(evidence)
+  assert.equal((await first.status()).bound,true)
+  await first.finish()
+  assert.equal((await first.status()).next,'closed')
+  assert.equal((await second.status()).next,'closed')
+})
 test('one active plan and one bound controller across competing processes',async t=>{
   const home=await homeFor(t)
   const attempts=await Promise.allSettled(Array.from({length:5},()=>planJob(plan,home)))

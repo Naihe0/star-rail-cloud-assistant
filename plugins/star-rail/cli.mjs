@@ -1,13 +1,20 @@
 #!/usr/bin/env node
 import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { check } from './lib/check.mjs'
-import { setup, setKinds, getPreferences, version, dataHome } from './lib/settings.mjs'
+import { setup, setupWorkspace, setKinds, getPreferences, version, dataHome } from './lib/settings.mjs'
 import { callTool } from './lib/tools.mjs'
 import { fetchPack,importScreen,models,selectModel } from './lib/models.mjs'
 
-async function run([command='check',...args]) {
+async function run(argv) {
+  const workspace=argv[0]==='--workspace'
+  if(workspace)process.env.STAR_RAIL_ASSISTANT_HOME=resolve('.local','plugin-state')
+  const [command='check',...args]=workspace?argv.slice(1):argv
   if(Number(process.versions.node.split('.')[0])<24)throw Error('请使用 Node.js 24 或更新版本。')
   if (!['prefer','plan','control','history','status','model','install-model','import-screen'].includes(command)&&args.length)throw Error('unexpected-argument')
+  if(workspace&&['init','plan','prefer','panel','control','model','import-screen'].includes(command)){
+    await setupWorkspace(dataHome())
+  }
   switch(command) {
     case 'panel': {
       const {localPanel}=await import('./lib/panel.mjs')
@@ -32,7 +39,7 @@ async function run([command='check',...args]) {
     case 'entry': {
       const path = new URL('./cloud.mjs',import.meta.url)
       const {configured}=await getPreferences()
-      return {version:await version(),configured,entry:path.href,
+      return {version:await version(),configured,entry:path.href,...(workspace?{home:dataHome(),storage:'workspace'}:{}),
         statement:'const rail = await import('+JSON.stringify(path.href)+')'}
     }
     case 'where': return {plugin:fileURLToPath(new URL('./',import.meta.url)),dataHome:dataHome()}

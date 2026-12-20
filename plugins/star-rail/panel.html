@@ -310,7 +310,7 @@ async function start(){
     }
     if(msg.method==='ui/resource-teardown')post({id:msg.id,result:{}})
   })
-  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.8.0'},appCapabilities:{}})
+  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.8.1'},appCapabilities:{}})
   hostReady=true
   canSend=!!hello?.hostCapabilities?.message
   post({method:'ui/notifications/initialized',params:{}})
