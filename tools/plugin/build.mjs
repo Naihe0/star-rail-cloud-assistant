@@ -48,6 +48,10 @@ for (const name of ['gameplay-rules.json', 'wiki.json']) {
 for (const name of ['config/profile.example.json', 'automation/sample-daily.json']) {
   await save('runtime/'+name, await read(name))
 }
+// Optional host workers are imported only when enabled. The browser-only
+// path must not require child_process or a Python interpreter.
+await save('runtime/vision/du-detector.mjs',await read('vision/du-detector.mjs'))
+await save('runtime/vision/requirements.txt',await read('vision/requirements.txt'))
 await save('LICENSE', await read('LICENSE'))
 const notices = ['Bundled and transformed from jpeg-js 0.4.4. See ../Apache-2.0.txt.',await read(jpeg+'LICENSE')]
 for(const file of ['encoder','decoder']){

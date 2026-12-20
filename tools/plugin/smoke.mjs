@@ -49,7 +49,7 @@ async function listSkills(){
         const servers=msg.result.data
         const rail=servers.find(s=>Object.hasOwn(s.tools??{},'rail_status'))
         if(!rail)throw Error('Missing MCP tools '+JSON.stringify(servers.map(s=>[s.name,Object.keys(s.tools??{}).slice(0,2)])))
-        for(const tool of ['rail_status','rail_plan','rail_control','rail_history'])assert.ok(rail.tools[tool],tool)
+        for(const tool of ['rail_status','rail_plan','rail_control','rail_history','rail_panel','rail_overview','rail_preferences','rail_set_model'])assert.ok(rail.tools[tool],tool)
         console.log(JSON.stringify({server:rail.name,tools:Object.keys(rail.tools)}))
         return skills
       }

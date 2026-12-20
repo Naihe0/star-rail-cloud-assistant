@@ -1,0 +1,31 @@
+{
+  "ui": {
+    "run": "ui-pack-v1",
+    "sha256": "8deeb0b4f7c87b6aa82744dea36cb361bd0086da2c3be9ccd56e7242b52e3d1b",
+    "size": 896,
+    "names": [
+      "reserve_counter",
+      "power_counter",
+      "action_pill",
+      "mission_tracker",
+      "objective_marker",
+      "interaction_prompt",
+      "notice_dot",
+      "modal_dialog",
+      "power_quote",
+      "run_selector",
+      "reward_overlay"
+    ]
+  },
+  "du": {
+    "run": "release-v0-3-0",
+    "sha256": "23265645c6fec991f7b4230122501d90f5b2c2045b1bf4d8dae9a0483d9d5f06",
+    "size": 832,
+    "names": [
+      "door",
+      "enemy",
+      "chest",
+      "entity"
+    ]
+  }
+}

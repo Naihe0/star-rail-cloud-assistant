@@ -2,7 +2,8 @@
 // Local MCP over newline-delimited stdio. No socket, browser automation or
 // arbitrary command/path input. Only the separate Chrome skill can play.
 import { createInterface } from 'node:readline'
-import { tools,callTool } from './lib/tools.mjs'
+import { tools,callTool,panelURI,panelMime } from './lib/tools.mjs'
+import { panelHTML } from './lib/panel.mjs'
 import { version } from './lib/settings.mjs'
 const release=await version()
 const supported=['2025-11-25','2025-06-18','2025-03-26','2024-11-05']
@@ -21,11 +22,18 @@ async function handle(msg){
     if(!params?.protocolVersion)return error(id,-32602,'Missing protocol version')
     initialized=true
     return ok({protocolVersion:supported.includes(params.protocolVersion)?params.protocolVersion:supported[0],
-      capabilities:{tools:{listChanged:false}},
+      capabilities:{tools:{listChanged:false},resources:{listChanged:false,subscribe:false}},
       serverInfo:{name:'star-rail',version:release},instructions:'日常委托先核对任务状态。只有本机 Chrome 技能能执行游戏输入。'})
   }
   if(!initialized)return error(id,-32002,'Not initialized')
   if(method==='tools/list')return ok({tools})
+  if(method==='resources/list')return ok({resources:[{uri:panelURI,name:'星轨助手',mimeType:panelMime}]})
+  if(method==='resources/templates/list')return ok({resourceTemplates:[]})
+  if(method==='resources/read'){
+    if(params?.uri!==panelURI)return error(id,-32002,'Unknown resource')
+    return ok({contents:[{uri:panelURI,mimeType:panelMime,text:await panelHTML(),
+      _meta:{ui:{prefersBorder:false,csp:{connectDomains:[],resourceDomains:[]}}}}]})
+  }
   if(method==='tools/call'){
     if(!tools.some(t=>t.name===params?.name))return error(id,-32602,'Unknown tool')
     try{

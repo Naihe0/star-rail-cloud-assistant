@@ -2,11 +2,11 @@
 
 **[安装 Codex 插件](docs/plugin.md)** · [GitHub 发布页](https://github.com/Naihe0/star-rail-cloud-assistant/releases) · [源码与本地客户端设置](#第一次使用)
 
-Windows 和 Mac 上的 Codex 用户可先安装星轨助手，在新对话里选择插件，说「先核对云星穹铁道的每日实训，不领奖」。使用本地 Chrome 扩展和 Node.js 24，基础版无需安装视觉模型。首次设置会分别检查环境和离线示例。
+Windows 和 Mac 上的 Codex 用户可先安装星轨助手，在新对话里选择插件，说「打开星轨助手面板」或「先核对云星穹铁道的每日实训，不领奖」。v0.8 支持任务控制、回执记录与可选视觉模型。使用本地 Chrome 扩展和 Node.js 24，基础版无需安装模型。
 
 让 Agent 在《云·星穹铁道》里执行每日实训、消耗开拓力、推进差分宇宙和货币战争。Windows 本地客户端还支持连续寻路和剧情交互。脚本在操作前核对画面，操作后用新画面确认结果。也可以只在命令行运行离线回放、查询资料和测试识别逻辑。
 
-[v0.4.0 发布说明和可选模型](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) · [模型用途与验证结果](docs/models.md) · [寻路回放结果](docs/lumine2-plan.md#当前验收记录)
+[插件下载](https://github.com/Naihe0/star-rail-cloud-assistant/releases/latest) · [可选模型文件](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) · [模型用途与验证结果](docs/models.md) · [寻路回放结果](docs/lumine2-plan.md#当前验收记录)
 
 | 使用方式 | 适合的任务 | 准备工作 |
 | --- | --- | --- |

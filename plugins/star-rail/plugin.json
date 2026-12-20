@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "star-rail",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "在已授权的 Chrome 云游戏标签核对每日实训、收取免费奖励，按本次预算使用普通开拓力。支持差分宇宙和货币战争辅助。",
   "author": { "name": "Naihe0" },
   "repository": "https://github.com/Naihe0/star-rail-cloud-assistant",
@@ -20,7 +20,7 @@
         "capabilities": ["Read", "Write"],
         "brandColor": "#3947A5",
         "defaultPrompt": [
-          "只核对云星穹铁道今天的活跃度、奖励和普通开拓力。",
+          "打开星轨助手面板，核对最近任务和刷本偏好。",
           "完成每日实训至 500，领取当日免费奖励。",
           "刷一次已确认的遗器或位面饰品，最多用 40 普通开拓力。"
         ]

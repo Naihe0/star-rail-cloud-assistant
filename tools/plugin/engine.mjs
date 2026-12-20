@@ -6,3 +6,4 @@ export { resizeViewport, compressViewport } from '../../automation/tab-observer.
 export { decodeTrainingJpeg } from '../../automation/decode-jpeg.mjs'
 export { reviewJpeg } from '../../automation/screen-scan.mjs'
 export { classifyGameFrame } from '../../automation/observe-game.mjs'
+export { loadScreenModel } from '../../vision/load-screen.mjs'

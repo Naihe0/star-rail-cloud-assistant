@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星轨助手</title>
+<style>
+:root{font:15px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color-scheme:light;--ink:#192942;--sub:#56657e;--line:#dce2ed;--paper:#fff;--bg:#f2f5fa;--blue:#284ec1;--tint:#eaf0ff;--danger:#a3283d}
+*{box-sizing:border-box}body{background:var(--bg);color:var(--ink);margin:0;font-variant-numeric:tabular-nums}
+main{margin:0 auto;max-width:780px;padding:25px 24px 18px}header,.line,.pair,.spread,.buttons,nav,.choice,.stats{display:flex;align-items:center;gap:10px}
+header,.spread{justify-content:space-between}header{margin-bottom:17px}.pair{gap:8px}
+svg{display:block;flex-shrink:0}h1,h2,p{margin:0}h1{font-size:20px;font-weight:710;letter-spacing:1px}h2{font-weight:650;font-size:16px}
+small,.sub{font-size:13px;color:var(--sub)}small{display:block}.vers{font-size:12px;font-weight:500;letter-spacing:0;color:var(--sub);padding-left:4px}
+button,input,select{font:inherit;color:inherit;border-radius:10px;background:var(--paper);border:1px solid var(--line)}
+button{min-height:39px;font-weight:560;cursor:pointer;padding:7px 14px;transition:background .12s,color .12s}button:disabled{opacity:.5;cursor:default}
+button:hover:enabled{border-color:var(--blue);color:var(--blue)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #6088ff;outline-offset:3px}
+button.primary{background:var(--blue);border-color:transparent;color:white}button.primary:hover:enabled{background:#143794;color:#fff}
+button.stop{color:var(--danger)}button.lite{display:flex;align-items:center;gap:6px;font-size:13px;min-height:36px;padding:6px 11px}
+nav{gap:22px;border-bottom:1px solid var(--line);margin-bottom:17px}nav button{background:none;border:0;border-radius:0;padding:6px 1px 10px;min-height:40px;color:var(--sub);position:relative}
+nav button[aria-pressed=true]{color:var(--blue)}nav button[aria-pressed=true]:after{content:"";height:3px;position:absolute;bottom:-1px;left:0;right:0;background:currentColor;border-radius:10px}
+[hidden]{display:none!important}
+.box,.sky{border-radius:18px;margin-bottom:14px}.box{border:1px solid var(--line);padding:20px;background:var(--paper)}
+.sky{color:#f6f8ff;position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 80% -50%,#556bc1 3%,transparent 68%),linear-gradient(125deg,#121f3d,#21345e);padding:21px 23px 20px}
+.orbit{position:absolute;top:0;right:0;z-index:-1;width:65%;height:auto;opacity:.7}.sky .spread{margin-bottom:13px}
+.sky .sub,.sky small{color:#ccd8f1}.sky h2{font-weight:520;letter-spacing:.02em}.pill{background:#ffffff1a;color:#eef5ff;padding:4px 11px;line-height:1.5;border-radius:20px;font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.pill:before{content:"";height:7px;width:7px;background:#c1cbe6;border-radius:50%}.pill[data-state=running]:before,.pill[data-state=finished]:before{background:#7ce1c0}.pill[data-state=queued]:before,.pill[data-state=paused]:before{background:#f5c376}
+.numbers{display:flex;gap:10px;align-items:baseline;justify-content:space-between;margin:2px 0 10px}.huge{font:600 35px/1.1 "Segoe UI",system-ui;letter-spacing:-1px}.cap{font-size:15px;color:#cbd6eb;letter-spacing:0;font-weight:400}
+.segments{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.segments i{display:block;height:6px;background:#ffffff30;border-radius:3px}
+.segments i.earned{background:#8fb1f1}.segments i.full{background:#ffdc96}
+.stats{border-top:1px solid #ffffff24;margin-top:18px;padding-top:14px;justify-content:space-between;gap:12px}
+.stats>div{flex:1;min-width:0}.stats b{font:600 22px/1.45 "Segoe UI",system-ui}.stats small{font-size:13px}.gold{color:#ffdf9f}
+#pending{margin-top:9px;color:#ffe6b5;font-size:13px}#commands,#confirm{margin-top:12px}
+.box>h2+small,.box>small{margin-top:5px}.choice{margin:14px 0 0;gap:5px;background:var(--bg);padding:4px;border-radius:12px}
+.choice button{background:none;min-height:37px;font-size:14px;flex:1;white-space:nowrap;padding:6px;border:1px solid transparent;color:var(--sub)}
+.choice [aria-pressed=true]{background:var(--paper);border-color:var(--line);box-shadow:0 1px 3px #18285b0d;color:var(--blue)}
+.budget{margin:16px 0 12px;display:grid;gap:13px}.budget label{font-size:14px;font-weight:550}input[type=number]{width:98px;text-align:center;padding:6px;min-height:39px}
+.kinds{display:flex;align-items:center;gap:10px 20px;flex-wrap:wrap;margin:11px 0 0}.kinds label{display:flex;align-items:center;gap:6px;cursor:pointer;font-weight:500;font-size:14px}input[type=checkbox]{margin:0;accent-color:var(--blue);width:17px;height:17px}
+.start{margin-top:16px;gap:10px;flex-wrap:wrap}.buttons{justify-content:flex-end;flex-wrap:wrap}.buttons button{flex-shrink:0}
+.item{padding:14px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0;padding-bottom:0}.item strong{font-size:14px}.item .spread,.item small{margin-top:4px}.item .when{font-size:12px;color:var(--sub)}
+.tag{font-size:12px;display:inline-block;padding:2px 7px;background:var(--tint);color:var(--blue);border-radius:6px}
+#feedback{font-size:14px;background:var(--tint);color:var(--blue);padding:10px 13px;border-radius:10px;margin:0 0 13px;overflow-wrap:anywhere}#feedback:empty{display:none}#feedback.error{color:var(--danger);background:#ffebee}
+.models .item>div{min-width:0}.models button{min-width:68px;flex-shrink:0;font-size:13px}.item img{width:20px}.quiet{padding:28px 0 14px;text-align:center;color:var(--sub)}#summary{font-size:14px;line-height:1.7}
+#reload svg{width:16px}footer{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--sub);font-size:12px;margin-top:10px}footer i{background:#25886d;width:6px;height:6px;border-radius:50%}footer i.off{background:#98a5ba}
+@media(max-width:520px){main{padding:14px 12px}.box,.sky{padding:16px;border-radius:15px}.stats{gap:6px}.stats small{font-size:12px}.stats b{font-size:20px}.huge{font-size:30px}.cap{font-size:13px}.buttons button{flex:1;padding:7px 9px}.start button{width:100%}.choice button{font-size:13px;padding:6px 3px}nav{gap:19px}.kinds{gap:10px}.vers{font-size:11px}h1{font-size:18px}.line{gap:7px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#edf2ff;--sub:#adb9d2;--line:#33405b;--paper:#19243a;--bg:#101727;--tint:#253960;--blue:#97b7ff;--danger:#ff9d9d}button.primary{background:#375fcc}.sky{box-shadow:inset 0 0 0 1px #354e7c}#feedback.error{background:#43232e}}
+</style></head>
+<body>
+<main>
+<header><div class="line"><svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#203974"/><ellipse cx="20" cy="21" rx="17" ry="6" transform="rotate(-33 20 21)" fill="none" stroke="#aec4ff" stroke-width="1.5"/><path d="M20 6q1.7 11.4 11 13-9.4 1.8-11 13-2-11-11-13Q18.6 17 20 6Z" fill="#ffe3a6"/><circle cx="30" cy="8" r="1.6" fill="white"/></svg>
+<h1>星轨助手 <span class="vers" id="version"></span></h1></div>
+<button class="lite" id="reload"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15.6 7A6.8 6.8 0 1 0 15 12M15.7 2v5h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>刷新</button></header>
+<nav aria-label="面板"><button data-page="today" aria-pressed="true">任务</button><button data-page="recent" aria-pressed="false">运行记录</button><button data-page="settings" aria-pressed="false">偏好与模型</button></nav>
+<div id="feedback" role="status" aria-live="polite"></div>
+<section id="today">
+<div class="sky">
+<svg viewBox="0 0 420 175" class="orbit" aria-hidden="true"><g fill="none" stroke="#c0cbff" opacity=".32"><ellipse transform="rotate(-18 280 65)" cx="280" cy="65" rx="229" ry="44"/><ellipse transform="rotate(-18 280 65)" cx="280" cy="65" rx="256" ry="57"/></g><g fill="#d6e3ff"><circle cx="70" cy="70" r="2"/><circle cx="202" cy="15" r="1.5"/><circle cx="302" cy="95" r="1.6"/><circle cx="116" cy="26" r="1.4"/><circle cx="364" cy="52" r="2"/></g><path d="M273 9q1 11 11 13-10 1-11 13-2-11-11-13 9-2 11-13Z" fill="#ffe3a6"/></svg>
+<div class="spread"><h2 id="task">每日实训</h2><span id="state" class="pill">连接中</span></div>
+<div class="numbers"><div class="huge"><span id="activity">—</span> <span class="cap">/ 500 活跃度</span></div><small id="tiers">等待核对</small></div>
+<div class="segments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="stats"><div><small>已确认星琼</small><b class="gold" id="jade">—</b></div><div><small>普通开拓力</small><b id="spent">—</b><span class="cap" id="limit"></span></div><div><small>已完成批次</small><b id="batches">—</b></div></div>
+<div id="pending" hidden></div>
+</div>
+<div class="box" id="active" hidden>
+<h2 id="activeTitle">本机任务</h2><p id="summary"></p>
+<div class="buttons" id="commands"><button id="stop" class="stop">终止</button><button id="pause">暂停</button><button id="resume" class="primary">恢复排队</button><button id="send" class="primary">交给当前对话</button></div>
+<div id="confirm" hidden><small>终止后保留现有记录，不能再恢复。已发送的动作仍可能完成。</small><div class="buttons"><button id="cancel">取消</button><button class="stop" id="end">确认终止</button></div></div>
+</div>
+<div class="box" id="create">
+<h2>新建任务</h2>
+<div class="choice" role="group" aria-label="任务范围"><button data-goal="inspect" aria-pressed="true">只看进度</button><button data-goal="daily" aria-pressed="false">每日实训</button><button data-goal="stage" aria-pressed="false">只刷副本</button></div>
+<div id="power" class="budget" hidden><div class="spread"><label for="amount">普通开拓力上限</label><input id="amount" type="number" min="0" step="10" value="0"></div>
+<div id="types" hidden><small>本次允许刷取</small><div class="kinds" id="allowed"></div></div></div>
+<div class="spread start"><small id="intent">只核对画面，不领奖或开战。</small><button id="plan" class="primary" disabled>加入队列</button></div></div>
+</section>
+<section id="recent" hidden><div class="box"><h2>最近运行</h2><small>仅本机最近 12 条任务，收入按脚本确认的回执统计。</small><div id="history"></div></div></section>
+<section id="settings" hidden>
+<div class="box"><h2>刷取偏好</h2><small>新任务默认勾选这些类别。每次消耗仍按该任务的上限执行。</small><div class="kinds" id="pref"></div><div class="buttons start"><button id="save">保存偏好</button></div></div>
+<div class="box models"><h2>本机视觉辅助</h2><small>仅用于识别。开启前会试载模型，下次连接生效。</small><div id="models"></div></div>
+</section>
+<footer><i class="off" id="led"></i><span id="source">正在连接本机服务</span><span>·</span><span>仅用普通开拓力</span></footer>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const all=selector=>[...document.querySelectorAll(selector)]
+const goals={inspect:'核对进度',daily:'每日实训',stage:'刷取副本'}
+const states={queued:'等待绑定',running:'执行中',paused:'已暂停',stopped:'已终止',finished:'已结束'}
+const stages={relic:'遗器',ornament:'位面饰品',calyx:'花萼'}
+const modelNames={ui:'通用界面 YOLO',du:'差分宇宙 YOLO',screen:'界面分类器'}
+const modelState={verified:'已校验',missing:'尚未安装',invalid:'校验不通过',changed:'需要重新启用','needs-runtime':'缺少 Python 运行环境'}
+const issues={'active-job-exists':'已有进行中的任务，请先核对当前记录。','invalid-transition':'任务状态已变化，请刷新。','terminal-job':'这个任务已结束。','model-probe-failed':'试载失败，请检查本机视觉环境。','choose-authorized-kind':'请选一项预算足够的副本。','session-expired':'本机面板已过期，请重新打开。','no-host':'请从插件打开面板，或在插件目录运行 node cli.mjs panel。','host-timeout':'当前窗口未响应，请刷新或使用本机面板。'}
+const token=location.hash.slice(1)
+const local=window.parent===window&&location.hostname==='127.0.0.1'&&/^[a-f0-9]{64}$/.test(token)
+const date=n=>new Date(n).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el}
+const add=(el,...children)=>{el.append(...children);return el}
+const write=(id,value)=>{$(id).textContent=value}
+const visible=(id,on)=>{$(id).hidden=!on}
+const say=(value='',fail=false)=>{write('feedback',value);$('feedback').classList.toggle('error',fail)}
+let data,goal='inspect',busy=false,hostReady=false,canSend=false,serial=0,prefsLoaded=false,hostOrigin,ending=null
+const pending=new Map()
+function post(body){window.parent.postMessage({jsonrpc:'2.0',...body},hostOrigin||'*')}
+function rpc(method,params){
+  return new Promise((resolve,reject)=>{
+    const id=++serial
+    const timer=setTimeout(()=>{pending.delete(id);reject(Error('host-timeout'))},method==='tools/call'?60000:8000)
+    pending.set(id,{resolve,reject,timer})
+    post({id,method,params})
+  })
+}
+function unpack(result){
+  if(result?.isError)throw Error(result.content?.[0]?.text||'tool-error')
+  return result?.structuredContent||JSON.parse(result.content[0].text)
+}
+async function call(name,args={}){
+  if(local){
+    const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-Rail':token},body:JSON.stringify({name,args})})
+    const value=await r.json()
+    if(!r.ok)throw Error(value.error)
+    return value
+  }
+  if(!hostReady)throw Error('no-host')
+  return unpack(await rpc('tools/call',{name,arguments:args}))
+}
+function failure(error){
+  say(issues[error.message]||'本机服务未能完成操作，请刷新后核对状态。',true)
+}
+async function operation(fn){
+  if(busy)return
+  busy=true
+  $('plan').disabled=true
+  document.querySelector('main').setAttribute('aria-busy','true')
+  say()
+  try{await fn()}catch(e){failure(e)}
+  finally{busy=false;$('plan').disabled=!data;document.querySelector('main').removeAttribute('aria-busy')}
+}
+const checked=id=>all('#'+id+' input:checked').map(e=>e.value)
+function checkboxes(id,kinds){
+  const box=$(id)
+  box.replaceChildren()
+  for(const [key,label] of Object.entries(stages)){
+    const input=node('input');input.type='checkbox';input.value=key;input.checked=kinds.includes(key)
+    box.append(add(node('label'),input,node('span',label)))
+  }
+}
+function choose(next){
+  if(next!==goal)$('amount').value=next==='stage'?40:0
+  goal=next
+  all('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.goal===goal)))
+  visible('power',goal!=='inspect')
+  visible('types',goal!=='inspect'&&Number($('amount').value)>0)
+  write('intent',goal==='inspect'?'只核对画面，不领奖或开战。':goal==='stage'?'按上限刷本，不补充体力。':'领取免费奖励。上限为 0 时不刷本。')
+}
+function showJob(j){
+  const active=j&&['queued','running','paused'].includes(j.status)
+  visible('create',!active)
+  visible('active',!!active)
+  if(ending!==j?.id){ending=null;visible('confirm',false);visible('commands',true)}
+  write('task',j?(active?'':'上次 · ')+goals[j.goal]:'每日实训')
+  write('state',j?states[j.status]:'暂无任务')
+  $('state').dataset.state=j?.status||''
+  write('activity',j?.activity??'—')
+  write('tiers',j?.claimedTiers!=null?'已领 '+j.claimedTiers+' / 5 档':'等待核对')
+  all('.segments i').forEach((e,i)=>{e.className=i<(j?.activity??0)/100?'earned':''})
+  write('jade',j?.jade??'—')
+  write('spent',j?.spent??'—')
+  write('limit',j?.budget?' / '+j.budget:'')
+  write('batches',j?.batches??'—')
+  visible('pending',!!j?.pending)
+  if(j?.pending)write('pending',stages[j.pending.kind]+' × '+j.pending.runs+' ｜ '+j.pending.cost+' 开拓力待结算，暂不重复开战')
+  if(!active)return
+  write('activeTitle',date(j.created)+' · '+goals[j.goal])
+  const text={running:'已绑定本机游戏。暂停将在下一次插件输入前生效。',queued:'请在 Codex 对话中说“继续星轨助手当前任务”，由助手核对游戏后执行。',paused:'已暂停。恢复后需要在对话中重新核对当前游戏画面。'}
+  write('summary',text[j.status]+(j.budget?' 可用预算 '+j.available+'，允许'+j.kinds.map(k=>stages[k]).join('、')+'。':''))
+  visible('pause',j.status!=='paused')
+  visible('resume',j.status==='paused')
+  visible('send',j.status==='queued'&&canSend)
+}
+function historyRows(rows){
+  const box=$('history')
+  box.replaceChildren()
+  if(!rows.length)box.append(node('p','完成首次任务后可在这里复核用量。','quiet'))
+  for(const j of rows){
+    const title=add(node('div',null,'spread'),add(node('div',null,'pair'),node('strong',goals[j.goal]),node('span',states[j.status],'tag')),node('span',date(j.created),'when'))
+    const stats=[j.activity==null?'活跃度待核对':j.activity+' 活跃度',j.jade+' 星琼',j.spent+' 普通开拓力',j.batches+' 批次']
+    if(j.pending)stats.push(j.pending.cost+' 待结算')
+    box.append(add(node('div',null,'item'),title,node('small',stats.join('  ·  '))))
+  }
+}
+function showModels(rows){
+  const box=$('models')
+  box.replaceChildren()
+  for(const m of rows){
+    const usable=m.state==='verified'
+    const note=modelState[m.state]+(m.enabled&&usable?' · 已开启':m.enabled?' · 将回退至规则':usable?' · 已关闭':'')
+    const button=node('button',m.enabled?'关闭':usable?'开启':'设置方法')
+    button.setAttribute('aria-label',button.textContent+' '+modelNames[m.id])
+    button.onclick=()=>{
+      if(!usable&&!m.enabled){
+        say(m.id==='screen'?'可让 Codex 导入你已验证的本机界面分类器。':'请让 Codex 检查视觉环境并按需安装 '+modelNames[m.id]+'，模型文件需单独下载。')
+        return
+      }
+      operation(async()=>{
+        button.disabled=true
+        say('正在核对本机模型…')
+        try{
+          await call('rail_set_model',{id:m.id,enabled:!m.enabled})
+          await reload()
+          say('已保存，将在下次连接游戏时生效。')
+        }finally{button.disabled=false}
+      })
+    }
+    box.append(add(node('div',null,'item spread'),add(node('div'),node('strong',modelNames[m.id]),node('small',note)),button))
+  }
+}
+function render(value,reset=false){
+  if(!Array.isArray(value?.history)||!Array.isArray(value?.models))throw Error('invalid-panel')
+  data=value
+  $('led').classList.remove('off')
+  write('source',local?'本机面板已连接':'已连接本机插件')
+  write('version','v'+data.version)
+  showJob(data.job)
+  historyRows(data.history)
+  if(!prefsLoaded||reset){
+    checkboxes('pref',data.kinds)
+    checkboxes('allowed',data.kinds)
+    prefsLoaded=true
+  }
+  showModels(data.models)
+  if(!busy)$('plan').disabled=false
+}
+const reload=async(reset=false)=>render(await call('rail_overview'),reset)
+all('[data-page]').forEach(b=>b.onclick=()=>{
+  say()
+  all('[data-page]').forEach(t=>{
+    t.setAttribute('aria-pressed',String(t===b))
+    visible(t.dataset.page,t===b)
+  })
+})
+all('[data-goal]').forEach(b=>b.onclick=()=>choose(b.dataset.goal))
+$('amount').oninput=()=>choose(goal)
+$('reload').onclick=()=>operation(()=>reload(true))
+$('plan').onclick=()=>operation(async()=>{
+  const budget=goal==='inspect'?0:Number($('amount').value)
+  if(!Number.isSafeInteger(budget)||budget<0||budget%10||(goal==='stage'&&!budget))return say('请填写 10 的整数倍。单独刷本至少需要 10 普通开拓力。',true)
+  const kinds=budget?checked('allowed'):[]
+  if(budget&&!kinds.some(k=>budget>=(k==='calyx'?10:40)))return say(issues['choose-authorized-kind'],true)
+  const response=await call('rail_plan',{goal,budget,kinds})
+  showJob(response.job)
+  await reload()
+})
+$('save').onclick=()=>operation(async()=>{
+  await call('rail_preferences',{kinds:checked('pref')})
+  await reload(true)
+  say('本机偏好已保存，当前任务范围保持不变。')
+})
+$('stop').onclick=()=>{ending=data.job.id;visible('commands',false);visible('confirm',true)}
+$('cancel').onclick=()=>{ending=null;visible('commands',true);visible('confirm',false)}
+function control(action){
+  operation(async()=>{
+    const id=action==='stop'?ending:data.job.id
+    await call('rail_control',{id,action})
+    ending=null
+    visible('commands',true)
+    visible('confirm',false)
+    await reload()
+  })
+}
+$('end').onclick=()=>control('stop')
+$('pause').onclick=()=>control('pause')
+$('resume').onclick=()=>control('resume')
+$('send').onclick=()=>operation(async()=>{
+  if(!canSend||data?.job?.status!=='queued')return
+  const j=data.job
+  const content=[{type:'text',text:'用星轨助手继续本机已排队的'+goals[j.goal]+'任务 '+j.id+'，普通开拓力上限 '+j.budget+'。只在对应 Chrome 标签中按已登记的范围执行。'}]
+  const result=await rpc('ui/message',{role:'user',content})
+  say(result?.isError?'请在当前对话中说“继续星轨助手当前任务”。':'已发送到当前对话。')
+})
+
+async function start(){
+  choose('inspect')
+  if(local){
+    window.history.replaceState(null,'','/')
+    await operation(()=>reload(true))
+    setInterval(async()=>{
+      if(busy||document.hidden||ending||!data||$('today').hidden)return
+      try{
+        const result=await call('rail_status')
+        if(busy||ending)return
+        if(result.job?.id!==data.job?.id||result.job?.updated!==data.job?.updated)await reload()
+      }catch{
+        $('led').classList.add('off')
+        write('source','连接已中断，请重新打开面板')
+      }
+    },8000)
+    return
+  }
+  if(window.parent===window)throw Error('no-host')
+  window.addEventListener('message',ev=>{
+    const msg=ev.data
+    if(ev.source!==window.parent||msg?.jsonrpc!=='2.0'||(hostOrigin&&ev.origin!==hostOrigin))return
+    if(pending.has(msg.id)){
+      if(!hostOrigin&&ev.origin&&ev.origin!=='null')hostOrigin=ev.origin
+      const request=pending.get(msg.id)
+      clearTimeout(request.timer)
+      pending.delete(msg.id)
+      if(msg.error)request.reject(Error('host-error'));else request.resolve(msg.result)
+    }
+    if(msg.method==='ui/notifications/tool-result'){
+      try{render(unpack(msg.params))}catch{if(!data)operation(()=>reload(true))}
+    }
+    if(msg.method==='ui/resource-teardown')post({id:msg.id,result:{}})
+  })
+  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.8.0'},appCapabilities:{}})
+  hostReady=true
+  canSend=!!hello?.hostCapabilities?.message
+  post({method:'ui/notifications/initialized',params:{}})
+  new ResizeObserver(()=>post({method:'ui/notifications/size-changed',params:{height:Math.ceil(document.querySelector('main').getBoundingClientRect().height)}})).observe(document.querySelector('main'))
+  setTimeout(()=>{if(!data&&!busy)operation(()=>reload(true))},1200)
+}
+start().catch(failure)
+</script>
+</body></html>

@@ -20,6 +20,9 @@ import {
 import {
   decodeTrainingJpeg
 } from "./chunk-BJT4QYG3.mjs";
+import {
+  loadScreenModel
+} from "./chunk-FRHGCUKO.mjs";
 import "./chunk-WOR4HFKT.mjs";
 
 // session.mjs
@@ -127,9 +130,9 @@ async function openGameSession(tab, {
   let predictScreen, model = { status: "off" };
   if (enabled) {
     try {
-      const { loadScreenModel } = await import("./load-screen-A4EJQ3JN.mjs");
+      const { loadScreenModel: loadScreenModel2 } = await import("./load-screen-OLL5PBLQ.mjs");
       const { createScreenPredictor } = await import("./screen-model-GDKNXFQA.mjs");
-      const pack = await loadScreenModel(screenModelFile ?? new URL("./.local/vision/screen-model.bin", import.meta.url));
+      const pack = await loadScreenModel2(screenModelFile ?? new URL("./.local/vision/screen-model.bin", import.meta.url));
       predictScreen = createScreenPredictor(pack);
       model = { status: "ready", modelId: pack.modelId };
     } catch (error) {
@@ -322,6 +325,7 @@ export {
   compressViewport,
   createWorkflow,
   decodeTrainingJpeg,
+  loadScreenModel,
   openGameSession,
   readProfile,
   recognizeTrainingPage,

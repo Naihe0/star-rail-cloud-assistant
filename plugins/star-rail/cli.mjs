@@ -3,11 +3,22 @@ import { fileURLToPath } from 'node:url'
 import { check } from './lib/check.mjs'
 import { setup, setKinds, getPreferences, version, dataHome } from './lib/settings.mjs'
 import { callTool } from './lib/tools.mjs'
+import { fetchPack,importScreen,models,selectModel } from './lib/models.mjs'
 
 async function run([command='check',...args]) {
   if(Number(process.versions.node.split('.')[0])<24)throw Error('请使用 Node.js 24 或更新版本。')
-  if (!['prefer','plan','control','history','status'].includes(command)&&args.length)throw Error('unexpected-argument')
+  if (!['prefer','plan','control','history','status','model','install-model','import-screen'].includes(command)&&args.length)throw Error('unexpected-argument')
   switch(command) {
+    case 'panel': {
+      const {localPanel}=await import('./lib/panel.mjs')
+      const {url}=await localPanel()
+      return {url,scope:'local',idleMinutes:15}
+    }
+    case 'overview':return callTool('rail_overview')
+    case 'models':return models()
+    case 'model':if(args.length===2&&['on','off'].includes(args[1]))return selectModel(args[0],args[1]==='on');break
+    case 'install-model':if(args.length===1)return fetchPack(args[0]);break
+    case 'import-screen':if(args.length===1)return importScreen(args[0]);break
     case 'status': if(args.length<=1)return callTool('rail_status',args.length?{id:args[0]}:{});break
     case 'history': if(args.length<=1)return callTool('rail_history',args.length?{limit:Number(args[0])}:{});break
     case 'control': if(args.length===2)return callTool('rail_control',{id:args[0],action:args[1]});break
@@ -25,7 +36,7 @@ async function run([command='check',...args]) {
         statement:'const rail = await import('+JSON.stringify(path.href)+')'}
     }
     case 'where': return {plugin:fileURLToPath(new URL('./',import.meta.url)),dataHome:dataHome()}
-    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer | plan | status | history | control')
+    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer | plan | status | history | control | panel | overview | models | model | install-model | import-screen')
   }
   throw Error('unexpected-argument')
 }

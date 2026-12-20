@@ -3,6 +3,7 @@ import { openGameSession, decodeTrainingJpeg, resizeViewport, compressViewport }
 import { getPreferences, version } from './lib/settings.mjs'
 import { stageBatch } from './lib/stage.mjs'
 import { jobDriver } from './lib/jobs.mjs'
+import { modelOptions } from './lib/models.mjs'
 export { version, decodeTrainingJpeg, resizeViewport, compressViewport }
 export { reviewJpeg } from './runtime/engine.mjs'
 
@@ -39,8 +40,7 @@ export async function connect(tab,{verify,home,captureTraining=false,jobId}={}) 
       return {state,screenshot}
     }
   }
-  const engine=await openGameSession(bound,{profileFile:settings.file,captureTraining,
-    screenAssist:false,uiObjectAssist:false,duObjectAssist:false})
+  const engine=await openGameSession(bound,{profileFile:settings.file,captureTraining,...await modelOptions(home)})
   const inspect=async (state,capturedAt)=>{
     if(typeof state==='string') {
       if(/异地登录|其他设备登录|logged in (?:on|from) another device/i.test(state))return {auth:'remoteLogin'}
