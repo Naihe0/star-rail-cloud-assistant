@@ -45,6 +45,7 @@ internal static partial class Worker {
             File.GetLastWriteTimeUtc(path).ToFileTimeUtc()<hostStart ||
             DateTime.UtcNow-File.GetLastWriteTimeUtc(path)>TimeSpan.FromMinutes(30) ||
             File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
+            File.Exists(Path.Combine(Dir,"vendor-startup.pending")) ||
             File.Exists(Path.Combine(Dir,"account-startup.pending")) ||
             File.Exists(Path.Combine(Dir,"user-startup.pending")))
             throw new InvalidOperationException("startup-trial-not-ready");
@@ -85,6 +86,7 @@ internal static partial class Worker {
             if (resume) {
                 if (requestedChild!=child || requestedPid<=0 || requestedBirth<=0 ||
                     File.Exists(Path.Combine(Dir,"manual.flag")) ||
+                    File.Exists(Path.Combine(Dir,"vendor-startup.pending")) ||
                     File.Exists(Path.Combine(Dir,"account-startup.pending")) ||
                     File.Exists(Path.Combine(Dir,"user-startup.pending")) ||
                     File.Exists(Path.Combine(Dir,"steam-startup.pending")))
@@ -109,6 +111,7 @@ internal static partial class Worker {
                     target.VerifySession(false);
                     target.VerifyGame();
                     if (File.Exists(Path.Combine(Dir,"manual.flag")) ||
+                        File.Exists(Path.Combine(Dir,"vendor-startup.pending")) ||
                         File.Exists(Path.Combine(Dir,"account-startup.pending")) ||
                         File.Exists(Path.Combine(Dir,"user-startup.pending")) ||
                         File.Exists(Path.Combine(Dir,"steam-startup.pending")))

@@ -46,8 +46,8 @@ export const tools=[
     action:{type:'string',enum:['status','collect','triage','train','validate']},
     session:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:-[a-z0-9_-]{1,48})?$'}
   },['action'])),
-  tool('rail_desktop','Windows 分身状态和构建。check 只读预览当前用户自启，startup-on 和 startup-off 仅在用户选择时设置登录期间的临时保护，不启动分身或修改系统自启项。支持 Lumine 2 校验、启停及安装。仅用户选择安装时用 install，约 19.3 GB。不会启动游戏或登录 Windows。',object({
-    action:{type:'string',enum:['check','build','verify','install','on','off','startup-on','startup-off']}
+  tool('rail_desktop','Windows 分身检查与构建。check 只读预览当前用户自启和两项厂商任务。仅按用户选择用 startup-on/off 设置自启保护。可选 vendor-once 每次确认、vendor-batch 短时复用、vendor-off 关闭华硕降噪与技嘉内存任务保护、vendor-stop 结束本次复用。只设置本机偏好或关闭空闲助手，不启动分身、不改任务。支持 Lumine 2 校验、启停及安装。仅用户选择安装时用 install，约 19.3 GB。',object({
+    action:{type:'string',enum:['check','build','verify','install','on','off','startup-on','startup-off','vendor-once','vendor-batch','vendor-off','vendor-stop']}
   },['action'])),
   tool('rail_schedule','查看当前设备已有的星铁 Codex 计划数量及插件绑定情况。编辑原任务使用宿主计划工具。',object({}),true),
 ]

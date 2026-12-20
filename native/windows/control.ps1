@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','PreviewStartup','Privacy','ProtectProfile')]
+    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','PreviewStartup','PreviewVendorStartup','CheckVendorGuard','StopVendorGuard','ConfirmVendorStartup','Privacy','ProtectProfile')]
     [string]$Mode = 'Status',
     [string]$GamePath,
     [int]$ExistingChild,
@@ -105,6 +105,21 @@ if ($AllUserStartup -and ($PauseStartupApps -or $Mode -notin 'PreviewStartup','C
     throw 'AllUserStartup requires a read-only preview or an explicitly protected new sign-in.'
 }
 $accountJournal = Join-Path $stateDir 'account-startup.pending'
+$vendorJournal = Join-Path $stateDir 'vendor-startup.pending'
+$guardCommand = $Mode -in @('StopVendorGuard','CheckVendorGuard')
+if ($Mode -eq 'PreviewVendorStartup') {
+    if (-not ('RailLocal.VendorPreview' -as [type])) {
+        $source = Join-Path $PSScriptRoot 'VendorTasks.cs'
+        if ($PSVersionTable.PSEdition -eq 'Desktop') {
+            Add-Type -Path $source -ReferencedAssemblies System,System.Core,System.Xml
+        } else { Add-Type -Path $source }
+    }
+    [RailLocal.VendorPreview]::Preview()
+    return
+}
+if ($Mode -in 'Connect','Reconnect','Play','ResumeWorker','SelfTest','Replay' -and (Test-Path -LiteralPath $vendorJournal)) {
+    throw 'Vendor startup recovery pending. Check Privacy before a new connection.'
+}
 if ($Mode -eq 'PreviewStartup') {
     if ($AllUserStartup) {
         if (-not ('RailLocal.AccountStartupSummary' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'Host.AccountStartup.cs') }
@@ -137,6 +152,8 @@ if ($Mode -in 'Privacy','ProtectProfile','Connect','Reconnect','Play') {
         $report = Get-RailProfileReport $profileProtected $existingBinding ($game.Count -gt 0)
         $report | Add-Member -NotePropertyMembers @{
             AccountStartupPending=(Test-Path -LiteralPath $accountJournal)
+            VendorStartupPending=(Test-Path -LiteralPath $vendorJournal)
+            VendorGuardRunning=[bool]@(Get-Process -Name RailVendorGuard -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $callerSession })
             UserStartupPending=((Test-Path -LiteralPath $accountJournal) -or (Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending')))
             SteamStartupPending=(Test-Path -LiteralPath (Join-Path $stateDir 'steam-startup.pending'))
             SessionMarkersPending=(Test-Path -LiteralPath (Join-Path $stateDir 'session-markers.pending'))
@@ -166,9 +183,12 @@ if ($Mode -in 'Privacy','ProtectProfile','Connect','Reconnect','Play') {
     }
 }
 
-$restoring = $Mode -in @('RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers')
-if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
-    if ($controller.Count -gt 0) {
+$restoring = $Mode -in @('RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','ConfirmVendorStartup')
+if ($reattach -or $restoring -or $guardCommand -or $Mode -in @('Check','Connect')) {
+    if ($guardCommand -and ((Test-Path -LiteralPath $vendorJournal) -and $controller.Count -gt 0)) {
+        throw 'Wait until startup completes before contacting the guard.'
+    }
+    if ($controller.Count -gt 0 -and -not $guardCommand) {
         if ($reattach) { throw 'An isolated host is already running.' }
         if ($restoring) { throw 'Let the active host restore its own startup settings.' }
         if (-not (Get-RailBinding)) { throw 'Existing host is not ready.' }
@@ -184,8 +204,11 @@ if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
         if (-not $original.CreationDate -or $original.SessionId -ne $ExistingChild) { throw 'Could not verify the original game start time.' }
         $birth = $original.CreationDate.ToUniversalTime().ToFileTimeUtc()
     }
-    $bin = & (Join-Path $PSScriptRoot 'build.ps1')
+    $bin = & (Join-Path $PSScriptRoot 'build.ps1') -GuardCommand:$guardCommand
     $argument = if ($Mode -eq 'Check') { 'probe' } elseif ($Mode -eq 'RestoreSteamStartup') { 'restore-steam' } elseif ($Mode -eq 'RestoreUserStartup') { 'restore-apps' } elseif ($Mode -eq 'RestoreSessionMarkers') { 'restore-markers' } else { 'connect' }
+    if ($Mode -eq 'ConfirmVendorStartup') { $argument = 'confirm-vendors' }
+    if ($Mode -eq 'StopVendorGuard') { $argument = 'vendor-stop' }
+    if ($Mode -eq 'CheckVendorGuard') { $argument = 'vendor-check' }
     if ($reattach) {
         $op = if ($Mode -eq 'CheckReconnect') { 'reconnect-check' } else { 'reconnect' }
         $argument = "$op $ExistingChild $ExistingGame $birth"
@@ -193,8 +216,17 @@ if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
     if ($Mode -eq 'Connect') {
         $features = Join-Path $PSScriptRoot '..\..\.local\native\features.json'
         $allConfigured = $false
+        $vendorPause = $false
+        $vendorBatch = $false
         if (Test-Path -LiteralPath $features -PathType Leaf) {
             $prefs = [IO.File]::ReadAllText($features) | ConvertFrom-Json
+            foreach ($flag in @('pauseVendorTasks','reuseVendorGuard')) {
+                if ($null -ne $prefs.PSObject.Properties[$flag] -and $prefs.$flag -isnot [bool]) {
+                    throw 'Expected boolean vendor guard choices.'
+                }
+            }
+            $vendorPause = $prefs.pauseVendorTasks -eq $true
+            $vendorBatch = $prefs.reuseVendorGuard -eq $true
             if ($null -ne $prefs.PSObject.Properties['pauseAllUserStartup']) {
                 if ($prefs.pauseAllUserStartup -isnot [bool]) { throw 'Expected a boolean pauseAllUserStartup.' }
                 $allConfigured = $prefs.pauseAllUserStartup
@@ -214,8 +246,25 @@ if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
         } elseif ($StartupTrial -and $argument -ne 'connect-pause-steam') { throw 'StartupTrial requires Steam pause.' }
         if ($PauseStartupApps) { $argument += ' ' + ($PauseStartupApps -join ',') }
         if ($StartupTrial) { $argument += ' startup-trial' }
+        if ($vendorBatch -and -not $vendorPause) { throw 'Batch reuse requires vendor protection.' }
+        if ($vendorPause) {
+            if (-not $StartupTrial -or -not $AllUserStartup) { throw 'Vendor protection requires all-user startup protection.' }
+            $targets = & $PSCommandPath PreviewVendorStartup
+            if (-not $targets.ReadOnly -or $targets.Unknown -ne 0 -or
+                ($targets.WouldPause + $targets.Disabled + $targets.Missing) -ne 2) {
+                throw 'Unexpected vendor task. No login attempted.'
+            }
+            if ($vendorBatch) { $argument += ' vendor-batch' } else { $argument += ' vendor-once' }
+        }
     }
     $process = Start-Process -FilePath (Join-Path $bin 'RailHost.exe') -ArgumentList $argument -WindowStyle Hidden -PassThru
+    if ($guardCommand) {
+        if (-not $process.WaitForExit(13000) -or $process.ExitCode -notin 0,5) {
+            throw 'The vendor guard was busy or could not be verified.'
+        }
+        [pscustomobject]@{ Running=($Mode -eq 'CheckVendorGuard' -and $process.ExitCode -eq 0); Contacted=($process.ExitCode -eq 0) }
+        return
+    }
     if ($restoring) {
         if (-not $process.WaitForExit(12000) -or $process.ExitCode) {
             if ($Mode -eq 'RestoreSessionMarkers') {
@@ -233,7 +282,7 @@ if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
         if ($process.ExitCode -ne 0) { throw 'The isolated session probe failed.' }
         return
     }
-    $readyChecks = if ($StartupTrial -and $Mode -eq 'Connect') { 2460 } else { 500 }
+    $readyChecks = if ($StartupTrial -and $Mode -eq 'Connect') { if ($vendorPause) { 3120 } else { 2460 } } else { 500 }
     for ($i=0; $i -lt $readyChecks -and -not $process.HasExited; $i++) {
         $binding = Get-RailBinding
         if ($binding -and $binding.HostPid -eq $process.Id) { break }

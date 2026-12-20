@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "star-rail",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "description": "统一管理实训、开拓力、宇宙、货币战争、活动与剧情。自动配置本机视觉模型，集成 Windows 分身、Lumine 2、资料库和训练工具。",
   "author": { "name": "Naihe0" },
   "repository": "https://github.com/Naihe0/star-rail-cloud-assistant",

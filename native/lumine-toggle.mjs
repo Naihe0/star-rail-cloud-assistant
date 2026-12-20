@@ -5,10 +5,12 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const nativeFeaturesFile = new URL('../.local/native/features.json',import.meta.url);
-const allowed = new Set(['uiObjectAssist','pauseSteamStartup','pauseAllUserStartup','lumineTakeover']);
+const allowed = new Set(['uiObjectAssist','pauseSteamStartup','pauseAllUserStartup','lumineTakeover','pauseVendorTasks','reuseVendorGuard']);
 export function validateFeatures(settings) {
   if (!settings || typeof settings !== 'object' || Array.isArray(settings) ||
-      Object.entries(settings).some(([key,v])=>!allowed.has(key) || typeof v !== 'boolean'))
+      Object.entries(settings).some(([key,v])=>!allowed.has(key) || typeof v !== 'boolean') ||
+      (settings.pauseVendorTasks && !settings.pauseAllUserStartup) ||
+      (settings.reuseVendorGuard && !settings.pauseVendorTasks))
     throw TypeError('invalid-native-features');
   return settings;
 }

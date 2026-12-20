@@ -7,7 +7,9 @@ description: 用星轨助手检查 Windows 本地游戏分身、构建组件、�
 
 ### 新建前与恢复
 
-先检查本机委托和授权，运行 rail_desktop 的 check 查看 startup 与隔离状态。用户选择动态保护时才用 startup-on，停止自动暂停用 startup-off。两者只变更插件偏好与本机账号保护标记，不修改系统自启项，不登录。已有绑定优先复用。需要新建时在已启用保护的设备上执行 `node cli.mjs suite`，从返回目录进入[动态保护流程](../../references/startup.md)。每次都运行 `PreviewStartup -AllUserStartup`，按当前用户的已启用入口动态处理。不要使用固定名单、过去的数量或另一个项目的授权。保留全机组件、计划任务、服务与原本关闭的入口。暂停与恢复由分身宿主执行。遇到未知状态、证据不完整或待恢复记录时先停，不转向其他登录路径。
+先检查本机委托和授权，运行 rail_desktop 的 check 查看 startup 与隔离状态。用户选择动态保护时才用 startup-on，停止自动暂停用 startup-off。两者只变更插件偏好与本机账号保护标记，不修改系统自启项，不登录。已有绑定优先复用。需要新建时在已启用保护的设备上执行 `node cli.mjs suite`，从返回目录进入[动态保护流程](../../references/startup.md)。每次都运行 `PreviewStartup -AllUserStartup`，按当前用户的已启用入口动态处理。不要使用固定名单、过去的数量或另一个项目的授权。默认保留全机组件、计划任务、服务与原本关闭的入口。暂停与恢复由分身宿主执行。遇到未知状态、证据不完整或待恢复记录时先停，不转向其他登录路径。
+
+如果用户另选华硕降噪与技嘉内存两项保护，按本机选择使用 vendor-once 或 vendor-batch。先读 startup.vendor，再执行 PreviewVendorStartup。短时复用限同一用户、本次 Windows 会话、30 分钟内最多 3 次新建。结束当前复用用 vendor-stop，取消后续保护用 vendor-off。具体操作和异常恢复见[自启保护](../../references/startup.md)。禁止自动点击系统提权提示。
 
 ### 运行
 
@@ -15,4 +17,4 @@ description: 用星轨助手检查 Windows 本地游戏分身、构建组件、�
 2. 构建程序用 rail_desktop 的 build。开启 Lumine 2 之前用 verify 校验，用户选择启用或关闭时用 on 或 off。使用 install 需用户明确选择下载约 19.3 GB 模型和上游依赖。只在 Windows 本地开启，校验失败时不要操作游戏。用户选择规则寻路可关闭接管。等待耗时操作用 rail_overview 的 operation。可用 `node cli.mjs desktop check` 等同步命令。
 3. 获授权后只在隔离自测通过的分身用 native/preview.mjs 获取压缩预览和一次性 reviewId。用 native/run-reviewed.mjs 的 claims、stage、resume 入口接续已核实的免费与普通开拓力任务。一次只绑定一个当前控件，报价和到账分开。停止条件见[登录与资源限制](../../references/cloud.md)。
 4. 本地蓝标或紫标使用 native/travel-agent.mjs 的 openTravelAgent，按 TRAVEL.md 核对账号、周期、目标和授权。Lumine 2 开启时核对 policy 为 structured，实际调用省略 controller、policy 和 inputMode。只在起点与交接看图，单次等待完整段，不轮询或转发原始键鼠。请求实时预览时传 watch:true。互动单独复核，免费剧情用 createTaskSteps 和 watchDialogue，最后 await routeAgent.close()。
-5. 焦点、窗口、回执或桌面异常时立即停止输入。安全收尾只处理本次新建且未交还用户的分身，确认 End 返回 end-verified，再检查 Privacy 的三项待恢复状态。禁止重放自启动或手工删除会话标记。
+5. 焦点、窗口、回执或桌面异常时立即停止输入。安全收尾只处理本次新建且未交还用户的分身，确认 End 返回 end-verified，再检查 Privacy 的全部待恢复状态，包括 VendorStartupPending。禁止重放自启动或手工删除会话标记。

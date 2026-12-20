@@ -6,21 +6,23 @@ import { deviceHome, readJSON, atomicJSON } from './settings.mjs'
 // content-addressed runtime. Never discover permission from a checkout's cwd.
 const file=base=>join(base,'startup-protection.json')
 const scope='current-user-sign-in'
+const validVendor=(enabled,mode)=>mode==='off'||(enabled&&['once','batch'].includes(mode))
 export async function startupSetting(base=deviceHome()){
   let p
   try{p=await readJSON(file(base))}catch(e){
     if(e.code==='ENOENT')return {enabled:false,configured:false}
     throw Error('invalid-startup-setting')
   }
-  if(p?.version!==1||p.scope!==scope||typeof p.enabled!=='boolean')throw Error('invalid-startup-setting')
-  return {enabled:p.enabled,configured:true}
+  if(p?.version!==1||p.scope!==scope||typeof p.enabled!=='boolean'||
+     !validVendor(p.enabled,p.vendor===undefined?'off':p.vendor))throw Error('invalid-startup-setting')
+  return {enabled:p.enabled,configured:true,...(p.vendor&&p.vendor!=='off'?{vendor:p.vendor}:{})}
 }
-export async function saveStartupSetting(enabled,base=deviceHome()){
-  if(typeof enabled!=='boolean')throw Error('invalid-startup-setting')
+export async function saveStartupSetting(enabled,base=deviceHome(),vendor='off'){
+  if(typeof enabled!=='boolean'||!validVendor(enabled,vendor))throw Error('invalid-startup-setting')
   await mkdir(base,{recursive:true,mode:0o700})
-  await atomicJSON(file(base),{version:1,scope,enabled})
+  await atomicJSON(file(base),{version:1,scope,enabled,...(vendor==='off'?{}:{vendor})})
   const result=await startupSetting(base)
-  if(result.enabled!==enabled)throw Error('startup-setting-changed')
+  if(result.enabled!==enabled||(result.vendor??'off')!==vendor)throw Error('startup-setting-changed')
   return result
 }
 
@@ -31,22 +33,33 @@ export const previewCommand=[
   "$p=& $ctl Privacy;$s=& $ctl Status",
   "$hostBusy=[bool]@(Get-Process -Name RailHost -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId})",
   "$v=$null;try{$v=& $ctl PreviewStartup -AllUserStartup}catch{$v=$null}",
-  "[pscustomobject]@{protected=[bool]$p.ProfileProtected;bound=[bool]$s.Connected;hostBusy=$hostBusy;worker=[bool]$s.WorkerCount;game=[bool]($p.GamePresent -or $s.GamePresent);userPending=[bool]$p.UserStartupPending;steamPending=[bool]$p.SteamStartupPending;markers=[bool]$p.SessionMarkersPending;inventory=$v} | ConvertTo-Json -Compress -Depth 3"
+  "$t=$null;try{$t=& $ctl PreviewVendorStartup}catch{$t=$null}",
+  "[pscustomobject]@{protected=[bool]$p.ProfileProtected;bound=[bool]$s.Connected;hostBusy=$hostBusy;worker=[bool]$s.WorkerCount;game=[bool]($p.GamePresent -or $s.GamePresent);userPending=[bool]$p.UserStartupPending;steamPending=[bool]$p.SteamStartupPending;markers=[bool]$p.SessionMarkersPending;inventory=$v;vendor=$t;vendorPending=[bool]$p.VendorStartupPending;vendorRunning=[bool]$p.VendorGuardRunning} | ConvertTo-Json -Compress -Depth 3"
 ].join(';')
 
-export function startupReport(status,enabled){
+export function startupReport(status,enabled,mode='off'){
   const {protected:guard,bound,hostBusy,worker,game,userPending,steamPending,markers,inventory:v}=status
   if([guard,bound,hostBusy,worker,game,userPending,steamPending,markers,enabled].some(v=>typeof v!=='boolean'))
     throw Error('invalid-startup-report')
   const counts=['Run','StartupFolder','StartupTask','Disabled','Managed','Unknown','WouldPause']
   const valid=v?.ReadOnly===true && counts.every(k=>Number.isSafeInteger(v[k])&&v[k]>=0) &&
     v.Run+v.StartupFolder+v.StartupTask===v.WouldPause
-  const pending=userPending||steamPending||(!bound&&markers)
+  const {vendor:t,vendorPending=false,vendorRunning=false}=status
+  if(!validVendor(enabled,mode)||typeof vendorPending!=='boolean'||typeof vendorRunning!=='boolean')
+    throw Error('invalid-startup-report')
+  const values=['WouldPause','Disabled','Missing','Unknown']
+  const known=t?.ReadOnly===true&&values.every(k=>Number.isSafeInteger(t[k])&&t[k]>=0)&&
+    values.reduce((n,k)=>n+t[k],0)===2
+  const vendor={mode,pending:vendorPending,running:vendorRunning,available:known&&!t.Unknown,
+    ...(known?{wouldPause:t.WouldPause,disabled:t.Disabled,missing:t.Missing,unknown:t.Unknown}:{})}
+  const pending=vendorPending||userPending||steamPending||(!bound&&markers)
   const busy=bound||hostBusy||worker||game
   const issue=pending?'pending':busy?'busy':!guard?'unprotected':!enabled?'not-selected':
-    !valid?'unavailable':v.Unknown>0||v.WouldPause+v.Disabled+v.Managed>1024?'unknown':null
+    !valid?'unavailable':v.Unknown>0||v.WouldPause+v.Disabled+v.Managed>1024?'unknown':
+    mode!=='off'&&!vendor.available?'vendor-unavailable':null
   return {protected:guard,pending,bound,worker,game,
     startup:{enabled,busy,userPending,steamPending,markers,issue,readOnly:true,
+      ...('vendor' in status||vendorPending||vendorRunning||mode!=='off'?{vendor}:{}),
       ...(valid?{run:v.Run,folder:v.StartupFolder,packages:v.StartupTask,disabled:v.Disabled,
         managed:v.Managed,unknown:v.Unknown,wouldPause:v.WouldPause}:{})}}
 }

@@ -44,11 +44,13 @@
 
 对本地分身，先运行 `native/windows/control.ps1 Privacy` 和 `Status`，优先复用已核实的工作进程。若控制进程退出、本次分身和原游戏仍在，按[接回原游戏](native/README.md#接回仍在运行的原游戏)使用 `ResumeWorker`。分身未运行时，先查本机私有的 `.local/CONTEXT.md` 和 `.local/native/launch-preference.json`。本轮用户指令优先，用户撤销时立即停止使用旧授权。
 
-当用户明确委托本地分身，且本机已记录允许同账号登录、临时暂停当前用户全部已启用的普通自启应用和调用游戏启动入口时，直接按[当前用户应用自启保护](native/README.md#当前用户应用自启保护)执行，无须反复授权。每次新建前用 `PreviewStartup -AllUserStartup` 重新清点，核验待恢复记录、主桌面进程与默认音源。使用 `Connect -AllUserStartup -StartupTrial -Hold`，不复用旧名单和数量。仅在登录期间临时暂停当前用户的常规项、启动文件夹和打包应用入口。保留原本关闭的项目、全机组件、计划任务和系统策略。核对 Shell 完成事件、原值恢复及隔离自测后，按委托启动游戏。该选择仅适用于这台电脑上的受托游戏分身。未授权时只复用已核实的原会话或正常收尾。
+当用户明确委托本地分身，且本机已记录允许同账号登录、临时暂停当前用户全部已启用的普通自启应用和调用游戏启动入口时，直接按[当前用户应用自启保护](native/README.md#当前用户应用自启保护)执行，无须反复授权。每次新建前用 `PreviewStartup -AllUserStartup` 重新清点，核验待恢复记录、主桌面进程与默认音源。使用 `Connect -AllUserStartup -StartupTrial -Hold`，不复用旧名单和数量。仅在登录期间临时暂停当前用户的常规项、启动文件夹和打包应用入口。默认保留原本关闭的项目、全机组件、计划任务和系统策略。核对 Shell 完成事件、原值恢复及隔离自测后，按委托启动游戏。该选择仅适用于这台电脑上的受托游戏分身。未授权时只复用已核实的原会话或正常收尾。
+
+Windows 设备如果另选[华硕降噪与技嘉内存保护](native/README.md#可选的华硕与技嘉登录任务保护)，先核对安装版的 `startup.vendor` 和 `PreviewVendorStartup`。仅处理定义匹配的两个已启用登录任务。复用限本次 Windows 会话，30 分钟内最多 3 次。用户自行处理 Windows 提权，助手不代替游戏提权。确认本次队列已结束、任务已恢复，且 `VendorStartupPending` 为 False。存在未决记录时禁止新建分身。
 
 保留主账号保护，不改系统提权策略，不自动确认 Windows 提示，不结束用户应用，不切换至主桌面输入。已有安全会话可跨任务复用，避免反复退出启动。同一游戏发生网络断线时，可以按用户的重连偏好复用已有登录，核对账号、周期和任务最新进度后接续。要求凭据、验证码、登录失效或异地登录时立即停止。出现启动项恢复异常时先核对并收尾。未启用主账号保护时，按[自启项预览](native/README.md#预览和临时暂停其他自启项)和用户选择处理。
 
-分身收尾按[注销后核对自启动](native/README.md#注销后核对自启动)执行。确认 `End` 返回本次 `end-verified`，再查 `Privacy` 三项待恢复状态。分身存续时保留 `SessionMarkersPending`。已注销但仍有记录时用 `RestoreSessionMarkers` 核对，禁止直接清理会话目录或重放主桌面启动命令。主桌面下次登录后从 `ConsoleStartup` 判断是否枚举了常规启动项。
+分身收尾按[注销后核对自启动](native/README.md#注销后核对自启动)执行。确认 `End` 返回本次 `end-verified`，再查 `Privacy` 全部待恢复状态。分身存续时保留 `SessionMarkersPending`。已注销但仍有记录时用 `RestoreSessionMarkers` 核对，禁止直接清理会话目录或重放主桌面启动命令。主桌面下次登录后从 `ConsoleStartup` 判断是否枚举了常规启动项。
 
 ## 记录与复用
 

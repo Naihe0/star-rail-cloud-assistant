@@ -69,6 +69,8 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     .replace(/^\$controller = .*$/m,'$controller = @()')
     .replace(/^\$game = .*$/m,'$game = @()')
     .replace(/^\s*if \(-not \('RailLocal.AccountStartupSummary'.*$/m,'')
+    .replace(/    if \(-not \('RailLocal\.VendorPreview'[\s\S]*?    \[RailLocal\.VendorPreview\]::Preview\(\)/,
+      '    [pscustomobject]@{ReadOnly=$true;Unknown=[int]$env:FIXTURE_VENDOR;WouldPause=1;Disabled=0;Missing=1}')
     .replace('[RailLocal.AccountStartupSummary]::Preview()',
       '[pscustomobject]@{ReadOnly=$true; Unknown=$env:FIXTURE_UNKNOWN -as [int]; WouldPause=19}')
   assert.doesNotMatch(code,/Start-Process|RailHost\.exe|RailWorker\.exe|AccountStartupSummary|\.Connect\(/)
@@ -101,8 +103,22 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     "Assert-TestDenial { Invoke-TestPreflight } 'Unrecognized sign-in settings'",
     "$env:FIXTURE_UNKNOWN='0'",
     "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial') {throw 'unexpected route'}",
+    "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"pauseVendorTasks\":true}')",
+    "$env:FIXTURE_VENDOR='1'",
+    "Assert-TestDenial { Invoke-TestPreflight } 'Unexpected vendor task'",
+    "$env:FIXTURE_VENDOR='0'",
+    "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial vendor-once') {throw 'wrong one-time route'}",
+    "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"pauseVendorTasks\":true,\"reuseVendorGuard\":true}')",
+    "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial vendor-batch') {throw 'wrong batch route'}",
+    "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"reuseVendorGuard\":true}')",
+    "Assert-TestDenial { Invoke-TestPreflight } 'Batch reuse requires'",
+    "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"pauseVendorTasks\":\"true\"}')",
+    "Assert-TestDenial { Invoke-TestPreflight } 'boolean vendor guard'",
+    "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true}')",
     "[IO.File]::WriteAllText($pending,'fixture')",
     "Assert-TestDenial { Invoke-TestPreflight } 'startup recovery pending'",
+    "[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'StarRailNative/active/vendor-startup.pending'),'fixture')",
+    "Assert-TestDenial { Invoke-TestPreflight } 'Vendor startup recovery pending'",
     "'verified'"
   ].join('\n'))
   const {stdout}=await run(ps,['-NoProfile','-NonInteractive','-File',fixture],

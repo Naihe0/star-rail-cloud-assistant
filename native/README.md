@@ -39,7 +39,7 @@ $rail = '.\native\windows\control.ps1'
 & $rail PreviewStartup -AllUserStartup
 ```
 
-预览按当前用户常规启动项、个人启动文件夹、打包应用启动任务分组，统计可暂停、原已关闭、策略管理和无法识别的数量。参考 [Windows 启动应用](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows)和[打包应用的任务状态](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptaskstate)。打包应用只处理当前用户有明确启动任务记录且已启用的入口。具体存储格式可能随 Windows 版本变化。无法识别的状态会阻止新登录。保留全机项、计划任务、服务、驱动、RunOnce 和策略配置，同一应用也可能从这些独立入口启动。
+预览按当前用户常规启动项、个人启动文件夹、打包应用启动任务分组，统计可暂停、原已关闭、策略管理和无法识别的数量。参考 [Windows 启动应用](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows)和[打包应用的任务状态](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptaskstate)。打包应用只处理当前用户有明确启动任务记录且已启用的入口。具体存储格式可能随 Windows 版本变化。无法识别的状态会阻止新登录。常规保护保留全机项、计划任务、服务、驱动、RunOnce 和策略配置，同一应用也可能从这些独立入口启动。
 
 确认没有游戏、现有分身或未恢复记录，核对主桌面相关进程、播放和录音设备。在独立终端执行以下命令。
 
@@ -49,9 +49,30 @@ $rail = '.\native\windows\control.ps1'
 
 登录前再次枚举，记录原状态，只暂停已启用的入口。所有暂停状态均核实后才创建分身。等待分身 Explorer 的启动队列完成证据，恢复原值并回读。常规项与快捷方式只写个人启用标志，原值缺失时恢复为缺失。打包应用额外核对任务键的写入时间。日志只保留摘要、开关值和标记。遇到用户改动保留新值，发现冲突不发放启动凭证。计时到期不能作为成功证据。
 
-在第二个终端核实同一次绑定、主桌面进程和音源。确认 `UserStartupPending`、`AccountStartupPending`、`SteamStartupPending` 全为 False，分身运行期间保留 `SessionMarkersPending`。运行 `& $rail SelfTest`，仅在自测通过、已核实恢复且获准启动游戏时运行 `& $rail Play -StartupTrial`。UAC 由用户处理。失败时不能改用旧版名单、普通登录或主桌面输入。
+在第二个终端核实同一次绑定、主桌面进程和音源。确认 `UserStartupPending`、`AccountStartupPending`、`VendorStartupPending`、`SteamStartupPending` 全为 False，分身运行期间保留 `SessionMarkersPending`。运行 `& $rail SelfTest`，仅在自测通过、已核实恢复且获准启动游戏时运行 `& $rail Play -StartupTrial`。UAC 由用户处理。失败时不能改用旧版名单、普通登录或主桌面输入。
 
 断电后保留 `account-startup.pending`。只有原宿主和分身都已退出时，才可用 `& $rail RestoreUserStartup` 核对并恢复本次改动，再查 `Privacy`。启动命令、快捷方式或记录出现无法确认的变化时保留记录。禁止执行启动命令、清理目录或重开全部开关。正常结束仍须核对[注销后的启动标记](#注销后核对自启动)。
+
+### 可选的华硕与技嘉登录任务保护
+
+已启用当前用户自启保护的 Windows 设备可以另选下列两项。默认关闭。选择只在这台设备保存。任务的启用开关作用于整台电脑，暂停期间其他同时登录的用户也可能跳过这两个任务。
+
+| 计划任务 | 必须匹配的操作 |
+| --- | --- |
+| `\ASUS\NoiseCancelingEngine` | 华硕 MBLedSDK 的 `NoiseCancelingEngine.exe` |
+| `\AIMemoryBoost` | 技嘉 AIMemoryBoostModule 的 `GbtVarDumpCmd.exe`，登录延迟 1 秒 |
+
+在安装版运行 `node cli.mjs desktop check`，用 `& $rail PreviewVendorStartup` 复核可暂停、禁用、缺失和未知数量。执行文件、登录身份、参数或触发器与[预期定义](windows/VendorTasks.cs)不符时先查原因。只跳过缺失或原本关闭的任务，不停进程，不改其他计划任务。
+
+- `desktop vendor-once` 在每次需要暂停时启动单次助手。两项共用一次 Windows 提权确认。
+- `desktop vendor-batch` 允许同一用户在当前 Windows 会话中短时复用。首次通过系统确认后，最多 30 分钟内接受 3 次分身启动，包含首次。截止后不再接收新启动，已经暂停的任务仍会恢复。可用 `& $rail CheckVendorGuard` 核验空闲助手，用 `desktop vendor-stop` 提前结束复用，保留下次偏好。
+- `desktop vendor-off` 关闭这两项保护，保留普通自启保护。关闭普通自启保护会同时取消两项保护。以上 `desktop` 命令均在安装版 `node cli.mjs` 后调用。修改偏好后重新执行 `node cli.mjs suite`。源码版的两个本机布尔开关为 `pauseVendorTasks` 与 `reuseVendorGuard`，后者要求前者已开，前者要求 `pauseAllUserStartup` 已开。
+
+继续使用上方的 `Connect -AllUserStartup -StartupTrial -Hold`。需要时，由用户确认 Windows 弹出的 `RailVendorGuard.exe`。取消或校验失败不会继续登录。普通宿主负责游戏分身，仅短时助手能更改前述两个任务的 [Enabled](https://learn.microsoft.com/en-us/windows/win32/taskschd/registeredtask-enabled) 属性。助手只与本次用户、会话和同一版本的宿主通信，不接收命令行、路径或任务定义，不安装服务，不修改 UAC 或任务权限。游戏的 `Play` 和 `ResumeWorker` 仍独立请求系统确认。
+
+核实本次 `host.log` 的 `vendor-startup paused-verified`、`child-shell-startup-complete` 和 `vendor-startup restored-verified`，确保恢复核验早于 `ready`。没有可暂停任务时只记 `vendor-startup skipped count=0`。中断时会尝试回滚，宿主断线或失联超过 650 秒也会触发恢复。完整 XML、原开关或上次运行时间异常时不发放游戏启动凭证。
+
+断电或强制结束助手可能留下 `vendor-startup.pending`。先查 `Privacy` 和 `Status`。停止新登录，确认分身与助手均已结束。在 Windows 任务计划程序中对照该记录的两项顺序（技嘉、华硕）及原来的 on、off、missing 状态，仅在身份可核实且确属本次暂停时恢复原开关。然后运行 `& $rail ConfirmVendorStartup`。它只比对原始定义一致性，完全相符才清除本次记录。状态不符时保留记录核查，不要直接删文件或一律启用。
 
 ## 保护主桌面的 Steam
 
@@ -186,7 +207,7 @@ node native/preview.mjs
 2. `End` 会等待 [Windows 注销](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtslogoffsession)，检查会话已消失且没有残留进程。宿主只在当前用户的 `Explorer\SessionInfo\<子会话编号>` 下清理本次新建、时间仍匹配且为空的 `StartupHasBeenRun` 和 `RunStuffHasBeenRun`。保留原有标记、主桌面和其他会话。清理后回读，再输出带本次编号和登录时间的 `end-verified`。
    `End` 已请求注销后，如果 Windows 暂时拒绝查询会话状态，宿主会在原有 20 秒期限内重试。仍须确认会话和进程都已退出，并核验本轮标记。持续拒绝访问、标记归属变化或注册表错误会保留待恢复记录。仅有 `end-requested` 或 Windows 的注销事件时，仍需按下一步核对。
 
-3. 运行 `& $rail Privacy`。正常收尾后 `SessionMarkersPending`、`SteamStartupPending`、`UserStartupPending` 应均为 `False`。若宿主意外退出，先用 `Status` 和原会话记录确认游戏及分身状态。原游戏还在时保留收据。已注销时，可用 `& $rail RestoreSessionMarkers` 重试。新建分身前也会尝试处理旧收据。编号已复用、时间或内容不符时停止并查看 `check.log` 或 `host.log`，不要按编号手动删除。
+3. 运行 `& $rail Privacy`。正常收尾后 `SessionMarkersPending`、`SteamStartupPending`、`AccountStartupPending`、`UserStartupPending`、`VendorStartupPending` 应均为 `False`。若宿主意外退出，先用 `Status` 和原会话记录确认游戏及分身状态。原游戏还在时保留收据。已注销时，可用 `& $rail RestoreSessionMarkers` 重试。新建分身前也会尝试处理旧收据。编号已复用、时间或内容不符时停止并查看 `check.log` 或 `host.log`，不要按编号手动删除。
 
 主桌面下次登录后，`Privacy` 的 `ConsoleStartup` 读取该次资源管理器的 Shell-Core 事件。`RunObserved` 表示常规启动项已被枚举，各应用的运行结果另查。`RunOnceOnly` 表示只看到了单次启动项。`Unknown` 表示事件不完整、资源管理器已重启或无法确定。清理旧分身不会重放本次主桌面的启动命令。
 

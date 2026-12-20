@@ -78,6 +78,13 @@ export async function suite(home=dataHome(),{sync=false}={}){
       previous.pauseAllUserStartup=protection.enabled
       delete previous.pauseSteamStartup
     }
+    // Only an explicit device choice can enable the two machine-wide tasks.
+    delete previous.pauseVendorTasks
+    delete previous.reuseVendorGuard
+    if(protection.enabled&&protection.vendor){
+      previous.pauseVendorTasks=true
+      previous.reuseVendorGuard=protection.vendor==='batch'
+    }
     const current={...previous,uiObjectAssist:enabled('ui'),lumineTakeover:win&&flags.enabled===true}
     await atomicJSON(features,validateFeatures(current))
     for(const id of ['ui','du'])if(enabled(id))await atomicJSON(join(local,id,'model.json'),await readJSON(config(home,id)))
@@ -108,17 +115,31 @@ export async function platformInfo(home=dataHome()){
 export async function desktop(action,home=dataHome()){
   if(!win)throw Error('windows-only')
   const root=await suite(home,{sync:true})
-  if(['check','startup-on','startup-off'].includes(action)){
+  if(['check','startup-on','startup-off','vendor-once','vendor-batch','vendor-off','vendor-stop'].includes(action)){
     const ctl=join(root,'native','windows','control.ps1')
     const inspect=async()=>{
       const {stdout}=await run(powershell(),['-NoProfile','-NonInteractive','-Command',previewCommand],
         {env:{...psEnv(),RAIL_STATUS:ctl},windowsHide:true,cwd:root,timeout:45000})
-      return startupReport(JSON.parse(stdout.trim()),(await startupSetting()).enabled)
+      const settings=await startupSetting()
+      return startupReport(JSON.parse(stdout.trim()),settings.enabled,settings.vendor)
     }
     const first=await inspect()
     if(action==='check')return first
+    const vendor=first.startup.vendor
+    if(action==='vendor-stop'){
+      if(vendor.pending)throw Error('startup-recovery-pending')
+      if(vendor.running)await command(root,'native/windows/control.ps1',['StopVendorGuard'])
+      return inspect()
+    }
     canSetStartup(first)
-    const enabled=action==='startup-on'
+    const enabled=action.startsWith('vendor-')?first.startup.enabled:action==='startup-on'
+    const mode=!enabled||action==='vendor-off'?'off':action==='vendor-once'?'once':
+      action==='vendor-batch'?'batch':vendor.mode
+    if(['vendor-once','vendor-batch'].includes(action)){
+      if(!enabled||!first.protected)throw Error('vendor-needs-protection')
+      if(!vendor.available||first.startup.issue)throw Error('vendor-unavailable')
+    }
+    if(vendor.running&&mode!=='batch')await command(root,'native/windows/control.ps1',['StopVendorGuard'])
     // ProtectProfile writes the project's own no-login marker, not any
     // Windows startup settings. Turning pausing off never removes that guard.
     if(enabled&&!first.protected){
@@ -127,10 +148,11 @@ export async function desktop(action,home=dataHome()){
       if(!guarded.protected)throw Error('profile-guard-unverified')
       canSetStartup(guarded)
     }
-    await saveStartupSetting(enabled)
+    await saveStartupSetting(enabled,undefined,mode)
     await suite(home,{sync:true})
     const local=await readJSON(join(root,'.local','native','features.json'))
-    if(local.pauseAllUserStartup!==enabled)throw Error('startup-setting-changed')
+    if(local.pauseAllUserStartup!==enabled||!!local.pauseVendorTasks!==(mode!=='off')||
+       !!local.reuseVendorGuard!==(mode==='batch'))throw Error('startup-setting-changed')
     return inspect()
   }
   if(action==='build'){

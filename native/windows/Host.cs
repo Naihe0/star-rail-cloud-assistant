@@ -50,17 +50,21 @@ sealed class Host : Form {
     readonly SteamStartupPause steam = new SteamStartupPause(new WindowsSteamStartup(), Dir, Note);
     readonly UserStartupPause apps = new UserStartupPause(new WindowsUserStartup(), Dir, Note);
     readonly AccountStartupPause account = new AccountStartupPause(new CurrentUserSignIn(),Dir,Note);
+    readonly VendorSession vendors = new VendorSession(Dir,Note);
+    string vendorMode;
     bool allUserStartup;
     readonly SessionMarkers markers = new SessionMarkers(Dir,new ExplorerMarkers(),Isolation.LoggedOff,Note);
     bool logoffRequested;
     string selectedApps;
     bool trial;
     string trialFile;
-    bool StartupPaused { get { return account.Active || steam.Active || apps.Active; } }
+    bool StartupPaused { get { return account.Active || steam.Active || apps.Active || vendors.Active; } }
     void RestoreStartup() {
-        if (account.Active) account.RestorePending();
-        try { if (apps.Active) apps.RestorePending(); }
-        finally { if (steam.Active) steam.RestorePending(); }
+        try {
+            if (account.Active) account.RestorePending();
+            try { if (apps.Active) apps.RestorePending(); }
+            finally { if (steam.Active) steam.RestorePending(); }
+        } finally { if(vendors.Active)vendors.Restore(); }
     }
     int shellPid = -1;
     long nextShellCheck, nextMarkerCheck;
@@ -116,6 +120,7 @@ sealed class Host : Form {
         Note("configured local-only focus=false clipboard=false audio=off size=1920x1080");
     }
     void Start(bool pauseSteam,ReconnectTarget target=null) {
+        if (vendors.Pending) throw new InvalidOperationException("vendor-startup-recovery-required");
         if (account.Pending) throw new InvalidOperationException("account-startup-recovery-required");
         if (!trial) ProfileGuard.RequireUnprotected();
         else if (allUserStartup) {
@@ -143,6 +148,7 @@ sealed class Host : Form {
             ProfileGuard.RequireTrialProfile();
             if (allUserStartup ? !account.VerifyPaused() : (!steam.VerifyPaused() || !apps.VerifyPaused(9)))
                 throw new InvalidOperationException("trial-not-fully-paused");
+            vendors.VerifyPaused();
         }
         control.Connect();
         Note(target==null ? "connecting" : "reconnecting child="+target.Child+" epoch="+target.Epoch+" game="+target.Game+" born="+target.Birth);
@@ -178,6 +184,16 @@ sealed class Host : Form {
             throw new InvalidOperationException("old-marker-session-still-running");
         markers.BeforeConnect();
         if (allUserStartup || pauseSteam || selectedApps!=null) SteamShellEvidence.CheckLog();
+        if (vendorMode!=null) {
+            if (!allUserStartup || !trial)throw new InvalidOperationException("vendor-guard-needs-protected-login");
+            vendors.Begin(vendorMode=="vendor-batch");
+            life.Restart();
+            // Consent can take time. Recheck the parent before touching its login entries.
+            Isolation.CheckParent();
+            ProfileGuard.RequireTrialProfile();
+            if (Process.GetProcessesByName("StarRail").Length>0 || Isolation.Child()!=prior)
+                throw new InvalidOperationException("desktop-changed-during-consent");
+        }
         parentSteam=SteamIdentity(Isolation.Id);
         if (allUserStartup) account.Begin();
         else {
@@ -285,6 +301,7 @@ sealed class Host : Form {
                 throw new InvalidOperationException("child-shell-run-missing");
             if (complete<=0) return;
             Note("child-shell-startup-complete pid="+shellPid+" record="+complete);
+            vendors.VerifyPaused();
             if (trial && (allUserStartup ? !account.VerifyPaused() : (!steam.VerifyPaused() || !apps.VerifyPaused(9))))
                 throw new InvalidOperationException("startup-selection-changed");
             RestoreStartup();
@@ -292,7 +309,7 @@ sealed class Host : Form {
                 throw new InvalidOperationException("steam-process-changed");
             Note("steam-processes-verified parent="+(parentSteam.Length>0 ? "unchanged" : "absent")+" child=absent");
             if (trial) {
-                if (account.Pending || apps.Pending || File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
+                if (vendors.Pending || account.Pending || apps.Pending || File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
                     (allUserStartup ? !account.Restored : (selectedApps.Split(',').Any(a=>apps.Preview(a)!=1) ||
                     !new WindowsSteamStartup().Approval().SequenceEqual(new byte[]{2,0,0,0,0,0,0,0,0,0,0,0}))))
                     throw new InvalidOperationException("trial-restore-check");
@@ -326,7 +343,7 @@ sealed class Host : Form {
         // Restoring while a pending logon can still launch startup entries
         // reintroduces the Steam race. On failure terminate only our new
         // child login, synchronously, before restoring the setting.
-        if (StartupPaused && !published && started>0) {
+        if ((StartupPaused || vendorMode!=null) && !published && started>0) {
             int candidate=child>0 ? child : Isolation.Child();
             if (candidate>0 && candidate!=Isolation.Id) {
                 try {
@@ -374,6 +391,15 @@ sealed class Host : Form {
     [STAThread]
     public static int Main(string[] args) {
         if (args.Length==0) return 2;
+        string vendor=null;
+        if(args.Length==3 && args[0]=="connect-all-user" && args[1]=="startup-trial" &&
+            (args[2]=="vendor-once" || args[2]=="vendor-batch")){
+            vendor=args[2]; args=args.Take(2).ToArray();
+        }
+        if(args.Length==1 && (args[0]=="vendor-stop" || args[0]=="vendor-check")) {
+            try {return VendorSession.Idle(args[0]=="vendor-stop") ? 0:5;}
+            catch {return 1;}
+        }
         bool reattach=args[0]=="reconnect" || args[0]=="reconnect-check";
         bool dynamicTrial=args.Length==2 && args[0]=="connect-all-user" && args[1]=="startup-trial";
         bool fresh=dynamicTrial || args[0]=="connect" || args[0]=="connect-pause-steam";
@@ -387,7 +413,7 @@ sealed class Host : Form {
             if(!dynamicTrial) {
                 try { UserStartupPause.SelectApps(args[1]); } catch (InvalidOperationException) { return 2; }
             }
-        } else if (args.Length!=1 || Array.IndexOf(new[]{"check","probe","connect","connect-pause-steam","restore-steam","restore-apps","restore-markers"},args[0])<0) return 2;
+        } else if (args.Length!=1 || Array.IndexOf(new[]{"check","probe","connect","connect-pause-steam","restore-steam","restore-apps","restore-markers","confirm-vendors"},args[0])<0) return 2;
         // Before the mutex, ownership log, Steam guard and ActiveX login.
         if (ProfileGuard.OpensSession(args[0]) && ProfileGuard.Current && !trial) return ProfileGuard.BlockedExit;
         bool created;
@@ -399,6 +425,11 @@ sealed class Host : Form {
             else if (!reattach && !fresh) LogPath=Path.Combine(Dir,"check.log");
             if (args[0]!="reconnect") File.WriteAllText(LogPath,"");
             try {
+                if(args[0]=="confirm-vendors"){
+                    if(Process.GetProcessesByName("RailVendorGuard").Any(p=>p.SessionId==Isolation.Id))
+                        throw new InvalidOperationException("vendor-guard-still-active");
+                    new VendorSession(Dir,Note).ConfirmPending(); return 0;
+                }
                 if (args[0]=="restore-markers") {
                     var pending=new SessionMarkers(Dir,new ExplorerMarkers(),Isolation.LoggedOff,Note);
                     if (!pending.Complete(Isolation.Id)) throw new InvalidOperationException("marker-session-still-running");
@@ -437,6 +468,7 @@ sealed class Host : Form {
                         window.Prepare();
                         window.trial=trial;
                         window.allUserStartup=dynamicTrial;
+                        window.vendorMode=vendor;
                         if (fresh && !dynamicTrial && args.Length>=2) window.selectedApps=args[1];
                         if(reattach || fresh) window.Start(args[0]=="connect-pause-steam",target);
                     } finally {window.Cleanup();}
