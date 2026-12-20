@@ -32,6 +32,13 @@ static class SessionMarkerTests {
     static SessionMarkers Guard(Func<int,bool> gone=null) {
         return new SessionMarkers(dir,store,gone ?? (id=>offline && id!=Parent),line=>{});
     }
+    sealed class RegistryDenied : ISessionMarkers {
+        public System.Collections.Generic.Dictionary<int,int> Existing() { return store.Existing(); }
+        public MarkerState Read(int child) { throw new Win32Exception(5); }
+        public void Remove(int child,bool startup,long logon,long stamp,Func<int,bool> gone) {
+            throw new Exception("registry failure must stop before writes");
+        }
+    }
     static RegistryKey Key(int id) {
         return hive.CreateSubKey(ExplorerMarkers.Root+@"\"+id);
     }
@@ -167,6 +174,58 @@ static class SessionMarkerTests {
         Write(21);
         Deny(()=>g.Capture(epoch+1),"marker-outside-login");
         Check(!g.Pending && Intact(21),"future stamp never claimed");
+        // Windows may briefly refuse the WTS status query during the
+        // transition from disconnected to gone, including between checks.
+        int polls=0;
+        g=Start(22,id=>{
+            if(++polls==1) return false;
+            if(polls<=3) throw new Win32Exception(5);
+            return true;
+        });
+        for(int i=0;i<3;i++)
+            Check(!g.Complete(Parent,true) && Intact(22) && g.Pending,"unconfirmed logoff keeps both leaves");
+        Check(g.Complete(Parent,true) && !g.Pending && store.Read(22).Run==0 &&
+            store.Read(22).Startup==0,"delayed WTS confirmation");
+
+        g=Start(23,id=>{throw new Win32Exception(5);});
+        for(int i=0;i<4;i++) Check(!g.Complete(Parent,true) && Intact(23) && g.Pending,"denial never proves logoff");
+        bool denied=false;
+        try {g.Complete(Parent);} catch(Win32Exception e){denied=e.NativeErrorCode==5;}
+        Check(denied && g.Pending && Intact(23),"one-shot recovery still reports access denied");
+        Check(Guard().Complete(Parent),"verified recovery after a persistent denial");
+
+        polls=0;
+        g=Start(24,id=>{if(++polls==3)throw new Win32Exception(5);return true;});
+        Check(!g.Complete(Parent,true) && g.Pending && store.Read(24).Startup==0 &&
+            store.Read(24).Run!=0,"second write deferred");
+        Check(g.Complete(Parent,true) && !g.Pending && store.Read(24).Run==0,"resume second write");
+
+        polls=0;
+        g=Start(25,id=>{if(++polls==1)throw new Win32Exception(5);return true;});
+        Check(!g.Complete(Parent,true) && g.Pending && Intact(25),"wait before session reuse");
+        using (var k=Key(25)) k.SetValue("LastLogonTime",BitConverter.GetBytes(epoch+100));
+        Deny(()=>g.Complete(Parent,true),"session-marker-login-reused");
+        Check(Intact(25) && g.Pending,"reused ID still protected after denial");
+        ResetFixture();
+        g=Start(26,id=>{throw new Win32Exception(87);});
+        bool other=false;
+        try{g.Complete(Parent,true);} catch(Win32Exception e){other=e.NativeErrorCode==87;}
+        Check(other && g.Pending && Intact(26),"other status errors stay fatal");
+        ResetFixture();
+
+        g=Start(27);
+        var blocked=new SessionMarkers(dir,new RegistryDenied(),id=>true,line=>{});
+        bool registryDenied=false;
+        try {blocked.Complete(Parent,true);} catch(Win32Exception e){registryDenied=e.NativeErrorCode==5;}
+        Check(registryDenied && g.Pending && Intact(27),"registry errors are not WTS transitions");
+        Check(g.Complete(Parent) && !g.Pending,"receipt still valid after registry read failure");
+
+        polls=0;
+        g=Start(28,id=>{if(++polls==4) throw new Win32Exception(5);return true;});
+        Check(!g.Complete(Parent,true) && g.Pending && store.Read(28).Run==0 &&
+            store.Read(28).Startup==0,"final confirmation still required");
+        Check(g.Complete(Parent,true) && !g.Pending,"finish after final query delay");
+
         Check(Intact(Parent) && Intact(42),"parent and unrelated session unchanged");
         Console.WriteLine("verified "+assertions);
     }

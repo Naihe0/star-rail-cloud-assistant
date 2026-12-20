@@ -357,7 +357,7 @@ sealed class Host : Form {
                 // End is asynchronous. Do not report success on the request
                 // alone. A disconnected game can remain alive for reconnect.
                 var wait=Stopwatch.StartNew();
-                while (!markers.Complete(Isolation.Id)) {
+                while (!markers.Complete(Isolation.Id,logoffRequested)) {
                     if (wait.ElapsedMilliseconds>=(logoffRequested ? 20000 : 2500)) {
                         Note("session-markers-deferred");
                         if (logoffRequested) throw new InvalidOperationException("child-logoff-unconfirmed");

@@ -1,5 +1,5 @@
 {
-  "sha256": "8c695f2eb9f0c4715f06f6b665ccd0cfe98edda4c3d14f3bb7d4709971c4cb22",
+  "sha256": "890594ef35ecc6f02e1c926f0b23b261a26748d2b70f0440d634014d0768c1a7",
   "files": {
     "LICENSE": "3454103fdfef28486ccba269c49c84b817496b77c27d26be7921c1c0755671da",
     "automation/README.md": "75c8d47e70ef33809b30a50eb215417736ac45096f88d2c52d6a56a54a55d00f",
@@ -176,7 +176,7 @@
     "config/profile.example.json": "f466a303f04136fe86bdbeac8db2c88e662592aa970f2f9d2bdf281988772a66",
     "docs/AGPL-3.0.txt": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
     "docs/playbook.md": "f8cbe1bfdf311c5002083349232590a424f0162e2e4d24e272fa849c6f14dad5",
-    "native/README.md": "73ab52968e1d7794e4f9ed23ce2179d46092c5020f5eedc28ac4bd6a0d91dd18",
+    "native/README.md": "43cd658ebdaf8fb2d8af9305c6adfa92043ba1ca7c1f9324f44b8fcc2b40e236",
     "native/TRAVEL.md": "946b8ddae5a6f49215f4e56cd2df8f664e052f7c9835f0f88e7cc822f697757d",
     "native/background/Monitor.cs": "042a694fd3e0b2b4da3ed5426bf59f188b84ca45b69437f8b2c5aa5ed697f871",
     "native/background/Probe.cs": "2b234490ac734792715f973e982dab70ebee0a16cb8c3a1d71cf7664e194f5d7",
@@ -235,10 +235,10 @@
     "native/watch.mjs": "096fe1174c454946f7844cb3ecca548d85709e976a4314d5adab0418e93668c1",
     "native/windows/Host.AccountStartup.cs": "d547d5925a9fd4a08fe8846ec691cc13c510a1a024891c2ada608c98e780c7d7",
     "native/windows/Host.Reconnect.cs": "efbd8b4acf06b2a74bd820b07377087c175a51fc8491989a605da983c4ee47ea",
-    "native/windows/Host.SessionMarkers.cs": "d60431cb09572cd40a379f3e28a0455125e15d9c74056e20ed8c43752d98dbf4",
+    "native/windows/Host.SessionMarkers.cs": "d43c1e20bfe214f49a383d38d48ce876cd5a39601d282317f16d38a1f7b7fd5d",
     "native/windows/Host.Steam.cs": "73e720e9a7ab2381e42f8b94286dd3aa46495dab4fb8bca9b8b7e1be0cf1dd5d",
     "native/windows/Host.UserStartup.cs": "d5dee7e66e53a8e0b9e470311e66fc0b94dd6566cde0625d40c717c40fbe6679",
-    "native/windows/Host.cs": "e02ee0d86d3d96c1c58dfa770fa228091926244a58c4ff8c336f0ccbc8cdc42f",
+    "native/windows/Host.cs": "ea0badd8c7c2fcfff9ef095917b456f7ec443e532f8cf1597534cd2e6fec7d61",
     "native/windows/Isolation.cs": "d74c9ded40e386dbc2977c65311dc9681fcbf397a1e6c2391fe1d091e11b5de9",
     "native/windows/RouteView.cs": "a180d893b8ba61f182953421971c05af42841e90d8f80123117722d5758e3cf3",
     "native/windows/Worker.Drive.cs": "b45ee7eea2d6915c6caceb595da22a48d395f369a58a708f8631cecc0e6da672",

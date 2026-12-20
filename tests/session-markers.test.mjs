@@ -17,7 +17,9 @@ test('End verifies the same logged-off child and receipt before reporting succes
   assert.match(host,/markers\.BeforeConnect\(\);[\s\S]*steam\.Begin\(/);
   assert.match(host,/CaptureMarkers\(child,epoch\)[\s\S]*Isolation\.CheckPair[\s\S]*WTSLogoffSession\(IntPtr.Zero,child,false\)/);
   assert.match(host,/CaptureMarkers\(candidate,logged\)[\s\S]*WTSLogoffSession\(IntPtr.Zero,candidate,true\)/);
-  assert.match(host,/while \(!markers\.Complete\(Isolation\.Id\)\)[\s\S]*end-verified child=/);
+  assert.match(host,/while \(!markers\.Complete\(Isolation\.Id,logoffRequested\)\)[\s\S]*logoffRequested \? 20000 : 2500[\s\S]*Thread\.Sleep\(150\)[\s\S]*end-verified child=/);
+  assert.match(store,/if \(!ending\) return CompleteChecked\(console,loggedOff\)/);
+  assert.match(store,/try \{ return loggedOff\(id\); \}[\s\S]*if \(error.NativeErrorCode!=5\) throw;/);
   assert.match(controller,/end-verified child=[^\r\n]+binding\.Child[^\r\n]+binding\.Epoch/);
   assert.match(controller,/SessionMarkersPending=/);
   assert.doesNotMatch(controller,/-notmatch 'end-requested'/);
@@ -36,7 +38,7 @@ test('Windows private registry hive exercises marker ownership, disconnect, logo
         windows('Host.SessionMarkers.cs'),path('windows/SessionMarkerTests.cs')],{windowsHide:true});
       const {stdout}=await run(exe,[],{windowsHide:true,timeout:20000});
       assert.match(stdout.trim(),/^verified [0-9]+$/);
-      assert.ok(Number(stdout.trim().split(' ')[1])>=30);
+      assert.ok(Number(stdout.trim().split(' ')[1])>=50);
     } finally {
       for(const name of await readdir(dir)){
         if(/^(MarkerTests\.exe|fixture\.dat(?:\.LOG[12]?)?|session-markers\.pending(?:\.[a-f0-9]+\.tmp)?)$/i.test(name))

@@ -162,19 +162,41 @@ internal sealed class SessionMarkers {
 
     // A disconnected login keeps its receipt for reconnect. No command
     // accepts a registry path or a cleanup target from the caller.
-    internal bool Complete(int console) {
+    // During an asynchronous End, WTS can return access denied briefly
+    // before the session disappears. Let the host's existing deadline bound
+    // retries. Never treat this result as evidence of logoff or retry a
+    // registry error, ownership mismatch or an explicit recovery operation.
+    sealed class QueryDeferred : Exception {}
+    bool reportedDelay;
+    bool CheckDuringLogoff(int id) {
+        try { return loggedOff(id); }
+        catch (Win32Exception error) {
+            if (error.NativeErrorCode!=5) throw;
+            throw new QueryDeferred();
+        }
+    }
+    internal bool Complete(int console,bool ending=false) {
+        if (!ending) return CompleteChecked(console,loggedOff);
+        try { return CompleteChecked(console,CheckDuringLogoff); }
+        catch (QueryDeferred) {
+            if (!reportedDelay) note("session-logoff-query-deferred child="+child+" win32=5");
+            reportedDelay=true;
+            return false;
+        }
+    }
+    bool CompleteChecked(int console,Func<int,bool> confirmGone) {
         if (!Bound && Pending) Load();
         if (!Bound) return true;
-        if (console<=0 || console==child || !loggedOff(child)) return false;
+        if (console<=0 || console==child || !confirmGone(child)) return false;
         CheckReceipt();
         var current=store.Read(child);
         if (Count(current)>0 && (current.Logon!=owned.Logon || owned.Logon<epoch))
             throw new InvalidOperationException("session-marker-login-reused");
         Verify(current);
-        if (owned.Startup>0 && current.Startup>0) store.Remove(child,true,owned.Logon,owned.Startup,loggedOff);
-        if (owned.Run>0 && current.Run>0) store.Remove(child,false,owned.Logon,owned.Run,loggedOff);
+        if (owned.Startup>0 && current.Startup>0) store.Remove(child,true,owned.Logon,owned.Startup,confirmGone);
+        if (owned.Run>0 && current.Run>0) store.Remove(child,false,owned.Logon,owned.Run,confirmGone);
         var after=store.Read(child);
-        if (!loggedOff(child) || (after.Logon!=0 && after.Logon!=owned.Logon) ||
+        if (!confirmGone(child) || (after.Logon!=0 && after.Logon!=owned.Logon) ||
             ((excluded&1)==0 && after.Run!=0) || ((excluded&2)==0 && after.Startup!=0))
             throw new InvalidOperationException("session-marker-verification-failed");
         CheckReceipt();
