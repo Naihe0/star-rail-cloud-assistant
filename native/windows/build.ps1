@@ -20,7 +20,15 @@ foreach ($target in $targets) {
     $entry = Join-Path $PSScriptRoot "$target.cs"
     $exe = Join-Path $dir "Rail$target.exe"
     $extra = @(Get-ChildItem -LiteralPath $PSScriptRoot -Filter "$target.*.cs" -File | ForEach-Object FullName)
-    if ($target -eq 'Worker') { $extra += Join-Path $PSScriptRoot 'Host.Reconnect.cs' }
+    if ($target -eq 'Worker') {
+        $extra += Join-Path $PSScriptRoot 'Host.Reconnect.cs'
+        # The one-use game dispatcher runs the same bounded task transaction
+        # in its own process. Only the worker entry point is exposed.
+        foreach ($source in 'VendorTasks.cs','VendorLink.cs','VendorGuard.cs') {
+            $extra += Join-Path $PSScriptRoot $source
+        }
+        $extra += '/main:RailLocal.Worker'
+    }
     if ($target -in 'Host','VendorGuard') {
         $extra += Join-Path $PSScriptRoot 'VendorTasks.cs'
         $extra += Join-Path $PSScriptRoot 'VendorLink.cs'

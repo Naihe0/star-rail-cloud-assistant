@@ -15,7 +15,8 @@ internal sealed class VendorSession {
     readonly string pending;
     readonly Action<string> note;
     VendorTask[] before;
-    NamedPipeClientStream pipe;
+    NamedPipeClientStream pipe,gameLifetime;
+    int preparedPid;
     bool ownsRecord,confirmed;
     internal VendorSession(string dir,Action<string> log) {
         pending=Path.Combine(dir,Journal);
@@ -40,12 +41,13 @@ internal sealed class VendorSession {
         VendorTask.Require(list.Length<=1);
         return list.Length==0 ? 0:list[0].Id;
     }
-    internal static NamedPipeClientStream Open(int pid,int timeout) {
-        var stream=new NamedPipeClientStream(".",VendorLink.Name,PipeAccessRights.ReadWrite,
+    internal static NamedPipeClientStream Open(int pid,int timeout,bool game=false) {
+        string name=game ? VendorLink.GameName(Process.GetCurrentProcess().Id):VendorLink.Name;
+        var stream=new NamedPipeClientStream(".",name,PipeAccessRights.ReadWrite,
             PipeOptions.Asynchronous,TokenImpersonationLevel.Identification,HandleInheritability.None);
         try {
             stream.Connect(timeout);
-            using(VendorLink.Peer(stream,false,pid))return stream;
+            using(VendorLink.Peer(stream,false,pid,game))return stream;
         } catch {stream.Dispose();throw;}
     }
     internal static bool Idle(bool close) {
@@ -61,27 +63,35 @@ internal sealed class VendorSession {
         }
         return true;
     }
-    static int Launch(bool batch) {
-        string exe=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"RailVendorGuard.exe");
-        var info=new ProcessStartInfo(exe,(batch ? "batch ":"once ")+Process.GetCurrentProcess().Id){
+    static int Launch(bool batch,bool prepareGame) {
+        string exe=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,prepareGame ? "RailWorker.exe":"RailVendorGuard.exe");
+        var caller=Process.GetCurrentProcess();
+        string args=prepareGame ? "prepare-game "+caller.Id+" "+caller.StartTime.ToFileTimeUtc() :
+            (batch ? "batch ":"once ")+caller.Id;
+        var info=new ProcessStartInfo(exe,args){
             Verb="runas",UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,
             WorkingDirectory=Environment.SystemDirectory
         };
         using(var process=Process.Start(info))return process.Id;
     }
-    internal void Begin(bool batch) {
+    internal void Begin(bool batch,bool prepareGame=false) {
         VendorTask.Require(!Pending);
         before=Inspect();
         int count=before.Count(t=>t!=null && t.Enabled);
-        if(count==0){note("vendor-startup skipped count=0");return;}
+        if(count==0){
+            if(prepareGame)throw new InvalidOperationException("no-combined-protection-needed");
+            note("vendor-startup skipped count=0");return;
+        }
         int pid=Existing();
         bool reuse=pid!=0;
+        if(prepareGame && (batch || reuse))throw new InvalidOperationException("cannot-combine-reusable-guard");
         if(reuse && !batch)throw new InvalidOperationException("close-previous-vendor-guard");
         if(!reuse) {
-            note("vendor-guard consent-requested mode="+(batch?"batch":"once"));
-            pid=Launch(batch);
+            note("vendor-guard consent-requested mode="+(prepareGame?"game":batch?"batch":"once"));
+            pid=Launch(batch,prepareGame);
+            if(prepareGame)preparedPid=pid;
         }
-        pipe=Open(pid,reuse ? 3500:15000);
+        pipe=Open(pid,reuse ? 3500:15000,prepareGame);
         string snapshot=VendorTask.Snapshot(before);
         VendorTask.Require(snapshot==VendorTask.Snapshot(Inspect()));
         using(var f=new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
@@ -101,6 +111,13 @@ internal sealed class VendorSession {
     internal void VerifyPaused() {
         if(before!=null)VendorChange.VerifyPaused(before,Inspect());
     }
+    // After successful restoration the host keeps only a lifetime handle.
+    // There are no commands to start games or change tasks on this channel.
+    internal void CancelGame() {
+        if(gameLifetime!=null)gameLifetime.Dispose();
+        gameLifetime=null;
+    }
+    internal int PreparedPid {get{return gameLifetime==null ? 0:preparedPid;}}
     internal void Restore() {
         if(before==null)return;
         bool requireProof=ownsRecord;
@@ -115,6 +132,7 @@ internal sealed class VendorSession {
                 VendorTask.Require(before.Select(t=>t==null ? 0L:t.LastRun)
                     .SequenceEqual(current.Select(t=>t==null ? 0L:t.LastRun)));
                 note("vendor-startup restored-verified count="+before.Count(t=>t!=null && t.Enabled));
+                if(preparedPid!=0){gameLifetime=pipe;pipe=null;}
             }else if(requireProof)throw new InvalidOperationException("vendor-startup-recovery-required");
         } finally {
             if(pipe!=null)pipe.Dispose();

@@ -37,7 +37,7 @@ internal static partial class Worker {
             throw new InvalidOperationException("not-in-child-session");
         MatchHost();
     }
-    static void CheckMeasuredSession(bool consume) {
+    static int CheckMeasuredSession(bool consume,bool prepared=false) {
         MatchHost();
         ProfileGuard.RequireTrialProfile();
         string path=ProfileGuard.TrialPath(Dir,hostPid,epoch);
@@ -56,12 +56,20 @@ internal static partial class Worker {
         using(var token=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.None,4096,
             consume?FileOptions.DeleteOnClose:FileOptions.None))
         {
-            if(token.Length==6) {
+            if(prepared) {
+                var reader=new BinaryReader(token);
+                if(token.Length!=10 || reader.ReadByte()!=0x42 || reader.ReadByte()!=1 || reader.ReadUInt32()>1024)
+                    throw new InvalidOperationException("invalid-prepared-receipt");
+                int launcher=reader.ReadInt32();
+                if(launcher<=0)throw new InvalidOperationException("invalid-prepared-launcher");
+                return launcher;
+            } else if(token.Length==6) {
                 var reader=new BinaryReader(token);
                 if(reader.ReadByte()!=0x41 || reader.ReadByte()!=1 || reader.ReadUInt32()>1024)
                     throw new InvalidOperationException("invalid-account-startup-receipt");
             } else if (token.Length!=1 || token.ReadByte()!=10) throw new InvalidOperationException("invalid-trial-receipt");
         }
+        return 0;
     }
     static void Dispatch(string operation,int requestedChild=0,int requestedPid=0,long requestedBirth=0,int replaceWorker=0) {
         Isolation.CheckParent();
@@ -74,10 +82,18 @@ internal static partial class Worker {
         hostStart=Process.GetProcessById(hostPid).StartTime.ToUniversalTime().ToFileTimeUtc();
         if (Isolation.Id!=parent) throw new InvalidOperationException("not-the-controller");
         MatchHost();
-        bool trial=operation=="trial-play";
+        bool prepared=operation=="prepared-play" || operation=="prepared-test";
+        bool trial=operation=="trial-play" || operation=="prepared-play";
         bool resume=operation=="resume-worker";
         bool play=operation=="play" || trial || resume;
-        if (trial) CheckMeasuredSession(false);
+        if (prepared) {
+            int launcher=CheckMeasuredSession(false,true);
+            if(operation=="prepared-play") {
+                RequirePreparedBinding(launcher);
+            } else if(IsElevated())throw new InvalidOperationException("ordinary-test-required");
+            if(Process.GetProcessesByName("StarRail").Length!=0 || File.Exists(Path.Combine(Dir,"manual.flag")))
+                throw new InvalidOperationException("prepared-child-not-empty");
+        } else if (trial) CheckMeasuredSession(false);
         string originalGame="";
         if (!play && (operation=="replay" || operation=="selftest") &&
             Process.GetProcessesByName("StarRail").Length!=0) throw new InvalidOperationException("game-running");
@@ -147,6 +163,7 @@ internal static partial class Worker {
         var registered=root.RegisterTaskDefinition(name,def,2,Isolation.Sid,null,3,null);
         try {
             MatchHost();
+            if(operation=="prepared-play")RequirePreparedBinding(CheckMeasuredSession(false,true));
             var instance=registered.RunEx(null,4,child,"");
             for(int i=0;i<60 && instance.State==2;i++) { Thread.Sleep(100);instance.Refresh(); }
         } finally { root.DeleteTask(name,0); }
@@ -325,6 +342,9 @@ internal static partial class Worker {
             ProfileGuard.Current) return ProfileGuard.BlockedExit;
         try {
             Isolation.SetProcessDPIAware();
+            if(args.Length==3 && args[0]=="prepare-game")
+                return PrepareGame(int.Parse(args[1]),long.Parse(args[2]));
+            if(args.Length==1 && args[0]=="prepared-test"){Dispatch("prepared-test");return 0;}
             if(args.Length==1 && Array.IndexOf(new[]{"selftest","play","replay","activate","inspect","trial-play"},args[0])>=0) {Dispatch(args[0]);return 0;}
             if(args.Length==4 && args[0]=="resume-worker") {
                 Dispatch(args[0],int.Parse(args[1]),int.Parse(args[2]),long.Parse(args[3]));
@@ -341,8 +361,9 @@ internal static partial class Worker {
             Guard();
             Note("worker pid="+Isolation.Pid+" session="+Isolation.Id+" display="+Screen.PrimaryScreen.Bounds);
             if(args[1]=="selftest") SelfTest();
+            else if(args[1]=="prepared-test")TestPreparedGame();
             else if(args[1]=="replay") Replay();
-            else if(args[1]=="play" || args[1]=="trial-play" || args[1]=="resume-worker") Play(args);
+            else if(args[1]=="play" || args[1]=="trial-play" || args[1]=="prepared-play" || args[1]=="resume-worker") Play(args);
             else if(args[1]=="activate" || args[1]=="inspect") ActivateGame(args[1]=="inspect");
             else return 2;
             return 0;

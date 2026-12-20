@@ -68,6 +68,12 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
   const code=raw.slice(0,end)
     .replace(/^\$controller = .*$/m,'$controller = @()')
     .replace(/^\$game = .*$/m,'$game = @()')
+    .replace(/@\(Get-Process -Name RailVendorGuard,RailWorker[^)]*?\)\.Count/, '[int]$env:FIXTURE_ACTIVE')
+    .replace('$signed = Get-AuthenticodeSignature -LiteralPath $saved', [
+      '$cert = [pscustomobject]@{}',
+      "                $cert | Add-Member ScriptMethod GetNameInfo { return $env:FIXTURE_PUBLISHER }",
+      '                $signed = [pscustomobject]@{ Status=$env:FIXTURE_SIGNED; SignerCertificate=$cert }'
+    ].join('\n'))
     .replace(/^\s*if \(-not \('RailLocal.AccountStartupSummary'.*$/m,'')
     .replace(/    if \(-not \('RailLocal\.VendorPreview'[\s\S]*?    \[RailLocal\.VendorPreview\]::Preview\(\)/,
       '    [pscustomobject]@{ReadOnly=$true;Unknown=[int]$env:FIXTURE_VENDOR;WouldPause=1;Disabled=0;Missing=1}')
@@ -103,6 +109,9 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     "Assert-TestDenial { Invoke-TestPreflight } 'Unrecognized sign-in settings'",
     "$env:FIXTURE_UNKNOWN='0'",
     "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial') {throw 'unexpected route'}",
+    "function Invoke-PreparedPreflight { & $ctl Connect -AllUserStartup -StartupTrial -PrepareGame -Hold }",
+    "Assert-TestDenial { Invoke-PreparedPreflight } 'requires vendor protection'",
+    "Assert-TestDenial { & $ctl Status -PrepareGame } 'requires a protected'",
     "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"pauseVendorTasks\":true}')",
     "$env:FIXTURE_VENDOR='1'",
     "Assert-TestDenial { Invoke-TestPreflight } 'Unexpected vendor task'",
@@ -110,6 +119,22 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial vendor-once') {throw 'wrong one-time route'}",
     "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"pauseVendorTasks\":true,\"reuseVendorGuard\":true}')",
     "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial vendor-batch') {throw 'wrong batch route'}",
+    "Assert-TestDenial { Invoke-PreparedPreflight } 'saved local game selection'",
+    "$file=Join-Path $PSScriptRoot 'StarRailNative/active/game-path.txt'",
+    "[IO.File]::WriteAllText($file,(Join-Path $PSScriptRoot 'other.exe'))",
+    "Assert-TestDenial { Invoke-PreparedPreflight } 'local fixed drive'",
+    "$game=Join-Path $PSScriptRoot 'StarRail.exe'",
+    "[IO.File]::WriteAllText($game,'inert test data')",
+    "[IO.File]::WriteAllText($file,$game)",
+    "$env:FIXTURE_SIGNED='Invalid';$env:FIXTURE_PUBLISHER='miHoYo Co.,Ltd.'",
+    "Assert-TestDenial { Invoke-PreparedPreflight } 'invalid signature'",
+    "$env:FIXTURE_SIGNED='Valid';$env:FIXTURE_PUBLISHER='other'",
+    "Assert-TestDenial { Invoke-PreparedPreflight } 'Unrecognized publisher'",
+    "$env:FIXTURE_PUBLISHER='miHoYo Co.,Ltd.';$env:FIXTURE_ACTIVE='1'",
+    "Assert-TestDenial { Invoke-PreparedPreflight } 'fresh launcher'",
+    "$env:FIXTURE_ACTIVE='0'",
+    "if ((Invoke-PreparedPreflight) -cne 'connect-all-user startup-trial vendor-game') {throw 'incorrect prepared route'}",
+    "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial vendor-batch') {throw 'changed preference'}",
     "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"reuseVendorGuard\":true}')",
     "Assert-TestDenial { Invoke-TestPreflight } 'Batch reuse requires'",
     "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"pauseVendorTasks\":\"true\"}')",

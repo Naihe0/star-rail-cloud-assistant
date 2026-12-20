@@ -186,7 +186,7 @@ sealed class Host : Form {
         if (allUserStartup || pauseSteam || selectedApps!=null) SteamShellEvidence.CheckLog();
         if (vendorMode!=null) {
             if (!allUserStartup || !trial)throw new InvalidOperationException("vendor-guard-needs-protected-login");
-            vendors.Begin(vendorMode=="vendor-batch");
+            vendors.Begin(vendorMode=="vendor-batch",vendorMode=="vendor-game");
             life.Restart();
             // Consent can take time. Recheck the parent before touching its login entries.
             Isolation.CheckParent();
@@ -220,6 +220,7 @@ sealed class Host : Form {
                 if(Array.Exists(Process.GetProcessesByName("RailWorker"),p=>p.SessionId==child)) {
                     Note("stop-worker-first"); return;
                 }
+                vendors.CancelGame();
                 File.WriteAllText(Manual,"manual");
                 Show(); Note("visible-for-user");
             }
@@ -231,6 +232,7 @@ sealed class Host : Form {
                     Array.Exists(Process.GetProcessesByName("StarRail"),p=>p.SessionId==child)) {
                     Note("close-game-first"); return;
                 }
+                vendors.CancelGame();
                 // A marker conflict must not prevent closing the game desktop.
                 try { CaptureMarkers(child,epoch); } catch (Exception e) { Report(e); }
                 Isolation.CheckPair(Isolation.Id,child,epoch);
@@ -317,12 +319,16 @@ sealed class Host : Form {
                 using(var file=new FileStream(name,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                     trialFile=name;
                     if (allUserStartup) {
-                        file.WriteByte(0x41); file.WriteByte(1);
+                        bool prepared=vendorMode=="vendor-game";
+                        if(prepared && vendors.PreparedPid<=0)throw new InvalidOperationException("missing-game-launcher");
+                        file.WriteByte(prepared?(byte)0x42:(byte)0x41); file.WriteByte(1);
                         file.Write(BitConverter.GetBytes(account.Count),0,4);
+                        if(prepared)file.Write(BitConverter.GetBytes(vendors.PreparedPid),0,4);
                     } else file.WriteByte(10);
                     file.Flush(true);
                 }
                 Note(allUserStartup ? "account-startup verified count="+account.Count : "trial-verified count=10");
+                if(vendorMode=="vendor-game")Note("game-prepared pid="+vendors.PreparedPid+" child="+child+" epoch="+epoch);
             }
         }
         Isolation.CheckPair(Isolation.Id,child,epoch);
@@ -393,7 +399,7 @@ sealed class Host : Form {
         if (args.Length==0) return 2;
         string vendor=null;
         if(args.Length==3 && args[0]=="connect-all-user" && args[1]=="startup-trial" &&
-            (args[2]=="vendor-once" || args[2]=="vendor-batch")){
+            (args[2]=="vendor-once" || args[2]=="vendor-batch" || args[2]=="vendor-game")){
             vendor=args[2]; args=args.Take(2).ToArray();
         }
         if(args.Length==1 && (args[0]=="vendor-stop" || args[0]=="vendor-check")) {
@@ -471,7 +477,10 @@ sealed class Host : Form {
                         window.vendorMode=vendor;
                         if (fresh && !dynamicTrial && args.Length>=2) window.selectedApps=args[1];
                         if(reattach || fresh) window.Start(args[0]=="connect-pause-steam",target);
-                    } finally {window.Cleanup();}
+                    } finally {
+                        try {window.Cleanup();}
+                        finally {window.vendors.CancelGame();}
+                    }
                 }
                 return 0;
             } catch(Exception e) {Report(e);return 1;}

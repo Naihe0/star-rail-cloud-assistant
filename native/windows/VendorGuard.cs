@@ -12,21 +12,21 @@ using System.Text;
 
 namespace RailLocal {
 internal static class VendorGuard {
-    static NamedPipeServerStream Listen() {
+    internal static NamedPipeServerStream Listen(string name) {
         var security=new PipeSecurity();
         security.SetAccessRuleProtection(true,false);
         security.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.NetworkSid,null),
             PipeAccessRights.FullControl,AccessControlType.Deny));
         using(var id=WindowsIdentity.GetCurrent())
             security.AddAccessRule(new PipeAccessRule(id.User,PipeAccessRights.ReadWrite,AccessControlType.Allow));
-        return new NamedPipeServerStream(VendorLink.Name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,
+        return new NamedPipeServerStream(name,PipeDirection.InOut,1,PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous,128,128,security);
     }
     static byte[] Fingerprint(Process peer) {
         using(var file=File.OpenRead(peer.MainModule.FileName))
         using(var sha=SHA256.Create())return sha.ComputeHash(file);
     }
-    static bool Serve(NamedPipeServerStream pipe,IVendorTasks store) {
+    internal static bool Serve(NamedPipeServerStream pipe,IVendorTasks store) {
         string expected=Encoding.ASCII.GetString(VendorLink.Receive(pipe,64,4000));
         var changes=new VendorChange(store);
         bool restored=false;
@@ -48,12 +48,8 @@ internal static class VendorGuard {
         do {
             int ms=(uses==0 ? 20000 : VendorLink.WindowSeconds*1000)-(int)clock.ElapsedMilliseconds;
             if(ms<=0)break;
-            using(var pipe=Listen()){
-                var connect=pipe.BeginWaitForConnection(null,null);
-                using(var wait=connect.AsyncWaitHandle) {
-                    if(!wait.WaitOne(ms))break;
-                    pipe.EndWaitForConnection(connect);
-                }
+            using(var pipe=Listen(VendorLink.Name)){
+                if(!pipe.WaitForConnectionAsync().Wait(ms))break;
                 using(var peer=VendorLink.Peer(pipe,true,uses==0 ? first:0)) {
                     var current=Fingerprint(peer);
                     if(original==null)original=current;

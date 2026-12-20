@@ -471,7 +471,8 @@ internal static partial class Worker {
         using (var mutex=new Mutex(true,@"Local\RailLocal-Worker",out owner)) {
             if (!owner) throw new InvalidOperationException("already-running");
             var games=Process.GetProcessesByName("StarRail");
-            bool trial=args[1]=="trial-play";
+            bool prepared=args[1]=="prepared-play";
+            bool trial=args[1]=="trial-play" || prepared;
             if (args[1]=="resume-worker" && args.Length!=9)
                 throw new InvalidOperationException("resume-needs-original-game");
             if (trial && (games.Length!=0 || args.Length!=7)) throw new InvalidOperationException("trial-needs-empty-child");
@@ -483,7 +484,7 @@ internal static partial class Worker {
                 game=games[0];
             } else if (games.Length==0) {
                 Guard();
-                if (trial) CheckMeasuredSession(true);
+                if (trial) CheckMeasuredSession(true,prepared);
                 else ProfileGuard.RequireUnprotected();
                 game=Process.Start(new ProcessStartInfo(gamePath) {
                     UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(gamePath)

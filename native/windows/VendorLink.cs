@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 
 namespace RailLocal {
@@ -12,6 +13,12 @@ namespace RailLocal {
 internal static class VendorLink {
     internal const byte Pause=1, Finish=2, Close=3, Check=4, Ok=5, Refused=6;
     internal const int WindowSeconds=1800, MaxRuns=3, MaxPauseMs=650000;
+    // One connection to the original host. Never join the reusable guard.
+    internal static string GameName(int host) {return Name+".Game."+host;}
+    internal static string TestName(int parent,int host,long epoch) {
+        using(var id=WindowsIdentity.GetCurrent())
+            return "StarRail.GameTest.v1."+id.User.Value+"."+parent+"."+host+"."+epoch;
+    }
     internal static string Name {
         get {
             using(var id=WindowsIdentity.GetCurrent())
@@ -25,7 +32,22 @@ internal static class VendorLink {
     static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe,out int id);
     [DllImport("kernel32.dll",SetLastError=true)]
     static extern bool GetNamedPipeServerProcessId(SafePipeHandle pipe,out int id);
-    internal static Process Peer(PipeStream pipe,bool server,int expected) {
+    internal static void VerifyServer(PipeStream pipe,int expected) {
+        int pid;
+        VendorTask.Require(expected>0 && GetNamedPipeServerProcessId(pipe.SafePipeHandle,out pid) && pid==expected);
+    }
+    internal static Process TestPeer(PipeStream pipe,int session,string executable,long after) {
+        int pid;
+        VendorTask.Require(GetNamedPipeClientProcessId(pipe.SafePipeHandle,out pid) && pid>0);
+        var peer=Process.GetProcessById(pid);
+        try {
+            VendorTask.Require(peer.SessionId==session && !peer.HasExited &&
+                peer.StartTime.ToFileTimeUtc()>=after &&
+                String.Equals(peer.MainModule.FileName,executable,StringComparison.OrdinalIgnoreCase));
+            return peer;
+        }catch{peer.Dispose();throw;}
+    }
+    internal static Process Peer(PipeStream pipe,bool server,int expected,bool game=false) {
         int pid;
         bool valid=server ? GetNamedPipeClientProcessId(pipe.SafePipeHandle,out pid)
             : GetNamedPipeServerProcessId(pipe.SafePipeHandle,out pid);
@@ -33,7 +55,7 @@ internal static class VendorLink {
         var peer=Process.GetProcessById(pid);
         try {
             VendorTask.Require(peer.SessionId==Process.GetCurrentProcess().SessionId &&
-                peer.ProcessName==(server ? "RailHost":"RailVendorGuard"));
+                peer.ProcessName==(server ? "RailHost":game ? "RailWorker":"RailVendorGuard"));
             if(server) {
                 string host=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"RailHost.exe");
                 VendorTask.Require(String.Equals(host,peer.MainModule.FileName,StringComparison.OrdinalIgnoreCase));
@@ -45,13 +67,13 @@ internal static class VendorLink {
         var bytes=new byte[count];
         var clock=Stopwatch.StartNew();
         for(int pos=0;pos<count;){
-            var read=pipe.BeginRead(bytes,pos,count-pos,null,null);
-            using(var wait=read.AsyncWaitHandle) {
-                if(!wait.WaitOne(Math.Max(0,timeout-(int)clock.ElapsedMilliseconds)))throw new TimeoutException();
-                int n=pipe.EndRead(read);
-                if(n<=0)throw new EndOfStreamException();
-                pos+=n;
-            }
+            var read=pipe.ReadAsync(bytes,pos,count-pos);
+            // Let the stream own its overlapped wait handle through cancellation.
+            if(Task.WaitAny(new Task[]{read},Math.Max(0,timeout-(int)clock.ElapsedMilliseconds))<0)
+                throw new TimeoutException();
+            int n=read.GetAwaiter().GetResult();
+            if(n<=0)throw new EndOfStreamException();
+            pos+=n;
         }
         return bytes;
     }

@@ -68,11 +68,30 @@ $rail = '.\native\windows\control.ps1'
 - `desktop vendor-batch` 允许同一用户在当前 Windows 会话中短时复用。首次通过系统确认后，最多 30 分钟内接受 3 次分身启动，包含首次。截止后不再接收新启动，已经暂停的任务仍会恢复。可用 `& $rail CheckVendorGuard` 核验空闲助手，用 `desktop vendor-stop` 提前结束复用，保留下次偏好。
 - `desktop vendor-off` 关闭这两项保护，保留普通自启保护。关闭普通自启保护会同时取消两项保护。以上 `desktop` 命令均在安装版 `node cli.mjs` 后调用。修改偏好后重新执行 `node cli.mjs suite`。源码版的两个本机布尔开关为 `pauseVendorTasks` 与 `reuseVendorGuard`，后者要求前者已开，前者要求 `pauseAllUserStartup` 已开。
 
-继续使用上方的 `Connect -AllUserStartup -StartupTrial -Hold`。需要时，由用户确认 Windows 弹出的 `RailVendorGuard.exe`。取消或校验失败不会继续登录。普通宿主负责游戏分身，仅短时助手能更改前述两个任务的 [Enabled](https://learn.microsoft.com/en-us/windows/win32/taskschd/registeredtask-enabled) 属性。助手只与本次用户、会话和同一版本的宿主通信，不接收命令行、路径或任务定义，不安装服务，不修改 UAC 或任务权限。游戏的 `Play` 和 `ResumeWorker` 仍独立请求系统确认。
+只开分身时继续使用上方的 `Connect -AllUserStartup -StartupTrial -Hold`。需要时，由用户确认 Windows 弹出的 `RailVendorGuard.exe`。取消或校验失败不会继续登录。普通宿主负责分身，保护助手只能更改前述两个任务的 [Enabled](https://learn.microsoft.com/en-us/windows/win32/taskschd/registeredtask-enabled) 属性。它不具备启动游戏的权限。仅在明确委托同时启动游戏时，按下方步骤合并确认。
 
 核实本次 `host.log` 的 `vendor-startup paused-verified`、`child-shell-startup-complete` 和 `vendor-startup restored-verified`，确保恢复核验早于 `ready`。没有可暂停任务时只记 `vendor-startup skipped count=0`。中断时会尝试回滚，宿主断线或失联超过 650 秒也会触发恢复。完整 XML、原开关或上次运行时间异常时不发放游戏启动凭证。
 
 断电或强制结束助手可能留下 `vendor-startup.pending`。先查 `Privacy` 和 `Status`。停止新登录，确认分身与助手均已结束。在 Windows 任务计划程序中对照该记录的两项顺序（技嘉、华硕）及原来的 on、off、missing 状态，仅在身份可核实且确属本次暂停时恢复原开关。然后运行 `& $rail ConfirmVendorStartup`。它只比对原始定义一致性，完全相符才清除本次记录。状态不符时保留记录核查，不要直接删文件或一律启用。
+
+### 新建分身并启动游戏
+
+已启用上述保护、至少一个指定任务须暂停、已保存有效的本机游戏路径、没有正在复用的助手，且用户已委托本次游戏启动时，优先合并为一次 [Windows 确认](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works)。先核对 `Privacy`、`Status`、两项预览、主桌面应用和默认音源。以下命令分两个终端运行。
+
+```powershell
+# 第一个终端保持宿主运行。用户确认本次 RailWorker.exe 提权。
+& .\native\windows\control.ps1 Connect -AllUserStartup -StartupTrial -PrepareGame -Hold
+```
+
+等到本轮 `ready` 后，在第二个终端核对 `Status` 的 `PreparedGame=True`、分身身份和主桌面状态。核对 `Privacy` 及恢复日志，确认应用与两项任务均恢复，分身标记保留。此时游戏尚未启动。确认后立即执行下方命令。
+
+```powershell
+& .\native\windows\control.ps1 Play -StartupTrial -PrepareGame
+```
+
+这一步先以普通权限在分身中执行完整的隔离自测。只有同一轮分身里的测试进程通过核验且成功退出，最初的启动程序才会派发一次已验证的游戏。游戏工作进程复核签名、身份和单次凭据后启动客户端。核对日志顺序包含 `selftest pass`、`game-launched-in-child` 和 `worker-ready`，确认游戏 PID 只在目标分身。普通 `SelfTest` 不会启动游戏。
+
+此模式不改变批量偏好。启动程序只等待当前分身，任务恢复后等待自测回执最多 120 秒。宿主关闭、移交手动控制、超时或核验失败时停止。单独执行 `End` 可以取消尚未使用的启动，不能去掉 `-PrepareGame` 重试。失败时先检查状态与恢复记录。已有可用批量助手时继续原批量流程，启动游戏只需另一次游戏确认。无需保护厂商任务时使用普通自测和游戏启动。原游戏的 `ResumeWorker` 仍独立确认。
 
 ## 保护主桌面的 Steam
 

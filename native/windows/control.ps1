@@ -12,6 +12,7 @@ param(
     [string[]]$PauseStartupApps,
     [switch]$AllUserStartup,
     [switch]$StartupTrial,
+    [switch]$PrepareGame,
     [switch]$Hold
 )
 $ErrorActionPreference = 'Stop'
@@ -41,6 +42,26 @@ function Get-RailBinding {
 function Get-RailWorker {
     return @(Get-Process -Name 'RailWorker' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $binding.Child })
 }
+function Get-RailPreparedLauncher($Session) {
+    $receipt = Join-Path $stateDir ("trial-"+$Session.HostPid+"-"+$Session.Epoch+".ready")
+    if (-not (Test-Path -LiteralPath $receipt -PathType Leaf)) { return 0 }
+    $bytes = [IO.File]::ReadAllBytes($receipt)
+    if ($bytes.Length -eq 6 -and $bytes[0] -eq 0x41 -and $bytes[1] -eq 1) { return 0 }
+    if ($bytes.Length -eq 1 -and $bytes[0] -eq 10) { return 0 }
+    if ($bytes.Length -ne 10 -or $bytes[0] -ne 0x42 -or $bytes[1] -ne 1 -or
+        [BitConverter]::ToUInt32($bytes,2) -gt 1024 -or [BitConverter]::ToInt32($bytes,6) -le 0) {
+        throw 'Invalid startup receipt. No launch attempted.'
+    }
+    return [BitConverter]::ToInt32($bytes,6)
+}
+function Test-RailPreparedLauncher($Session,[int]$Launcher) {
+    if ($Launcher -le 0) { return $false }
+    $candidate = Get-Process -Id $Launcher -ErrorAction SilentlyContinue
+    $owner = Get-Process -Id $Session.HostPid -ErrorAction SilentlyContinue
+    return [bool]($candidate -and $owner -and $candidate.SessionId -eq $Session.Parent -and
+        $candidate.ProcessName -eq 'RailWorker' -and $candidate.StartTime -ge $owner.StartTime -and
+        $candidate.StartTime.ToFileTimeUtc() -le [long]$Session.Epoch + 20000000)
+}
 function Wait-RailWorkerExit {
     # A normal controller may not get a wait handle for the elevated worker.
     # Recheck membership in the bound child instead of treating that as exit.
@@ -67,12 +88,15 @@ function Get-RailState {
         $binding = $session
         $play = Get-RailPipe 'pipe'
         $replay = Get-RailPipe 'replay'
+        $prepared = 0
+        try { $prepared=Get-RailPreparedLauncher $session } catch { $prepared=-1 }
         return [pscustomobject]@{
             Connected=$true; Parent=$session.Parent; Child=$session.Child; HostPid=$session.HostPid
             Manual=(Test-Path -LiteralPath $manual)
             WorkerCount=@(Get-RailWorker).Count; Play=[bool]$play; Replay=[bool]$replay
             GamePid=$play.pid; GamePresent=[bool]@(Get-Process -Name 'StarRail' -ErrorAction SilentlyContinue)
             Epoch=$session.Epoch; OriginalGame=$session.OriginalGame; GameBirth=$session.GameBirth
+            PreparedGame=(Test-RailPreparedLauncher $session $prepared)
         }
     }
     return [pscustomobject]@{ Connected=$false; Parent=$callerSession; GamePresent=($game.Count -gt 0) }
@@ -88,6 +112,11 @@ function Send-RailHostCommand([string]$Command) {
 
 if ($Hold -and $Mode -notin @('Connect','Reconnect')) { throw 'Hold is for Connect and Reconnect only.' }
 if ($GamePath -and $Mode -ne 'Play') { throw 'GamePath is for Play only.' }
+if ($PrepareGame -and (-not $StartupTrial -or $Mode -notin 'Connect','Play' -or
+    ($Mode -eq 'Connect' -and -not $AllUserStartup) -or $GamePath)) {
+    throw 'PrepareGame requires a protected new login or its bound Play, using the saved game only.'
+}
+$preparedPlay = $false
 $resumeOnly = $Mode -eq 'ResumeWorker'
 if ($ReplaceWorker -and -not $resumeOnly) { throw 'ReplaceWorker requires ResumeWorker.' }
 $reattach = $Mode -in @('CheckReconnect','Reconnect')
@@ -174,6 +203,14 @@ if ($Mode -in 'Privacy','ProtectProfile','Connect','Reconnect','Play') {
             if (-not $trialBinding -or $trialBinding.OriginalGame -or -not (Test-Path -LiteralPath (Join-Path $stateDir ("trial-"+$trialBinding.HostPid+"-"+$trialBinding.Epoch+".ready")) -PathType Leaf)) {
                 throw 'No unused startup trial in the current binding.'
             }
+            $launcherId = Get-RailPreparedLauncher $trialBinding
+            $preparedPlay = $launcherId -gt 0
+            if ($preparedPlay -ne [bool]$PrepareGame) {
+                throw 'Play must match the original PrepareGame choice. No new consent will be requested.'
+            }
+            if ($preparedPlay -and -not (Test-RailPreparedLauncher $trialBinding $launcherId)) {
+                throw 'The single-use game launcher has expired. No new consent will be requested.'
+            }
         }
         $decision = 'trial'
     }
@@ -254,7 +291,30 @@ if ($reattach -or $restoring -or $guardCommand -or $Mode -in @('Check','Connect'
                 ($targets.WouldPause + $targets.Disabled + $targets.Missing) -ne 2) {
                 throw 'Unexpected vendor task. No login attempted.'
             }
-            if ($vendorBatch) { $argument += ' vendor-batch' } else { $argument += ' vendor-once' }
+            if ($PrepareGame) {
+                if ($targets.WouldPause -le 0 -or @(Get-Process -Name RailVendorGuard,RailWorker -ErrorAction SilentlyContinue |
+                    Where-Object SessionId -eq $callerSession).Count) {
+                    throw 'PrepareGame needs a fresh launcher and at least one enabled protected vendor task.'
+                }
+                if (-not (Test-Path -LiteralPath $gameFile -PathType Leaf) -or
+                    ((Get-Item -LiteralPath $gameFile).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    throw 'A saved local game selection is required for PrepareGame.'
+                }
+                $saved = [IO.File]::ReadAllText($gameFile).Trim()
+                if ($saved -notmatch '^[A-Za-z]:\\' -or [IO.Path]::GetFileName($saved) -ne 'StarRail.exe' -or
+                    [IO.DriveInfo]::new([IO.Path]::GetPathRoot($saved)).DriveType -ne 'Fixed' -or
+                    -not (Test-Path -LiteralPath $saved -PathType Leaf)) {
+                    throw 'PrepareGame requires the signed game on a local fixed drive.'
+                }
+                $signed = Get-AuthenticodeSignature -LiteralPath $saved
+                if ($signed.Status -ne 'Valid' -or $signed.SignerCertificate.GetNameInfo('SimpleName',$false) -notin
+                    @('miHoYo Co.,Ltd.', 'miHoYo Co., Ltd.', 'COGNOSPHERE PTE. LTD.')) {
+                    throw 'Unrecognized publisher or invalid signature. No login attempted.'
+                }
+                $argument += ' vendor-game'
+            } elseif ($vendorBatch) { $argument += ' vendor-batch' } else { $argument += ' vendor-once' }
+        } elseif ($PrepareGame) {
+            throw 'PrepareGame requires vendor protection. Ordinary Play already has a single prompt.'
         }
     }
     $process = Start-Process -FilePath (Join-Path $bin 'RailHost.exe') -ArgumentList $argument -WindowStyle Hidden -PassThru
@@ -394,16 +454,23 @@ if ($Mode -eq 'Play' -or $resumeOnly) {
     $signature = Get-AuthenticodeSignature -LiteralPath $full
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName',$false) -notin
         @('miHoYo Co.,Ltd.', 'miHoYo Co., Ltd.', 'COGNOSPHERE PTE. LTD.')) { throw 'Unrecognized publisher or invalid signature.' }
-    if (-not $resumeOnly) { [IO.File]::WriteAllText($gameFile,$full) }
+    if ($preparedPlay) {
+        if ($game.Count -or $binding.OriginalGame -or $binding.HostPid -ne $trialBinding.HostPid -or
+            $binding.Epoch -ne $trialBinding.Epoch -or $binding.Child -ne $trialBinding.Child -or
+            (Get-RailPreparedLauncher $binding) -ne $launcherId -or -not (Test-RailPreparedLauncher $binding $launcherId)) {
+            throw 'The prepared session changed. No dispatch attempted.'
+        }
+    } elseif (-not $resumeOnly) { [IO.File]::WriteAllText($gameFile,$full) }
 }
 
-$bin = & (Join-Path $PSScriptRoot 'build.ps1') -InspectRunningWorker:($ReplaceWorker -or $Mode -in @('Inspect','Activate'))
+$bin = & (Join-Path $PSScriptRoot 'build.ps1') -InspectRunningWorker:($ReplaceWorker -or $Mode -in @('Inspect','Activate','SelfTest','Replay') -or $preparedPlay)
 $startArgs = @{ FilePath=(Join-Path $bin 'RailWorker.exe'); ArgumentList=$Mode.ToLowerInvariant(); PassThru=$true; WindowStyle='Hidden' }
 # Only Play and explicit recovery of its original client request Windows consent.
-if ($Mode -eq 'Play' -or $resumeOnly) { $startArgs.Verb = 'RunAs' }
+if (($Mode -eq 'Play' -and -not $preparedPlay) -or $resumeOnly) { $startArgs.Verb = 'RunAs' }
 if ($resumeOnly) { $startArgs.ArgumentList = "resume-worker $ExistingChild $ExistingGame $birth" }
 if ($ReplaceWorker) { $startArgs.ArgumentList += " $priorId" }
-if ($StartupTrial -and $Mode -eq 'Play') { $startArgs.ArgumentList = 'trial-play' }
+if ($preparedPlay) { $startArgs.ArgumentList = 'prepared-test' }
+elseif ($StartupTrial -and $Mode -eq 'Play') { $startArgs.ArgumentList = 'trial-play' }
 $before = if (Test-Path -LiteralPath $workerLog) { [IO.File]::ReadAllText($workerLog).Length } else { 0 }
 $dispatcher = Start-Process @startArgs
 if ($ReplaceWorker) {
@@ -433,7 +500,11 @@ for ($i=0; $i -lt 120; $i++) {
     try { $latest = [IO.File]::ReadAllText($workerLog).Substring($before) }
     catch [System.IO.IOException] { continue }
     if ($latest -match 'Z error ') { break }
-    if ($Mode -eq 'Play' -or $resumeOnly) { $ready = [bool](Get-RailPipe 'pipe') -and $latest -match 'worker-ready' }
+    if ($preparedPlay) {
+        $ready = [bool](Get-RailPipe 'pipe') -and $latest -match 'worker-ready' -and
+            $latest -match ("selftest pass session=" + $binding.Child + " ") -and $latest -match 'game-launched-in-child'
+    }
+    elseif ($Mode -eq 'Play' -or $resumeOnly) { $ready = [bool](Get-RailPipe 'pipe') -and $latest -match 'worker-ready' }
     elseif ($Mode -eq 'Replay') { $ready = [bool](Get-RailPipe 'replay') -and $latest -match 'worker-ready' }
     elseif ($Mode -eq 'SelfTest') { $ready = $latest -match 'selftest pass' }
     elseif ($Mode -eq 'Inspect') {

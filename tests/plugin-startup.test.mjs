@@ -38,7 +38,7 @@ test('startup setting is device-scoped, defaults off and rejects malformed or wi
 test('preview is a count-only report and cannot imply a launch or system write',async()=>{
   const r=startupReport({...clean,inventory:{...inventory,command:'private',names:['private']}},true)
   assert.deepEqual(r.startup,{enabled:true,busy:false,userPending:false,steamPending:false,markers:false,readOnly:true,
-    issue:null,run:3,folder:2,packages:7,disabled:1,managed:2,unknown:0,wouldPause:12})
+    issue:null,gameLaunch:'standard',run:3,folder:2,packages:7,disabled:1,managed:2,unknown:0,wouldPause:12})
   assert.doesNotThrow(()=>canSetStartup(r))
   assert.match(previewCommand,/PreviewStartup -AllUserStartup/)
   assert.doesNotMatch(previewCommand,/\$ctl (Connect|ProtectProfile|Play|Restore)|Set-Item|Start-Process/)
@@ -69,6 +69,32 @@ test('preview is a count-only report and cannot imply a launch or system write',
   assert.equal(names.some(n=>/connect|restore|logon|play|pause-app/i.test(n)),false)
   const panel=await readFile(new URL('../plugins/star-rail/panel.html',import.meta.url),'utf8')
   for(const name of ['check','startup-on','startup-off'])assert.ok(panel.includes('data-desktop="'+name+'"'))
+})
+test('new desktop plus game defaults to one confirmation without changing desktop-only policy',async()=>{
+  const vendor={ReadOnly:true,WouldPause:2,Disabled:0,Missing:0,Unknown:0}
+  const route=(overrides={},mode='batch')=>startupReport({...clean,vendor,gamePathSaved:true,...overrides},true,mode).startup
+  for(const mode of ['once','batch']){
+    const result=route({},mode)
+    assert.equal(result.gameLaunch,'combined')
+    assert.equal(result.vendor.mode,mode)
+    assert.equal(route({gamePathSaved:false},mode).gameLaunch,'needs-path')
+    assert.equal(route({gamePathSaved:'private'},mode).gameLaunch,'needs-path')
+    assert.equal(route({vendor:{...vendor,WouldPause:0,Disabled:1,Missing:1}},mode).gameLaunch,'standard')
+    for(const key of ['bound','hostBusy','game','worker','markers','vendorPending','userPending','steamPending'])
+      assert.equal(route({[key]:true},mode).gameLaunch,'blocked')
+  }
+  assert.equal(route({},'off').gameLaunch,'standard')
+  assert.equal(route({vendorRunning:true}).gameLaunch,'reuse-guard')
+  assert.equal(route({vendorRunning:true},'once').gameLaunch,'blocked')
+  assert.equal(route({vendor:null}).gameLaunch,'blocked')
+  assert.equal(route({protected:false}).gameLaunch,'blocked')
+  assert.equal(startupReport(clean,false).startup.gameLaunch,'blocked')
+  assert.match(previewCommand,/Test-Path.*game-path\.txt/)
+  assert.doesNotMatch(previewCommand,/Get-Content|ReadAllText|Start-Process/)
+  const panel=await readFile(new URL('../plugins/star-rail/panel.html',import.meta.url),'utf8')
+  assert.match(panel,/data-send="nativeGame"[^>]*>启动分身和游戏/)
+  assert.match(panel,/data-send="native">接入本地分身/)
+  assert.match(panel,/tasks\.nativeGame=.*startup\.gameLaunch.*默认合并/)
 })
 test('refresh preserves native settings and uses only the device preference across fresh component folders',async t=>{
   const dir=await fixture(t)

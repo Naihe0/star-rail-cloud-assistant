@@ -131,7 +131,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <section id="studio" hidden>
 <div class="box"><div class="spread"><h2>Windows 本地分身</h2><span class="tag" id="platform"></span></div>
 <small id="desktopState"></small>
-<div class="cardrow" id="desktopControls" hidden><button data-desktop="check">检查隔离与保护</button><button data-desktop="build">编译组件</button><button data-send="native">接入本地分身</button><button data-send="watch">实时预览</button><button data-send="travel">连续寻路</button><button data-send="end">安全收尾</button></div>
+<div class="cardrow" id="desktopControls" hidden><button data-send="nativeGame" class="primary">启动分身和游戏</button><button data-send="native">接入本地分身</button><button data-desktop="check">检查隔离与保护</button><button data-desktop="build">编译组件</button><button data-send="watch">实时预览</button><button data-send="travel">连续寻路</button><button data-send="end">安全收尾</button></div>
 <div id="desktopResult"></div></div>
 <div class="box" id="startupBox" hidden>
 <div class="spread"><h2>应用自启保护</h2><span id="startupTag" class="tag"></span></div>
@@ -150,7 +150,7 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 </div>
 <small class="note">扫描不会改动开关。启用会保留主账号登录保护，停用仅取消临时暂停。以上操作都不会登录分身。</small>
 <div class="spread"><h3>华硕降噪和技嘉内存</h3><span class="tag" id="vendorTag"></span></div>
-<small>可选保护两项登录任务。暂停期间会影响这台电脑上的其他登录。短时复用只需首次确认 Windows 提示，同一登录会话最多 30 分钟、3 次启动。游戏提权单独确认。</small>
+<small>暂停期间会影响这台电脑上的其他登录。已保存游戏路径时，新建分身并启动游戏默认合并为一次 Windows 确认。只开分身时，短时复用限同一登录会话，最多 30 分钟、3 次。游戏启动权限不能跨分身复用。</small>
 <div class="note" id="vendorSummary" aria-live="polite"></div>
 <div class="cardrow">
 <button id="vendorOnce" data-desktop="vendor-once">每次确认</button>
@@ -407,6 +407,7 @@ all('[data-lab],[data-desktop]').forEach(b=>b.onclick=()=>operation(async()=>{
   await reload()
   if(r.operation?.state==='running')say('已开始。完成后自动更新本机记录。')
 }))
+tasks.nativeGame='在本机 Windows 分身中启动星穹铁道，已有绑定先核实并复用。新建分身并启动游戏时，按当前设备的自启保护设置和 startup.gameLaunch 默认合并管理员确认。核对游戏窗口后保留分身和游戏。'
 all('[data-send]').forEach(b=>b.onclick=()=>operation(async()=>{
   const text='请用星轨助手'+tasks[b.dataset.send]
   if(!canSend){write('instruction','请在当前 Codex 对话发送以下内容。\n'+text);$('instruction').scrollIntoView({block:'nearest'});return}
@@ -560,7 +561,7 @@ async function start(){
     }
     if(msg.method==='ui/resource-teardown')post({id:msg.id,result:{}})
   })
-  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.9.3'},appCapabilities:{}})
+  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.9.4'},appCapabilities:{}})
   hostReady=true
   canSend=!!hello?.hostCapabilities?.message
   post({method:'ui/notifications/initialized',params:{}})

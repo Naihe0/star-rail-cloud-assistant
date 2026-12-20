@@ -26,15 +26,16 @@ export async function saveStartupSetting(enabled,base=deviceHome(),vendor='off')
   return result
 }
 
-// The PowerShell bridge returns counts only. The shell itself checks consent,
-// inventory, pending journals and the active binding again on every new login.
+// Return counts and flags only. The saved path stays on the device. Connect
+// verifies the actual game, signature and inventory again before asking for UAC.
 export const previewCommand=[
   "$ErrorActionPreference='Stop';$ctl=$env:RAIL_STATUS",
   "$p=& $ctl Privacy;$s=& $ctl Status",
   "$hostBusy=[bool]@(Get-Process -Name RailHost -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq [Diagnostics.Process]::GetCurrentProcess().SessionId})",
   "$v=$null;try{$v=& $ctl PreviewStartup -AllUserStartup}catch{$v=$null}",
   "$t=$null;try{$t=& $ctl PreviewVendorStartup}catch{$t=$null}",
-  "[pscustomobject]@{protected=[bool]$p.ProfileProtected;bound=[bool]$s.Connected;hostBusy=$hostBusy;worker=[bool]$s.WorkerCount;game=[bool]($p.GamePresent -or $s.GamePresent);userPending=[bool]$p.UserStartupPending;steamPending=[bool]$p.SteamStartupPending;markers=[bool]$p.SessionMarkersPending;inventory=$v;vendor=$t;vendorPending=[bool]$p.VendorStartupPending;vendorRunning=[bool]$p.VendorGuardRunning} | ConvertTo-Json -Compress -Depth 3"
+  "$saved=Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'StarRailNative/active/game-path.txt') -PathType Leaf",
+  "[pscustomobject]@{protected=[bool]$p.ProfileProtected;bound=[bool]$s.Connected;hostBusy=$hostBusy;worker=[bool]$s.WorkerCount;game=[bool]($p.GamePresent -or $s.GamePresent);gamePathSaved=$saved;userPending=[bool]$p.UserStartupPending;steamPending=[bool]$p.SteamStartupPending;markers=[bool]$p.SessionMarkersPending;inventory=$v;vendor=$t;vendorPending=[bool]$p.VendorStartupPending;vendorRunning=[bool]$p.VendorGuardRunning} | ConvertTo-Json -Compress -Depth 3"
 ].join(';')
 
 export function startupReport(status,enabled,mode='off'){
@@ -57,8 +58,13 @@ export function startupReport(status,enabled,mode='off'){
   const issue=pending?'pending':busy?'busy':!guard?'unprotected':!enabled?'not-selected':
     !valid?'unavailable':v.Unknown>0||v.WouldPause+v.Disabled+v.Managed>1024?'unknown':
     mode!=='off'&&!vendor.available?'vendor-unavailable':null
+  // This recommendation applies only when a new desktop AND game were requested.
+  // A desktop-only request keeps its separate once/batch choice.
+  const gameLaunch=issue?'blocked':mode==='off'||vendor.wouldPause===0?'standard':
+    vendor.running?(mode==='batch'?'reuse-guard':'blocked'):
+    status.gamePathSaved===true?'combined':'needs-path'
   return {protected:guard,pending,bound,worker,game,
-    startup:{enabled,busy,userPending,steamPending,markers,issue,readOnly:true,
+    startup:{enabled,busy,userPending,steamPending,markers,issue,gameLaunch,readOnly:true,
       ...('vendor' in status||vendorPending||vendorRunning||mode!=='off'?{vendor}:{}),
       ...(valid?{run:v.Run,folder:v.StartupFolder,packages:v.StartupTask,disabled:v.Disabled,
         managed:v.Managed,unknown:v.Unknown,wouldPause:v.WouldPause}:{})}}

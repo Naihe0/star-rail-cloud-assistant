@@ -52,7 +52,8 @@ codex plugin list --marketplace star-rail-tools --json
 插件携带经过逐文件校验的源码组件。用 `node cli.mjs suite` 展开到私有数据目录并同步当前开关。助手可直接用返回目录的 native、automation 和 vision 入口。日常使用从面板选“工具”即可。
 
 - Windows 的“工具 → 应用自启保护”支持重新扫描与启用。插件在新建分身前动态处理当前用户已开启的普通启动项、启动文件夹及打包应用入口。原本关闭的保持不变，默认保留全机组件、计划任务、服务和策略。通过 `desktop startup-on` 保存选择并开启主账号保护，`desktop startup-off` 只停用临时暂停，保留主账号保护。安装、刷新、点击扫描和云游戏都不会改动系统开关。只有明确委托新建分身后才会临时暂停，等待系统启动队列完成再逐项恢复。参见[自启保护与异常恢复](../native/README.md#当前用户应用自启保护)。
-- Windows 可另选[华硕降噪与技嘉内存保护](../native/README.md#可选的华硕与技嘉登录任务保护)。只暂停已启用且身份核实的 `\ASUS\NoiseCancelingEngine` 和 `\AIMemoryBoost`。选择“每次确认”或“短时复用”。后者在同一 Windows 会话内最多 30 分钟、3 次启动使用一次管理员确认，可随时结束空闲复用。登录队列结束就恢复任务开关，暂停期间其他同时登录的用户也可能受到影响。游戏启动的系统提示仍需单独确认。
+- Windows 可另选[华硕降噪与技嘉内存保护](../native/README.md#可选的华硕与技嘉登录任务保护)。只暂停已启用且身份核实的 `\ASUS\NoiseCancelingEngine` 和 `\AIMemoryBoost`。只开分身时可选择“每次确认”或“短时复用”。后者在同一 Windows 会话内最多 30 分钟、3 次启动使用一次管理员确认，可随时结束空闲复用。登录队列结束就恢复任务开关，暂停期间其他同时登录的用户也可能受到影响。
+- 在“工具”里点 **启动分身和游戏**，或在对话中提出同样的委托。若需要保护厂商任务且已保存本机游戏路径，插件默认[合并管理员确认](../native/README.md#新建分身并启动游戏)，一次确认只覆盖本轮。已有可复用的助手时沿用它，游戏确认一次。只想接入分身可点 **接入本地分身**。升级不改变已选中的保护范围。
 - Windows x64 的 `desktop check` 与 `desktop build` 只检查状态和编译程序。[分身](../native/README.md)需要 Windows 环境和游戏本体。同账号登录仍会共享用户配置，保留启动保护与系统提权确认，禁止切到主桌面输入。
 - [Lumine 2](../native/lumine/README.md) 限符合条件的 Windows 本地客户端。模型约 19.3 GB，需 Git、上游安装条件、至少 14 GiB 可用显存和 CUDA 计算能力 8.9。用户选择后才安装。已有文件用 `desktop verify` 检查。通过 `desktop on` 开启结构化静默寻路，`desktop off` 使用规则。浏览器不会启用它。
 - 训练采样默认关闭。按[训练说明](../vision/README.md)在本机归档、预标、人工复核并独立验证。可运行 `lab status`、`lab collect YYYY-MM-DD`、`lab triage YYYY-MM-DD`、`lab train YYYY-MM-DD`、`lab validate`。训练不会自动部署。缺少标签时先在设备上审核。
