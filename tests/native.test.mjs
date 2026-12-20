@@ -86,7 +86,7 @@ test('a controller cannot bind itself, a reused identity or an ambiguous endpoin
 
 test('a read-only scan cannot issue a ticket and retired modes cannot re-enable navigation',async()=>{
   const base=await readNativeFeatures(new URL('../config/native-features.example.json',import.meta.url));
-  assert.deepEqual(base,{lumineTakeover:false,uiObjectAssist:false,pauseSteamStartup:false});
+  assert.deepEqual(base,{lumineTakeover:false,uiObjectAssist:false,pauseAllUserStartup:false});
   await assert.rejects(readNativeFeatures(new URL('../config/profile.example.json',import.meta.url)),/features/);
   for(const mode of ['assist','shadow','autopilot'])
     await assert.rejects(openNativeSession({verify(){},lumineMode:mode}),/invalid-lumine/);

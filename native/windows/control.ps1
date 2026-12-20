@@ -10,6 +10,7 @@ param(
     [switch]$ReplaceWorker,
     [ValidateSet('Chrome','Edge','QQ','Discord','OneDrive','GoogleDrive','WallpaperEngine','Gemini','LGHUB')]
     [string[]]$PauseStartupApps,
+    [switch]$AllUserStartup,
     [switch]$StartupTrial,
     [switch]$Hold
 )
@@ -99,7 +100,17 @@ if ($PSBoundParameters.ContainsKey('PauseStartupApps') -and
     @($PauseStartupApps | Sort-Object -Unique).Count -ne $PauseStartupApps.Count)) {
     throw 'Choose distinct startup apps for PreviewStartup or Connect only.'
 }
+if ($AllUserStartup -and ($PauseStartupApps -or $Mode -notin 'PreviewStartup','Connect' -or
+    ($Mode -eq 'Connect' -and -not $StartupTrial))) {
+    throw 'AllUserStartup requires a read-only preview or an explicitly protected new sign-in.'
+}
+$accountJournal = Join-Path $stateDir 'account-startup.pending'
 if ($Mode -eq 'PreviewStartup') {
+    if ($AllUserStartup) {
+        if (-not ('RailLocal.AccountStartupSummary' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'Host.AccountStartup.cs') }
+        [RailLocal.AccountStartupSummary]::Preview()
+        return
+    }
     if (-not $PauseStartupApps) { throw 'Choose apps with -PauseStartupApps for a read-only preview.' }
     if (-not ('RailLocal.StartupPreview' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'Host.UserStartup.cs') }
     foreach ($app in $PauseStartupApps) {
@@ -110,8 +121,9 @@ if ($Mode -eq 'PreviewStartup') {
 if ($Mode -eq 'Status') { Get-RailState; return }
 
 if ($StartupTrial -and ($Mode -notin 'Connect','Play' -or $game.Count -gt 0 -or
-    ($Mode -eq 'Connect' -and ($PauseStartupApps.Count -ne 9 -or $controller.Count -gt 0)))) {
-    throw 'StartupTrial requires a fresh Connect with all nine apps or Play in that verified child.'
+    ($Mode -eq 'Connect' -and ((-not $AllUserStartup -and $PauseStartupApps.Count -ne 9 -or $controller.Count -gt 0) -or
+        (Test-Path -LiteralPath (Join-Path $stateDir 'session-markers.pending')))))) {
+    throw 'StartupTrial requires a fresh protected Connect without pending markers or Play in that verified child.'
 }
 # Preserve access to the running game and the normal shutdown path. Profile
 # protection is independent of the project's previous Steam-only preference.
@@ -124,13 +136,17 @@ if ($Mode -in 'Privacy','ProtectProfile','Connect','Reconnect','Play') {
     if ($Mode -in 'Privacy','ProtectProfile') {
         $report = Get-RailProfileReport $profileProtected $existingBinding ($game.Count -gt 0)
         $report | Add-Member -NotePropertyMembers @{
-            UserStartupPending=(Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending'))
+            AccountStartupPending=(Test-Path -LiteralPath $accountJournal)
+            UserStartupPending=((Test-Path -LiteralPath $accountJournal) -or (Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending')))
             SteamStartupPending=(Test-Path -LiteralPath (Join-Path $stateDir 'steam-startup.pending'))
             SessionMarkersPending=(Test-Path -LiteralPath (Join-Path $stateDir 'session-markers.pending'))
             ConsoleStartup=(Get-RailConsoleStartup)
         }
         $report
         return
+    }
+    if ($Mode -in 'Connect','Reconnect','Play' -and (Test-Path -LiteralPath $accountJournal)) {
+        throw 'Current-user startup recovery pending. Check Privacy and Status first.'
     }
     $decision = Get-RailProfileDecision $Mode $profileProtected $existingBinding
     if ($StartupTrial) {
@@ -176,14 +192,26 @@ if ($reattach -or $restoring -or $Mode -in @('Check','Connect')) {
     }
     if ($Mode -eq 'Connect') {
         $features = Join-Path $PSScriptRoot '..\..\.local\native\features.json'
+        $allConfigured = $false
         if (Test-Path -LiteralPath $features -PathType Leaf) {
             $prefs = [IO.File]::ReadAllText($features) | ConvertFrom-Json
+            if ($null -ne $prefs.PSObject.Properties['pauseAllUserStartup']) {
+                if ($prefs.pauseAllUserStartup -isnot [bool]) { throw 'Expected a boolean pauseAllUserStartup.' }
+                $allConfigured = $prefs.pauseAllUserStartup
+            }
             if ($null -ne $prefs.PSObject.Properties['pauseSteamStartup']) {
                 if ($prefs.pauseSteamStartup -isnot [bool]) { throw 'Expected a boolean pauseSteamStartup.' }
                 if ($prefs.pauseSteamStartup) { $argument = 'connect-pause-steam' }
             }
         }
-        if ($StartupTrial -and $argument -ne 'connect-pause-steam') { throw 'StartupTrial requires Steam pause.' }
+        if ($allConfigured -ne [bool]$AllUserStartup) {
+            throw 'Current-user protection must match the explicit AllUserStartup selection.'
+        }
+        if ($AllUserStartup) {
+            $inventory = & $PSCommandPath PreviewStartup -AllUserStartup
+            if (-not $inventory.ReadOnly -or $inventory.Unknown -ne 0) { throw 'Unrecognized sign-in settings. No login attempted.' }
+            $argument = 'connect-all-user'
+        } elseif ($StartupTrial -and $argument -ne 'connect-pause-steam') { throw 'StartupTrial requires Steam pause.' }
         if ($PauseStartupApps) { $argument += ' ' + ($PauseStartupApps -join ',') }
         if ($StartupTrial) { $argument += ' startup-trial' }
     }
@@ -284,6 +312,7 @@ if ($resumeOnly) {
     }
     if ($binding.Child -ne $ExistingChild -or $game.Count -ne 1 -or $game[0].Id -ne $ExistingGame -or
         $game[0].SessionId -ne $ExistingChild -or (Test-Path -LiteralPath (Join-Path $stateDir 'steam-startup.pending')) -or
+        (Test-Path -LiteralPath $accountJournal) -or
         (Test-Path -LiteralPath (Join-Path $stateDir 'user-startup.pending'))) { throw 'ResumeWorker requires the original game and child.' }
     $original = Get-CimInstance Win32_Process -Filter "ProcessId=$ExistingGame"
     if (-not $original.CreationDate -or $original.SessionId -ne $ExistingChild) { throw 'Original game birth not verified.' }

@@ -8,6 +8,7 @@ import { promisify } from 'node:util'
 import { dataHome,readJSON,atomicJSON,getPreferences } from './settings.mjs'
 import { exists,visionHome,models,config,screenFile,python } from './models.mjs'
 import { machine,supported,download } from './provision.mjs'
+import { startupSetting,saveStartupSetting,previewCommand,startupReport,canSetStartup } from './startup.mjs'
 
 const run=promisify(execFile)
 const meta=await readJSON(new URL('../runtime/suite.json',import.meta.url))
@@ -66,7 +67,19 @@ export async function suite(home=dataHome(),{sync=false}={}){
     const enabled=id=>modes.some(m=>m.id===id&&m.enabled&&m.state==='verified')
     for(const dir of ['native','ui','du','vision'])await mkdir(join(local,dir),{recursive:true,mode:0o700})
     await atomicJSON(join(local,'profile.json'),{...profile,screenAssist:enabled('screen'),uiObjectAssist:enabled('ui'),duObjectAssist:enabled('du')})
-    await atomicJSON(join(local,'native','features.json'),{uiObjectAssist:enabled('ui'),lumineTakeover:win&&flags.enabled===true})
+    const features=join(local,'native','features.json')
+    const previous=await readJSON(features).catch(e=>{if(e.code==='ENOENT')return {};throw e})
+    const {validateFeatures}=await moduleAt(root,'native/lumine-toggle.mjs')
+    validateFeatures(previous)
+    const protection=win?await startupSetting():{configured:false}
+    // Retain native-only choices on refresh. A configured device choice
+    // replaces the retired Steam-only preference, never copies login consent.
+    if(protection.configured){
+      previous.pauseAllUserStartup=protection.enabled
+      delete previous.pauseSteamStartup
+    }
+    const current={...previous,uiObjectAssist:enabled('ui'),lumineTakeover:win&&flags.enabled===true}
+    await atomicJSON(features,validateFeatures(current))
     for(const id of ['ui','du'])if(enabled(id))await atomicJSON(join(local,id,'model.json'),await readJSON(config(home,id)))
     if(enabled('screen'))await copyFile(screenFile(home),join(local,'vision','screen-model.bin'))
   }
@@ -88,21 +101,37 @@ export async function platformInfo(home=dataHome()){
     await exists(join(root,'lumine2','model','model-00004-of-00004.safetensors'))
   return {machine:machine(),autoInstall:supported(),runtime:await exists(python(root)),
     components:await exists(join(folder(home),'manifest.sha256')),
-    desktop:win,installedGamePath:win&&await exists(join(native,'game-path.txt')),
+    desktop:win,startup:win?await startupSetting().catch(()=>({enabled:false,invalid:true})):null,installedGamePath:win&&await exists(join(native,'game-path.txt')),
     lumine:{available:win,present:!!files,enabled:!!files&&flags.enabled===true,checked:files?flags.checked??null:null},
     lab:await readJSON(taskFile(home)).catch(()=>null)}
 }
 export async function desktop(action,home=dataHome()){
   if(!win)throw Error('windows-only')
   const root=await suite(home,{sync:true})
-  if(action==='check'){
-    // No user text or executable paths are accepted from the dashboard.
+  if(['check','startup-on','startup-off'].includes(action)){
     const ctl=join(root,'native','windows','control.ps1')
-    const {stdout}=await run(powershell(),['-NoProfile','-NonInteractive','-Command',
-      "$ErrorActionPreference='Stop'; $ctl=$env:RAIL_STATUS; $p=& $ctl Privacy; $s=& $ctl Status; "+
-      '[pscustomobject]@{protected=[bool]$p.ProfileProtected;pending=[bool]($p.UserStartupPending -or $p.SteamStartupPending -or $p.SessionMarkersPending);worker=[bool]$s.WorkerCount;bound=[bool]$s.Connected;game=[bool]$p.GamePresent} | ConvertTo-Json -Compress'],
-      {env:{...psEnv(),RAIL_STATUS:ctl},windowsHide:true,cwd:root,timeout:45000})
-    return JSON.parse(stdout.trim())
+    const inspect=async()=>{
+      const {stdout}=await run(powershell(),['-NoProfile','-NonInteractive','-Command',previewCommand],
+        {env:{...psEnv(),RAIL_STATUS:ctl},windowsHide:true,cwd:root,timeout:45000})
+      return startupReport(JSON.parse(stdout.trim()),(await startupSetting()).enabled)
+    }
+    const first=await inspect()
+    if(action==='check')return first
+    canSetStartup(first)
+    const enabled=action==='startup-on'
+    // ProtectProfile writes the project's own no-login marker, not any
+    // Windows startup settings. Turning pausing off never removes that guard.
+    if(enabled&&!first.protected){
+      await command(root,'native/windows/control.ps1',['ProtectProfile'])
+      const guarded=await inspect()
+      if(!guarded.protected)throw Error('profile-guard-unverified')
+      canSetStartup(guarded)
+    }
+    await saveStartupSetting(enabled)
+    await suite(home,{sync:true})
+    const local=await readJSON(join(root,'.local','native','features.json'))
+    if(local.pauseAllUserStartup!==enabled)throw Error('startup-setting-changed')
+    return inspect()
   }
   if(action==='build'){
     await command(root,'native/windows/build.ps1')

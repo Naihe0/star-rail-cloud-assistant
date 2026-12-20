@@ -27,7 +27,7 @@ internal static class ProfileGuard {
         get { return IsProtected(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)); }
     }
     internal static bool OpensSession(string operation) {
-        return operation=="connect" || operation=="connect-pause-steam" || operation=="reconnect";
+        return operation=="connect" || operation=="connect-pause-steam" || operation=="connect-all-user" || operation=="reconnect";
     }
     internal static void RequireUnprotected() {
         if (Current) throw new InvalidOperationException("protected-windows-profile");

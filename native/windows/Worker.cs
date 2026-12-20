@@ -45,6 +45,7 @@ internal static partial class Worker {
             File.GetLastWriteTimeUtc(path).ToFileTimeUtc()<hostStart ||
             DateTime.UtcNow-File.GetLastWriteTimeUtc(path)>TimeSpan.FromMinutes(30) ||
             File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
+            File.Exists(Path.Combine(Dir,"account-startup.pending")) ||
             File.Exists(Path.Combine(Dir,"user-startup.pending")))
             throw new InvalidOperationException("startup-trial-not-ready");
         var ready=Isolation.LatestReady(File.ReadAllText(Path.Combine(Dir,"host.log")));
@@ -53,7 +54,13 @@ internal static partial class Worker {
             ready.Groups[1].Value!=parent.ToString()) throw new InvalidOperationException("trial-session-changed");
         using(var token=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.None,4096,
             consume?FileOptions.DeleteOnClose:FileOptions.None))
-            if (token.Length!=1 || token.ReadByte()!=10) throw new InvalidOperationException("invalid-trial-receipt");
+        {
+            if(token.Length==6) {
+                var reader=new BinaryReader(token);
+                if(reader.ReadByte()!=0x41 || reader.ReadByte()!=1 || reader.ReadUInt32()>1024)
+                    throw new InvalidOperationException("invalid-account-startup-receipt");
+            } else if (token.Length!=1 || token.ReadByte()!=10) throw new InvalidOperationException("invalid-trial-receipt");
+        }
     }
     static void Dispatch(string operation,int requestedChild=0,int requestedPid=0,long requestedBirth=0,int replaceWorker=0) {
         Isolation.CheckParent();
@@ -78,6 +85,7 @@ internal static partial class Worker {
             if (resume) {
                 if (requestedChild!=child || requestedPid<=0 || requestedBirth<=0 ||
                     File.Exists(Path.Combine(Dir,"manual.flag")) ||
+                    File.Exists(Path.Combine(Dir,"account-startup.pending")) ||
                     File.Exists(Path.Combine(Dir,"user-startup.pending")) ||
                     File.Exists(Path.Combine(Dir,"steam-startup.pending")))
                     throw new InvalidOperationException("not-ready-to-resume");
@@ -101,6 +109,7 @@ internal static partial class Worker {
                     target.VerifySession(false);
                     target.VerifyGame();
                     if (File.Exists(Path.Combine(Dir,"manual.flag")) ||
+                        File.Exists(Path.Combine(Dir,"account-startup.pending")) ||
                         File.Exists(Path.Combine(Dir,"user-startup.pending")) ||
                         File.Exists(Path.Combine(Dir,"steam-startup.pending")))
                         throw new InvalidOperationException("session-changed-before-replacement");

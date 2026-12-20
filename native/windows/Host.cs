@@ -49,13 +49,16 @@ sealed class Host : Form {
     long epoch, started;
     readonly SteamStartupPause steam = new SteamStartupPause(new WindowsSteamStartup(), Dir, Note);
     readonly UserStartupPause apps = new UserStartupPause(new WindowsUserStartup(), Dir, Note);
+    readonly AccountStartupPause account = new AccountStartupPause(new CurrentUserSignIn(),Dir,Note);
+    bool allUserStartup;
     readonly SessionMarkers markers = new SessionMarkers(Dir,new ExplorerMarkers(),Isolation.LoggedOff,Note);
     bool logoffRequested;
     string selectedApps;
     bool trial;
     string trialFile;
-    bool StartupPaused { get { return steam.Active || apps.Active; } }
+    bool StartupPaused { get { return account.Active || steam.Active || apps.Active; } }
     void RestoreStartup() {
+        if (account.Active) account.RestorePending();
         try { if (apps.Active) apps.RestorePending(); }
         finally { if (steam.Active) steam.RestorePending(); }
     }
@@ -113,8 +116,14 @@ sealed class Host : Form {
         Note("configured local-only focus=false clipboard=false audio=off size=1920x1080");
     }
     void Start(bool pauseSteam,ReconnectTarget target=null) {
+        if (account.Pending) throw new InvalidOperationException("account-startup-recovery-required");
         if (!trial) ProfileGuard.RequireUnprotected();
-        else {
+        else if (allUserStartup) {
+            ProfileGuard.RequireTrialProfile();
+            if (target!=null || selectedApps!=null || pauseSteam || apps.Pending || markers.Pending ||
+                File.Exists(Path.Combine(Dir,"steam-startup.pending")))
+                throw new InvalidOperationException("pending-guarded-startup");
+        } else {
             ProfileGuard.RequireTrialProfile();
             if (!pauseSteam || target!=null || UserStartupPause.SelectApps(selectedApps).Length!=9 ||
                 File.Exists(Path.Combine(Dir,"steam-startup.pending")) || apps.Pending ||
@@ -132,7 +141,7 @@ sealed class Host : Form {
         if (!trial) ProfileGuard.RequireUnprotected();
         else {
             ProfileGuard.RequireTrialProfile();
-            if (!steam.VerifyPaused() || !apps.VerifyPaused(9))
+            if (allUserStartup ? !account.VerifyPaused() : (!steam.VerifyPaused() || !apps.VerifyPaused(9)))
                 throw new InvalidOperationException("trial-not-fully-paused");
         }
         control.Connect();
@@ -168,10 +177,13 @@ sealed class Host : Form {
         if (markers.Pending && !markers.Complete(Isolation.Id))
             throw new InvalidOperationException("old-marker-session-still-running");
         markers.BeforeConnect();
-        if (pauseSteam || selectedApps!=null) SteamShellEvidence.CheckLog();
+        if (allUserStartup || pauseSteam || selectedApps!=null) SteamShellEvidence.CheckLog();
         parentSteam=SteamIdentity(Isolation.Id);
-        steam.Begin(pauseSteam,parentSteam.Length>0);
-        if (selectedApps!=null) apps.Begin(selectedApps);
+        if (allUserStartup) account.Begin();
+        else {
+            steam.Begin(pauseSteam,parentSteam.Length>0);
+            if (selectedApps!=null) apps.Begin(selectedApps);
+        }
         started=DateTime.UtcNow.ToFileTimeUtc();
     }
     static string SteamIdentity(int session) {
@@ -265,30 +277,35 @@ sealed class Host : Form {
                 throw new InvalidOperationException("child-shell-changed");
             if (SteamIdentity(Isolation.Id)!=parentSteam || SteamIdentity(child).Length>0)
                 throw new InvalidOperationException("steam-process-changed");
-            long complete=SteamShellEvidence.Completed(shell,apps.WasLaunched);
+            long complete=allUserStartup ? SteamShellEvidence.Completed(shell,account.WasLaunched)
+                : SteamShellEvidence.Completed(shell,apps.WasLaunched);
             // No full startup pass followed this sign-in. Fail through
             // normal synchronous child logoff before restoring the profile.
             if (trial && complete < 0 && life.Elapsed.TotalSeconds>60)
                 throw new InvalidOperationException("child-shell-run-missing");
             if (complete<=0) return;
             Note("child-shell-startup-complete pid="+shellPid+" record="+complete);
-            if (trial && (!steam.VerifyPaused() || !apps.VerifyPaused(9)))
+            if (trial && (allUserStartup ? !account.VerifyPaused() : (!steam.VerifyPaused() || !apps.VerifyPaused(9))))
                 throw new InvalidOperationException("startup-selection-changed");
             RestoreStartup();
             if (SteamIdentity(Isolation.Id)!=parentSteam || SteamIdentity(child).Length>0)
                 throw new InvalidOperationException("steam-process-changed");
             Note("steam-processes-verified parent="+(parentSteam.Length>0 ? "unchanged" : "absent")+" child=absent");
             if (trial) {
-                if (apps.Pending || File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
-                    selectedApps.Split(',').Any(a=>apps.Preview(a)!=1) ||
-                    !new WindowsSteamStartup().Approval().SequenceEqual(new byte[]{2,0,0,0,0,0,0,0,0,0,0,0}))
+                if (account.Pending || apps.Pending || File.Exists(Path.Combine(Dir,"steam-startup.pending")) ||
+                    (allUserStartup ? !account.Restored : (selectedApps.Split(',').Any(a=>apps.Preview(a)!=1) ||
+                    !new WindowsSteamStartup().Approval().SequenceEqual(new byte[]{2,0,0,0,0,0,0,0,0,0,0,0}))))
                     throw new InvalidOperationException("trial-restore-check");
                 string name=ProfileGuard.TrialPath(Dir,Isolation.Pid,epoch);
                 using(var file=new FileStream(name,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                     trialFile=name;
-                    file.WriteByte(10);
+                    if (allUserStartup) {
+                        file.WriteByte(0x41); file.WriteByte(1);
+                        file.Write(BitConverter.GetBytes(account.Count),0,4);
+                    } else file.WriteByte(10);
+                    file.Flush(true);
                 }
-                Note("trial-verified count=10");
+                Note(allUserStartup ? "account-startup verified count="+account.Count : "trial-verified count=10");
             }
         }
         Isolation.CheckPair(Isolation.Id,child,epoch);
@@ -358,15 +375,18 @@ sealed class Host : Form {
     public static int Main(string[] args) {
         if (args.Length==0) return 2;
         bool reattach=args[0]=="reconnect" || args[0]=="reconnect-check";
-        bool fresh=args[0]=="connect" || args[0]=="connect-pause-steam";
-        bool trial=args.Length==3 && args[0]=="connect-pause-steam" && args[2]=="startup-trial";
+        bool dynamicTrial=args.Length==2 && args[0]=="connect-all-user" && args[1]=="startup-trial";
+        bool fresh=dynamicTrial || args[0]=="connect" || args[0]=="connect-pause-steam";
+        bool trial=dynamicTrial || (args.Length==3 && args[0]=="connect-pause-steam" && args[2]=="startup-trial");
         int child=0, game=0;
         long birth=0;
         if (reattach) {
             if (args.Length!=4 || !int.TryParse(args[1],out child) || !int.TryParse(args[2],out game) ||
                 !long.TryParse(args[3],out birth) || child<1 || game<1 || birth<1) return 2;
         } else if (fresh && (args.Length==2 || trial)) {
-            try { UserStartupPause.SelectApps(args[1]); } catch (InvalidOperationException) { return 2; }
+            if(!dynamicTrial) {
+                try { UserStartupPause.SelectApps(args[1]); } catch (InvalidOperationException) { return 2; }
+            }
         } else if (args.Length!=1 || Array.IndexOf(new[]{"check","probe","connect","connect-pause-steam","restore-steam","restore-apps","restore-markers"},args[0])<0) return 2;
         // Before the mutex, ownership log, Steam guard and ActiveX login.
         if (ProfileGuard.OpensSession(args[0]) && ProfileGuard.Current && !trial) return ProfileGuard.BlockedExit;
@@ -376,7 +396,7 @@ sealed class Host : Form {
             Directory.CreateDirectory(Dir);
             string ownershipLog=LogPath;
             if (args[0]=="reconnect-check") LogPath=Path.Combine(Dir,"reconnect-check.log");
-            else if (!reattach && args[0]!="connect" && args[0]!="connect-pause-steam") LogPath=Path.Combine(Dir,"check.log");
+            else if (!reattach && !fresh) LogPath=Path.Combine(Dir,"check.log");
             if (args[0]!="reconnect") File.WriteAllText(LogPath,"");
             try {
                 if (args[0]=="restore-markers") {
@@ -388,7 +408,10 @@ sealed class Host : Form {
                     int pendingChild=Isolation.Child();
                     if (pendingChild>0 && Array.Exists(Process.GetProcesses(),p=>p.SessionId==pendingChild))
                         throw new InvalidOperationException("child-still-running-steam-restore-deferred");
-                    if(args[0]=="restore-apps") new UserStartupPause(new WindowsUserStartup(),Dir,Note).RestorePending();
+                    if(args[0]=="restore-apps") {
+                        new AccountStartupPause(new CurrentUserSignIn(),Dir,Note).RestorePending();
+                        new UserStartupPause(new WindowsUserStartup(),Dir,Note).RestorePending();
+                    }
                     else new SteamStartupPause(new WindowsSteamStartup(),Dir,Note).RestorePending();
                     Note(args[0]+" recovery-check-complete"); return 0;
                 }
@@ -413,8 +436,9 @@ sealed class Host : Form {
                     try {
                         window.Prepare();
                         window.trial=trial;
-                        if (fresh && args.Length>=2) window.selectedApps=args[1];
-                        if(reattach || args[0]=="connect" || args[0]=="connect-pause-steam") window.Start(args[0]=="connect-pause-steam",target);
+                        window.allUserStartup=dynamicTrial;
+                        if (fresh && !dynamicTrial && args.Length>=2) window.selectedApps=args[1];
+                        if(reattach || fresh) window.Start(args[0]=="connect-pause-steam",target);
                     } finally {window.Cleanup();}
                 }
                 return 0;

@@ -26,7 +26,36 @@ $rail = '.\native\windows\control.ps1'
 
 独立的 [Windows 本地用户](https://support.microsoft.com/en-us/windows/security/identity-signin/manage-user-accounts-in-windows)有自己的用户配置。当前控制器核验父会话、子会话、工作进程和管道用户，不能将主桌面的分身直接切换到另一个账号。单独建号无法让两个用户同时拥有各自可操作的前台。需要持续同时使用时，优先考虑单独的设备或经验证可运行游戏的独立 Windows 虚拟机。游戏兼容性、显卡、交互式提权和隔离自测都需另验。切勿复制个人浏览器目录、保存用户密码或降低系统保护。
 
+## 当前用户应用自启保护
+
+每次新建分身都重新扫描当前用户。使用动态保护时，旧版 Steam 和手选名单不参与登录。需要主账号保护、明确的本机动态暂停选择以及本次同账号分身和游戏委托。
+
+插件在“工具 → 应用自启保护”启用，也可在用户明确选择后用安装版 `node cli.mjs desktop startup-on`。源码版在私有 `.local/native/features.json` 设置 `pauseAllUserStartup` 为 true。插件会通过 `cli.mjs suite` 将设备偏好同步到独立组件目录。以下命令在相应根目录执行。
+
+```powershell
+$rail = '.\native\windows\control.ps1'
+& $rail Privacy
+& $rail Status
+& $rail PreviewStartup -AllUserStartup
+```
+
+预览按当前用户常规启动项、个人启动文件夹、打包应用启动任务分组，统计可暂停、原已关闭、策略管理和无法识别的数量。参考 [Windows 启动应用](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows)和[打包应用的任务状态](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.startuptaskstate)。打包应用只处理当前用户有明确启动任务记录且已启用的入口。具体存储格式可能随 Windows 版本变化。无法识别的状态会阻止新登录。保留全机项、计划任务、服务、驱动、RunOnce 和策略配置，同一应用也可能从这些独立入口启动。
+
+确认没有游戏、现有分身或未恢复记录，核对主桌面相关进程、播放和录音设备。在独立终端执行以下命令。
+
+```powershell
+& $rail Connect -AllUserStartup -StartupTrial -Hold
+```
+
+登录前再次枚举，记录原状态，只暂停已启用的入口。所有暂停状态均核实后才创建分身。等待分身 Explorer 的启动队列完成证据，恢复原值并回读。常规项与快捷方式只写个人启用标志，原值缺失时恢复为缺失。打包应用额外核对任务键的写入时间。日志只保留摘要、开关值和标记。遇到用户改动保留新值，发现冲突不发放启动凭证。计时到期不能作为成功证据。
+
+在第二个终端核实同一次绑定、主桌面进程和音源。确认 `UserStartupPending`、`AccountStartupPending`、`SteamStartupPending` 全为 False，分身运行期间保留 `SessionMarkersPending`。运行 `& $rail SelfTest`，仅在自测通过、已核实恢复且获准启动游戏时运行 `& $rail Play -StartupTrial`。UAC 由用户处理。失败时不能改用旧版名单、普通登录或主桌面输入。
+
+断电后保留 `account-startup.pending`。只有原宿主和分身都已退出时，才可用 `& $rail RestoreUserStartup` 核对并恢复本次改动，再查 `Privacy`。启动命令、快捷方式或记录出现无法确认的变化时保留记录。禁止执行启动命令、清理目录或重开全部开关。正常结束仍须核对[注销后的启动标记](#注销后核对自启动)。
+
 ## 保护主桌面的 Steam
+
+本节仅适用于明确使用旧版单应用模式的设备。
 
 新建分身会让同一 Windows 用户再次登录。[登录自启项](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys)也可能再次执行。实测中，分身以 `-silent` 启动了第二个 Steam 实例，原桌面上的 Steam 受到了影响。优先复用已经核实的分身。
 
@@ -55,6 +84,8 @@ $rail = '.\native\windows\control.ps1'
 
 ## 一次性自启动试验
 
+本节只描述旧版固定名单模式的兼容行为。已选择动态保护的设备使用[当前用户应用自启保护](#当前用户应用自启保护)，不得回退。
+
 使用前核对用户对本地分身的委托和暂停 Steam 及上述九个应用的授权。用户可以在本机明确授权今后的分身启动。长期选择记在私有的 `.local/CONTEXT.md` 和 `.local/native/launch-preference.json`，不随项目分发。授权有效时不再逐次询问。每次启动的 `-StartupTrial` 仍仅对当次绑定生效，保留保护标记，Windows 的系统确认仍由用户处理。缺少授权不能自动改用试验。先确认没有游戏、分身和待恢复记录，记录主桌面相关应用进程与默认播放、录音设备，核对 `PreviewStartup` 和本机 `pauseSteamStartup`。
 
 ```powershell
@@ -72,7 +103,7 @@ $rail = '.\native\windows\control.ps1'
 
 使用 Windows x64、.NET Framework 4.8、PowerShell 和已初始化的 Node.js 24 项目。在项目根目录用普通权限运行。不要同时打开云游戏或另一份本地客户端。
 
-下面的常规启动示例只适用于未保护的账号。受保护账号优先复用已有绑定，已获得本机明确授权且需要新分身时按[受保护流程](#一次性自启动试验)执行。每轮任务开始先核对是否存在可用工作进程。只要原工作进程可用，继续游戏、重连网络、重载脚本或启动本地模型都不需要重新执行 `Play` 或 `ResumeWorker`。
+下面的常规启动示例只适用于未保护的账号。受保护账号优先复用已有绑定，已获得本机明确授权且需要新分身时按[受保护流程](#当前用户应用自启保护)执行。每轮任务开始先核对是否存在可用工作进程。只要原工作进程可用，继续游戏、重连网络、重载脚本或启动本地模型都不需要重新执行 `Play` 或 `ResumeWorker`。
 
 ```powershell
 node setup.mjs

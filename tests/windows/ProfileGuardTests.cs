@@ -15,7 +15,7 @@ static class TestProfileGuard {
         Check(ProfileGuard.IsProtected(""), "missing home");
         Check(ProfileGuard.IsProtected("relative"), "relative home");
         Check(ProfileGuard.IsProtected(root+"\0"), "invalid home");
-        foreach (string arg in new[]{"connect","connect-pause-steam","reconnect"})
+        foreach (string arg in new[]{"connect","connect-pause-steam","connect-all-user","reconnect"})
             Check(ProfileGuard.OpensSession(arg), arg);
         foreach (string arg in new[]{"probe","check","reconnect-check","restore-steam","restore-apps"})
             Check(!ProfileGuard.OpensSession(arg), arg);

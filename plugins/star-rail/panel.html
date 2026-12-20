@@ -57,6 +57,10 @@ input[type=search]{flex:1;width:50%}#session{width:165px}
 #statusLine .good{background:var(--tint);color:var(--blue);border-color:transparent}
 #channels .item{padding:11px 0}
 #channels small{font-size:12px} .switch{display:flex;align-items:center;gap:8px;margin-top:12px}
+.startupNumbers{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.startupNumbers div{background:var(--tint);padding:10px;border-radius:10px}
+.startupNumbers b{display:block;font-size:21px;line-height:1.25;color:var(--blue)}
+.startupNumbers span{display:block;color:var(--sub);font-size:12px}
 .cardrow{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
 .cardrow button,.item button{font-size:13px}
 #operation:not(:empty),#instruction:not(:empty),#desktopResult:not(:empty){margin:12px 0;padding:11px;border-radius:11px;background:var(--tint);font-size:13px;overflow-wrap:anywhere;user-select:text}
@@ -129,6 +133,23 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <small id="desktopState"></small>
 <div class="cardrow" id="desktopControls" hidden><button data-desktop="check">检查隔离与保护</button><button data-desktop="build">编译组件</button><button data-send="native">接入本地分身</button><button data-send="watch">实时预览</button><button data-send="travel">连续寻路</button><button data-send="end">安全收尾</button></div>
 <div id="desktopResult"></div></div>
+<div class="box" id="startupBox" hidden>
+<div class="spread"><h2>应用自启保护</h2><span id="startupTag" class="tag"></span></div>
+<small>新建分身前，扫描当前用户的全部自启应用。临时暂停已启用的入口，等 Windows 启动队列结束后逐项恢复。保留全机组件、计划任务和本来就关闭的开关。</small>
+<div id="startupTotal" class="note" aria-live="polite"></div>
+<div id="startupNumbers" class="startupNumbers" hidden>
+<div><b id="startupRun"></b><span>常规启动项</span></div>
+<div><b id="startupFolder"></b><span>启动文件夹</span></div>
+<div><b id="startupPackages"></b><span>打包应用</span></div>
+</div>
+<div class="note" id="startupRecovery"></div>
+<div class="cardrow">
+<button data-desktop="check" class="primary">重新扫描自启项</button>
+<button id="startupOn" data-desktop="startup-on">启用保护</button>
+<button id="startupOff" data-desktop="startup-off">停止自动暂停</button>
+</div>
+<small class="note">扫描不会改动开关。启用会保留主账号登录保护，停用仅取消临时暂停。以上操作都不会登录分身。</small>
+</div>
 <div class="box"><div class="spread"><h2>训练与验证</h2><span class="tag">本机离线</span></div>
 <small>采样只保存压缩画面。先审核标注，再按独立会话验证，训练后保留原有模型。</small>
 <label class="switch"><input type="checkbox" id="capture">允许在新会话采集训练图像</label>
@@ -270,12 +291,32 @@ function historyRows(rows){
   }
 }
 const titles={bootstrap:'获取安装组件',python:'准备 Python 3.12',dependencies:'安装推理依赖',runtime:'检查已有推理环境',screen:'安装界面分类器',du:'校验差分宇宙 YOLO',ui:'校验通用界面 YOLO',jade:'校验星琼检测器',done:'配置完成'}
-const tasks={native:'检查并接入本机 Windows 分身，先核对隔离状态和本机授权。',watch:'打开已连接分身的实时画面预览。',travel:'用本机所选导航模式核对当前目标，按本次委托进行整段寻路。',end:'检查并安全收尾本次创建的分身，核验自启动恢复。',review:'打开本机标注审核流程，不发布图片或样本。',replay:'用插件组件对本机已有的压缩图做离线回放，统计实际模型调用。',train:'用本机已审核数据准备界面分类、通用界面或差分宇宙训练和独立验证，先核对训练目标，不部署。',schedule:'核对本机星铁定时任务和插件入口，不修改。',editSchedule:'编辑本机已有的星铁定时任务，先确认要改的内容，保留其余字段。',pauseSchedule:'暂停本机现有的星铁每日定时任务。',resumeSchedule:'恢复本机现有的星铁每日定时任务。',check:'只读检查本机插件、模型、Chrome 连接和数据目录，不启动游戏。',help:'介绍当前平台能使用的功能和操作入口。'}
+const tasks={native:'检查并接入本机 Windows 分身。新建时先按本机偏好动态扫描当前用户自启项，核对本机授权、恢复记录和隔离状态。',watch:'打开已连接分身的实时画面预览。',travel:'用本机所选导航模式核对当前目标，按本次委托进行整段寻路。',end:'检查并安全收尾本次创建的分身，核验自启动恢复。',review:'打开本机标注审核流程，不发布图片或样本。',replay:'用插件组件对本机已有的压缩图做离线回放，统计实际模型调用。',train:'用本机已审核数据准备界面分类、通用界面或差分宇宙训练和独立验证，先核对训练目标，不部署。',schedule:'核对本机星铁定时任务和插件入口，不修改。',editSchedule:'编辑本机已有的星铁定时任务，先确认要改的内容，保留其余字段。',pauseSchedule:'暂停本机现有的星铁每日定时任务。',resumeSchedule:'恢复本机现有的星铁每日定时任务。',check:'只读检查本机插件、模型、Chrome 连接和数据目录，不启动游戏。',help:'介绍当前平台能使用的功能和操作入口。'}
 const usage=j=>j?.usage?['screen','ui','du'].map(k=>modelNames[k]+' '+(j.usage[k]?.calls??0)+' 次').join(' · '):''
-const errorName=e=>issues[e]||({'runtime-incompatible':'已有视觉环境不兼容，请让 Codex 检查，未覆盖','download-failed':'下载失败，请检查网络后重试','runtime-unsupported':'请在此设备上配置兼容的 Python 环境','packages-failed':'推理依赖下载或校验失败','python-download-failed':'Python 下载失败','component-busy':'其他本机操作正在运行','no-validation-report':'暂无可核验的训练报告','needs-runtime':'请先配置本机模型','component-failed':'组件运行失败，请让 Codex 核对依赖及本机记录','gpu-insufficient':'显卡条件不足','windows-only':'仅 Windows x64 支持','audit-disabled':'请先开启离线星琼检测器','invalid-tool-or-arguments':'检查会话名和输入格式'}[e]??e)
+const errorName=e=>issues[e]||({'invalid-startup-setting':'自启保护偏好不可读，请先检查本机记录','startup-recovery-pending':'有待恢复项，请先核对当前分身','desktop-session-active':'分身或游戏正在运行，保留原设置','startup-setting-changed':'本机保护偏好已变化，请重新核对','profile-guard-unverified':'无法确认主账号保护','runtime-incompatible':'已有视觉环境不兼容，请让 Codex 检查，未覆盖','download-failed':'下载失败，请检查网络后重试','runtime-unsupported':'请在此设备上配置兼容的 Python 环境','packages-failed':'推理依赖下载或校验失败','python-download-failed':'Python 下载失败','component-busy':'其他本机操作正在运行','no-validation-report':'暂无可核验的训练报告','needs-runtime':'请先配置本机模型','component-failed':'组件运行失败，请让 Codex 核对依赖及本机记录','gpu-insufficient':'显卡条件不足','windows-only':'仅 Windows x64 支持','audit-disabled':'请先开启离线星琼检测器','invalid-tool-or-arguments':'检查会话名和输入格式'}[e]??e)
 const friendly={samples:'样本',pending:'待审核',positive:'正样本',negative:'负样本',new:'新增',files:'文件',protected:'主账号保护',pendingRestore:'待恢复',game:'游戏进程',worker:'分身工作进程',bound:'已连接',verified:'已校验',enabled:'已开启',compiled:'已编译',precision:'精确率',recall:'召回率',ap50:'AP50',images:'验证图片',changed_train_images:'新标注',min_new:'至少需标注',classes:'类别',imgsz:'输入尺寸',confidence:'阈值'}
 const summaryOf=value=>Object.entries({...value,...value?.metrics}).filter(([k,v])=>friendly[k]&&v!=null).map(([k,v])=>(k==='pending'&&typeof v==='boolean'?'待恢复':friendly[k])+' '+(typeof v==='boolean'?(v?'是':'否'):typeof v==='number'?+v.toFixed(4):v)).join(' · ')
-const opLabels={check:'隔离检查',build:'组件编译',install:'安装 Lumine 2',verify:'校验 Lumine 2',on:'开启接管',off:'关闭接管',collect:'归档样本',status:'训练数据',triage:'星琼预标',validate:'验证实验',train:'本机训练'}
+const opLabels={check:'隔离检查','startup-on':'自启保护','startup-off':'停止自动暂停',build:'组件编译',install:'安装 Lumine 2',verify:'校验 Lumine 2',on:'开启接管',off:'关闭接管',collect:'归档样本',status:'训练数据',triage:'星琼预标',validate:'验证实验',train:'本机训练'}
+function showStartup(device,o){
+  visible('startupBox',device.desktop)
+  if(!device.desktop)return
+  const {enabled=false,invalid=false}=device.startup||{}
+  const g=o?.type==='desktop'&&o.state==='done'&&o.result?.startup?.enabled===enabled?o.result.startup:null
+  const has=Number.isSafeInteger(g?.wouldPause)
+  write('startupTag',invalid?'需要核对':enabled?'已启用':'未启用')
+  visible('startupOn',!enabled)
+  visible('startupOff',enabled)
+  const info={pending:'上次有未恢复的记录。请先核对分身和原始开关。',busy:'已有分身或游戏正在运行，不重复登录。',unprotected:'未确认主账号保护，禁止新建分身。','not-selected':'未开启自动暂停。',unavailable:'扫描失败，不启动新分身。',unknown:'部分状态无法识别，请先核对。'}
+  visible('startupNumbers',has)
+  if(has){
+    write('startupRun',g.run)
+    write('startupFolder',g.folder)
+    write('startupPackages',g.packages)
+  }
+  write('startupTotal',has?'上次扫描 '+date(o.updated)+' · 可暂停 '+g.wouldPause+' 项 · 已关闭 '+g.disabled+' 项'+(g.managed?' · 策略管理 '+g.managed+' 项':'')+(g.unknown?' · 未识别 '+g.unknown+' 项':''):'点击扫描，查看本机自启项和待恢复状态。')
+  write('startupRecovery',invalid?'设置不可读，请先核对。':!g?'':(info[g.issue]||'未发现待恢复项。登录前会再次扫描。')+(g.markers&&o.result.bound?' 当前会话标记将在注销后核对。':''))
+  for(const button of [$('startupOn'),$('startupOff')])button.disabled=invalid||o?.state==='running'||!!g?.busy||g?.issue==='pending'
+}
 function showComponents(d){
   const p=d.device,s=d.installation,l=p.lumine,o=d.operation
   const ready=d.models.filter(m=>m.state==='verified'&&m.enabled).length
@@ -299,6 +340,7 @@ function showComponents(d){
   write('operation',!o?'':(opLabels[o.action]||'本机组件')+' · '+(o.state==='running'?'执行中…':o.state==='done'?(summaryOf(o.result)||({waiting_for_review:'等待人工标注',waiting_for_two_positive_sessions:'需要两组独立的正样本'}[o.result?.status]||'完成')):errorName(o.error||'执行中断')))
   visible('operation',!!o&&(!$('vision').hidden||!$('studio').hidden))
   all('[data-desktop],[data-lab]').forEach(b=>b.disabled=o?.state==='running')
+  showStartup(p,o)
 }
 function showModels(rows){
   const box=$('models')
@@ -493,7 +535,7 @@ async function start(){
     }
     if(msg.method==='ui/resource-teardown')post({id:msg.id,result:{}})
   })
-  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.9.0'},appCapabilities:{}})
+  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.9.1'},appCapabilities:{}})
   hostReady=true
   canSend=!!hello?.hostCapabilities?.message
   post({method:'ui/notifications/initialized',params:{}})

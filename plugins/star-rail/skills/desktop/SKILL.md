@@ -5,6 +5,12 @@ description: 用星轨助手检查 Windows 本地游戏分身、构建组件、�
 
 仅 Windows x64 和明确的本机委托适用。不要同时操作浏览器。按[首次设置](../setup/SKILL.md)准备组件。使用本插件目录的 `node cli.mjs suite` 取得独立组件目录 root。先读 root 中的 native/README.md 与 native/TRAVEL.md，从 root 运行其中的命令。组件已随插件提供，无需仓库。每次更新偏好后重新调用 suite 同步本次配置。不要将组件目录中的 .local 发布或上传。
 
+### 新建前与恢复
+
+先检查本机委托和授权，运行 rail_desktop 的 check 查看 startup 与隔离状态。用户选择动态保护时才用 startup-on，停止自动暂停用 startup-off。两者只变更插件偏好与本机账号保护标记，不修改系统自启项，不登录。已有绑定优先复用。需要新建时在已启用保护的设备上执行 `node cli.mjs suite`，从返回目录进入[动态保护流程](../../references/startup.md)。每次都运行 `PreviewStartup -AllUserStartup`，按当前用户的已启用入口动态处理。不要使用固定名单、过去的数量或另一个项目的授权。保留全机组件、计划任务、服务与原本关闭的入口。暂停与恢复由分身宿主执行。遇到未知状态、证据不完整或待恢复记录时先停，不转向其他登录路径。
+
+### 运行
+
 1. 先调用 rail_desktop 的 check，核对 Privacy、Status 与待恢复记录。必须遵守本机主账号保护。已有会话先核实是否本项目创建、游戏和隔离身份，需要时按说明 ResumeWorker。未确认当前委托与本机授权时不新建分身、不变更用户启动项、不发送系统键鼠。明确授权新建时遵循原生说明的预览、临时暂停、恢复、回读、自测和游戏启动顺序。不要自动确认系统弹窗。
 2. 构建程序用 rail_desktop 的 build。开启 Lumine 2 之前用 verify 校验，用户选择启用或关闭时用 on 或 off。使用 install 需用户明确选择下载约 19.3 GB 模型和上游依赖。只在 Windows 本地开启，校验失败时不要操作游戏。用户选择规则寻路可关闭接管。等待耗时操作用 rail_overview 的 operation。可用 `node cli.mjs desktop check` 等同步命令。
 3. 获授权后只在隔离自测通过的分身用 native/preview.mjs 获取压缩预览和一次性 reviewId。用 native/run-reviewed.mjs 的 claims、stage、resume 入口接续已核实的免费与普通开拓力任务。一次只绑定一个当前控件，报价和到账分开。停止条件见[登录与资源限制](../../references/cloud.md)。

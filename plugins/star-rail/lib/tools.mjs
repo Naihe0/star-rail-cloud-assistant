@@ -46,8 +46,8 @@ export const tools=[
     action:{type:'string',enum:['status','collect','triage','train','validate']},
     session:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:-[a-z0-9_-]{1,48})?$'}
   },['action'])),
-  tool('rail_desktop','Windows 本地分身状态和构建，Lumine 2 校验、启停及安装。仅用户选择安装时用 install，约 19.3 GB。不会启动游戏或登录 Windows。',object({
-    action:{type:'string',enum:['check','build','verify','install','on','off']}
+  tool('rail_desktop','Windows 分身状态和构建。check 只读预览当前用户自启，startup-on 和 startup-off 仅在用户选择时设置登录期间的临时保护，不启动分身或修改系统自启项。支持 Lumine 2 校验、启停及安装。仅用户选择安装时用 install，约 19.3 GB。不会启动游戏或登录 Windows。',object({
+    action:{type:'string',enum:['check','build','verify','install','on','off','startup-on','startup-off']}
   },['action'])),
   tool('rail_schedule','查看当前设备已有的星铁 Codex 计划数量及插件绑定情况。编辑原任务使用宿主计划工具。',object({}),true),
 ]
