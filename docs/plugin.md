@@ -14,59 +14,54 @@ codex plugin list --marketplace star-rail-tools --json
 
 本地解压安装时，将第一行换成 `codex plugin marketplace add .`，之后保留该目录。确认 installed 和 enabled 均为 true。首次打开插件运行设置，在新对话中用 @ 选择星轨助手。若插件列表尚未刷新，重新打开桌面应用。插件由本项目的 GitHub 市场分发。
 
-## 开始
+## 第一次使用
 
-- 只读体验可以说「用星轨助手检查本机环境和离线示例」，然后说「核对我在 Chrome 里打开的云星穹铁道今日进度，不领奖，不消耗体力」。
-- 执行示例可用「做每日实训到 500，领取免费五档和当日列车补给。用现有队伍刷一次遗器或位面饰品，只允许 40 点普通开拓力，结束后退出本次云游戏」。
-- 派遣、补给或战斗必须按当次委托操作。个人偏好只影响排序。资源支付、补充与抽取不在游戏输入白名单内。中英文识别覆盖不同，过渡帧或新布局可交接给 Codex 复核。未确认的回执不计收入。
-- 入口技能分别是 setup、daily、universe 和 quests。宇宙和任务的支持范围见仓库首页。Windows 子会话和 Lumine 2 仍由源码版独立管理，云端安装不会启动它们。
+在新对话选择星轨助手，说 **“打开星轨助手面板，自动配置本机模型”**。无需单独克隆项目、安装 Python 或运行 npm。安装缓存内的 `cli.mjs init` 由设置技能调用。默认面板首次连接也会准备模型。宿主需要能运行 Node.js 24。完成配置后打开已授权的 Chrome 游戏页，或让助手按委托进入。只有游戏在前端运营方服务器可用、浏览器可控制且已登录时才能操作游戏。
 
-## 每日和普通开拓力
+- 第一次可说“检查我今天的实训和普通开拓力，先不领取”。确认后可说“领取免费补给、实训和派遣，最多用 40 普通开拓力刷一次遗器”。
+- 其他示例包括“继续差分宇宙的当前存档”“查看限时活动，优先已有进度的”“查询三月七的资料”。操作剧情或资源时告诉助手范围。自动登录、Windows 提权、验证码和游戏授权保留给用户。插件不会充值、抽卡或用星琼补充体力。
+- 仅做离线检查可运行 `node cli.mjs check`，准备无模型的私有目录用 `node cli.mjs init-offline`。安装目录可在所启用插件的 setup 技能路径向上两级找到。后文命令均以该目录的 cli.mjs 为准。
 
-直接说“今天只核对进度”或“领每日并刷一轮遗器，最多用 40 普通开拓力”。插件会按本次要求区分查看、领取和刷本。每日实训的已领识别支持带黑边的高分屏，五勾兼容识别只确认已领。副本操作在设置页与队伍页分别核对，点击前再次比对文字和按钮。授权不会自动延续到下一批。网络断线恢复后先核实上一批是否已完成。
+## 统一面板
 
-## 打开面板
+调用 rail_panel 打开内嵌面板。若宿主只返回文字，助手可运行 `node cli.mjs panel` 并打开返回的回环地址。地址片段含临时随机密钥，请勿转发。15 分钟无认证请求后关闭，刷新丢失连接可重新打开原链接。
 
-在新对话选择星轨助手，说“打开控制面板”。支持 MCP Apps 的宿主会收到内嵌界面。若只看到文字，可在插件目录运行 `node cli.mjs panel`，在本机浏览器打开输出的网址。该地址带临时访问密钥，仅供当前用户使用。丢失链接或刷新后无法连接时，重新打开终端原链接。15 分钟没有认证请求后服务退出，按 Ctrl+C 也能关闭。
+| 页面 | 可执行的功能 | 如何接续 |
+| --- | --- | --- |
+| 任务 | 进度、每日、刷本、周奖励、差分或模拟宇宙、货币战争、限时活动、冒险、同行、开拓 | 将单个目标加入队列，在对话中说“继续星轨助手当前任务”。支持消息的宿主可以直接交给对话 |
+| 模型 | 校验或重新配置四项视觉模型，查看设备、最近调用次数、开关与 Lumine 2 状态 | 常规模型按需加载，下次连接读取新开关。星琼模型仅供离线标注 |
+| 工具 | Windows 分身检查与编译、预览、连续寻路、压缩采样、审核、训练、验证和回放 | 游戏及人工复核操作由对应技能接续。独立面板会给出可发给当前对话的委托 |
+| 资料库 | 查询中英文名称、条目编号和详情，分页查看 | 快照留在本机，部分记录仅有名称和分类 |
+| 记录 | 当前任务和最近 12 条记录、已确认星琼与普通开拓力、待结算批次、实际模型调用和连续完整过房数 | 尚未核实的结算交给 Agent，重复操作前核对余额 |
+| 设置 | 默认刷本类别、差分策略、当前设备排程统计、环境 | 定时任务由本机 Codex 管理，查看和修改走宿主工具。安装不会新建或复制计划 |
 
-- **任务** 展示已确认的活跃度、已领档数、星琼、普通开拓力和未结算批次。先选“只看进度”“每日实训”或“只刷副本”。选择需要的普通开拓力上限与种类，加入队列。回到当前对话说“继续星轨助手当前任务”，或用支持的宿主将任务直接交给对话。加入队列本身不会启动云游戏。
-- **运行记录** 显示本机最近 12 个任务。星琼只累计工作流自动核实的本次回执。需要对话额外核实的收入在执行总结里分列。未确认的数字显示为横线。
-- **偏好与模型** 可设置默认勾选的类别，在本机开启或关闭已有的视觉辅助。选项只作用于之后的绑定。查看和日常工作流均可在没有模型时使用。
+面板自身不发游戏输入。连接浏览器的技能负责执行当前任务。暂停或终止会阻止之后的托管输入，已发出的操作需要重新核对。只有 daily、stage 可设置普通开拓力预算。设为 0 代表不刷本。遗器、位面饰品、花萼按副本设置和队伍分别核对。补充、支付及抽取不在工作流里。
 
-## 任务控制
+差分宇宙支持已识别主题的连续房间，货币战争覆盖普通节点和战后续接。模拟宇宙仅覆盖已支持的模式。剧情、阵容、活动小游戏和未识别的分支需要 Agent 核实，必要时交回用户。主线必须明确委托。版本、界面语言和延迟会影响可执行范围。
 
-在本机新对话里可以说“查询上一次用了多少体力”“暂停这台电脑上的日常”或“核对后接着做”。插件的本机 MCP 服务通过标准输入输出提供 rail_status、rail_history、rail_plan 和 rail_control。运行记录只保留最近 50 个任务。任务编号仅用于本机记录，Windows 和 Mac 不会互相同步。同一账号请逐台运行。
+## 自动安装与模型
 
-暂停会拦住该任务后续的插件输入，已发送到游戏的操作仍可能完成。恢复操作只会重新排队，需由当前对话核对同一账号与游戏周期再绑定。终止后不能恢复。尚未确认的副本消耗会单独列出。关掉对话不会自动退出正在计时的云游戏。
+- Windows x64、Apple Silicon macOS 和 Linux x64 有自动环境配置。首次使用先检查现有 StarRailVision。缺少运行环境时下载并核验 uv，在用户数据目录准备 Python 3.12、固定哈希的依赖及 PyTorch。保留兼容的 CUDA 环境。新 Windows 和 Linux 默认安装 CPU 依赖，Apple Silicon 会试用 MPS。已有但不兼容的环境不会被重建。其他平台仍可使用规则、内置分类器及自行准备的兼容环境。
+- 内置的是 16 类线性分类器，只包含量化后的类别参数。训练工具 `tools/plugin/distill_screen.py` 会剔除底部特征并合并低样本类别。452 张样本的五折复核共采纳 327 个建议，其中 322 个正确。同一批样本可能包含近似帧，不代表独立实机准确率。私有版分类器包含逐帧特征，只在本地导入。首次配置前使用 `node cli.mjs import-screen <绝对路径>` 可保留自己的版本。
+- 首次准备会从 [公开权重发布页](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) 取通用界面、差分宇宙和离线星琼模型。仅处理固定 SHA-256 的 NPZ 参数，不加载外部提供的训练检查点。安装需要网络和额外磁盘容量，首次安装比后续连接慢。模型会先试载再启用，推理失败时保留规则识别。离线星琼图标不会授权点击或产生回执。
+- `node cli.mjs models` 核对设置，`node cli.mjs prepare` 重试全部，单独安装用 `prepare ui` 等。自动准备保留显式关闭的项目。用 `model du off` 关闭。模型处于 idle 代表按需等待。实际调用由已绑定任务的 usage 记录，试载与成功推理分开。
+- 原创代码使用 MIT。可选 YOLO 参数和包含 Ultralytics 与参数的组合遵循 [AGPL-3.0](AGPL-3.0.txt)。游戏及各第三方资料保留各自权利。插件不含账号、截图、训练样本、Python 解释器或 Lumine 2 权重。
 
-从 0.8.1 起，连接建立后可以立即查询 `job.status()`。首次核验前显示 `queued` 和 `verify-frame`。只有通过角色与周期核验且由本连接持有的任务会显示 `bound: true`。另一个对话运行中的任务会显示 `in-use`。
+## 本地分身和实验室
 
-### 只能写入项目目录时
+插件携带经过逐文件校验的源码组件。用 `node cli.mjs suite` 展开到私有数据目录并同步当前开关。助手可直接用返回目录的 native、automation 和 vision 入口。日常使用从面板选“工具”即可。
 
-部分 macOS 环境允许本机 MCP 写入用户目录，同时将 Chrome 工具限制在当前项目内。插件的 daily 技能会先用 `rail.checkStorage()` 验证。若发现写入限制，可以告诉 Codex “用当前项目模式继续”。无需修改系统权限。此模式使用当前工作目录的 `.local/plugin-state`，初始化会添加该目录自己的 Git 忽略文件。执行时保持工作目录不变。
+- Windows x64 的 `desktop check` 与 `desktop build` 只检查状态和编译程序。[分身](../native/README.md)需要 Windows 环境和游戏本体。同账号登录仍会共享用户配置，保留启动保护与系统提权确认，禁止切到主桌面输入。
+- [Lumine 2](../native/lumine/README.md) 限符合条件的 Windows 本地客户端。模型约 19.3 GB，需 Git、上游安装条件、至少 14 GiB 可用显存和 CUDA 计算能力 8.9。用户选择后才安装。已有文件用 `desktop verify` 检查。通过 `desktop on` 开启结构化静默寻路，`desktop off` 使用规则。浏览器不会启用它。
+- 训练采样默认关闭。按[训练说明](../vision/README.md)在本机归档、预标、人工复核并独立验证。可运行 `lab status`、`lab collect YYYY-MM-DD`、`lab triage YYYY-MM-DD`、`lab train YYYY-MM-DD`、`lab validate`。训练不会自动部署。缺少标签时先在设备上审核。
 
-项目中的记录使用 `node <插件路径>/cli.mjs --workspace status`、`--workspace history`、`--workspace control` 和 `--workspace panel` 等命令查看或控制。浏览器绑定会使用 `--workspace entry` 返回的 home。默认面板与项目面板数据各自独立。每个目录同一时间只允许一个任务。切勿在两个目录同时操作同一账号或重复登记已执行的预算。
+## 数据目录和升级
 
-若对话里没有发现 MCP 工具，重开本地对话核对 Node.js 是否在 PATH 中。也能使用插件目录下的 `node cli.mjs status` 与 `node cli.mjs history` 检查同一份记录。
+每台机器独立保存偏好、模型和凭证。Windows 默认使用 %LOCALAPPDATA% 下的 StarRailAssistant，Mac 使用 ~/Library/Application Support/StarRailAssistant。视觉环境默认在 Windows 的 %LOCALAPPDATA% 或 Mac 的主目录下的 StarRailVision。登录资料、个人设置和授权不跨设备同步。
 
-## 可选视觉辅助
+若浏览器只能写项目目录，在当前设备无进行中任务时，从私有项目根目录运行一次 `node <插件路径>/cli.mjs link-workspace`。以后 MCP、CLI 和面板会跟随该项目的 .local/plugin-state。旧目录保留，历史不相加。每次使用 `entry` 返回的 home 并先核实可写。临时单独使用 `--workspace` 的记录保持独立。请勿让两台设备或两个目录同时控制同一账号。
 
-`node cli.mjs models` 检查安装和校验状态。所有开关默认关闭。文件校验通过后，开启检测器会先试载一次。运行中仍以本次连接的实际状态为准。若宿主不支持本机子进程，检测器不可用时会继续使用规则识别。
-
-- **界面分类** 使用已有的本机分类器。用 `node cli.mjs import-screen <绝对路径>` 导入自己导出的 screen-model.bin，再运行 `node cli.mjs model screen on`。分类器含训练特征，保留在个人数据目录。
-- **通用界面与差分宇宙** 复用 [StarRailVision 视觉环境](https://github.com/Naihe0/star-rail-cloud-assistant/blob/main/vision/README.md#首次设置)。默认 Windows 目录是 `%LOCALAPPDATA%\StarRailVision`，macOS 目录是 `~/StarRailVision`。在其 venv 安装适合本机的 PyTorch 与插件 runtime/vision/requirements.txt 中的包。按需运行 `node cli.mjs install-model ui` 或 `node cli.mjs install-model du`。下载器仅接受指定发布包和固定 SHA-256。可在面板启用，或使用 `node cli.mjs model ui on`。关闭用 off。批量下载和自动启用均不属于默认安装步骤。
-- **许可** 可选的 [YOLO 参数包](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) 采用 [AGPL-3.0](https://github.com/Naihe0/star-rail-cloud-assistant/blob/main/docs/AGPL-3.0.txt)。包含 Ultralytics 与模型的组合版本采用 AGPL-3.0。插件安装包不含权重、Python 运行时、游戏凭据或训练数据。
-
-## 设置和更新
-
-本机选项、运行历史与版本缓存分开。根目录下 `node cli.mjs where` 显示数据路径。初始化不覆盖已有配置。需要重定向时在本机所有相关进程中配置相同的绝对路径 STAR_RAIL_ASSISTANT_HOME。不同设备分别设置，不要同步 Cookie、二维码、授权或个人截图。
-
-Git 市场更新用 `codex plugin marketplace upgrade star-rail-tools`，随后确认已安装的版本。若本机仍显示旧版，先结束本插件的任务，执行 `codex plugin add star-rail@star-rail-tools` 再打开新对话。若原来固定了 Git 标签，切换版本还需更换市场来源。下面的卸载命令不删除独立的个人数据。
-
-```sh
-codex plugin remove star-rail@star-rail-tools
-codex plugin marketplace remove star-rail-tools
-```
+升级运行 `codex plugin marketplace upgrade star-rail-tools`，再用 `codex plugin add star-rail@star-rail-tools` 核对版本，打开新对话。卸载命令为 `codex plugin remove star-rail@star-rail-tools`。个人数据与模型不会随插件删除。
 
 ## 开发
 

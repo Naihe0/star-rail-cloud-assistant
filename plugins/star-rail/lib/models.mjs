@@ -5,11 +5,11 @@ import { mkdir,readFile,stat,copyFile,unlink,writeFile } from 'node:fs/promises'
 import { dataHome,atomicJSON,readJSON } from './settings.mjs'
 import { loadScreenModel } from '../runtime/engine.mjs'
 
-const ids=['screen','ui','du']
+export const ids=['screen','ui','du','jade']
 const catalog=new URL('../runtime/vision/packs.json',import.meta.url)
 const packs=()=>readJSON(catalog)
-const config=(home,id)=>join(home,'models',id+'.json')
-const screenFile=home=>join(home,'models','screen-model.bin')
+export const config=(home,id)=>join(home,'models',id+'.json')
+export const screenFile=home=>join(home,'models','screen-model.bin')
 const digest=raw=>createHash('sha256').update(raw).digest('hex')
 const limit=8*1024*1024
 function check(id){
@@ -20,21 +20,21 @@ export function visionHome(){
   const base=platform()==='win32'?join(homedir(),'AppData','Local'):homedir()
   return env?.STAR_RAIL_VISION_HOME||join(env?.LOCALAPPDATA||base,'StarRailVision')
 }
-const python=root=>join(root,'venv',platform()==='win32'?'Scripts/python.exe':'bin/python')
+export const python=root=>join(root,'venv',platform()==='win32'?'Scripts/python.exe':'bin/python')
 const weight=(root,id,dir='v0.3.0')=>join(root,'pretrained',dir,id+'-yolo11n.npz')
-const exists=async file=>stat(file).then(s=>s.isFile(),()=>false)
+export const exists=async file=>stat(file).then(s=>s.isFile(),()=>false)
 async function selected(home,id){
   try{return await readJSON(config(home,id))}catch(e){return {enabled:false}}
 }
 async function inspect(id,home,root,spec){
   const saved=await selected(home,id)
-  const result={id,enabled:saved.enabled===true,state:'missing'}
+  const result={id,enabled:saved.enabled===true,state:'missing',...(saved.device?{device:saved.device}:{}),...(id==='jade'?{offline:true}:{})}
   try{
     if(id==='screen'){
       if(!await exists(screenFile(home)))return result
       const model=await loadScreenModel(screenFile(home))
       const changed=result.enabled&&saved.modelId!==model.modelId
-      return {...result,state:changed?'changed':'verified'}
+      return {...result,state:changed?'changed':'verified',source:model.coefficients?'built-in':'private',classes:model.codes.length}
     }
     let path=weight(root,id)
     if(!await exists(path))path=weight(root,id,id==='ui'?'ui-pack-v1':'v0.2.0')
@@ -60,15 +60,16 @@ export async function selectModel(id,enabled,home=dataHome(),root=visionHome()){
   if(enabled){
     const state=await inspect(id,home,root,spec)
     if(!['verified','changed'].includes(state.state))throw Error('model-'+state.state)
-    if(id==='screen')save.modelId=(await loadScreenModel(screenFile(home))).modelId
+    if(id==='screen'){save.modelId=(await loadScreenModel(screenFile(home))).modelId;save.device='cpu'}
     else{
       const test=join(home,'models',randomUUID()+'.json')
       save={enabled,run:spec.run,sha256:spec.sha256}
       await atomicJSON(test,save)
       try{
         const api=await import('../runtime/vision/du-detector.mjs')
-        const open=id==='du'?api.createDuDetector:api.createUiDetector
+        const open=({du:api.createDuDetector,ui:api.createUiDetector,jade:api.createJadeDetector})[id]
         const worker=await open({home:root,config:test})
+        save.device=worker.device
         worker.close()
       }catch{throw Error('model-probe-failed')}
       finally{await unlink(test).catch(()=>{})}
@@ -80,7 +81,7 @@ export async function selectModel(id,enabled,home=dataHome(),root=visionHome()){
 export async function modelOptions(home=dataHome(),root=visionHome()){
   const out={screenAssist:false,uiObjectAssist:false,duObjectAssist:false,trainingHome:root}
   const specs=await packs()
-  for(const id of ids){
+  for(const id of ['screen','ui','du']){
     if((await selected(home,id)).enabled!==true)continue
     const result=await inspect(id,home,root,specs[id])
     if(result.state!=='verified')continue
@@ -95,7 +96,7 @@ export async function modelOptions(home=dataHome(),root=visionHome()){
   return out
 }
 
-// File selection and optional downloads are CLI-only. MCP and the widget accept
+// Private file selection stays CLI-only. MCP and the widget accept
 // neither a path nor a URL. Never fetch a checkpoint with executable pickle data.
 export async function importScreen(source,home=dataHome()){
   if(!isAbsolute(source))throw Error('absolute-path-required')
@@ -112,7 +113,7 @@ export async function importScreen(source,home=dataHome()){
   return {id:'screen',installed:true,enabled:false}
 }
 export async function fetchPack(id,root=visionHome()){
-  if(!['ui','du'].includes(id))throw Error('unknown-model')
+  if(!['ui','du','jade'].includes(id))throw Error('unknown-model')
   const spec=(await packs())[id],dest=weight(root,id)
   const state=await inspect(id,dataHome(),root,spec)
   if(state.state!=='missing'){

@@ -7,6 +7,8 @@ import { dataHome,readJSON,atomicJSON,getPreferences } from './settings.mjs'
 const completed=new Set(['finished','stopped'])
 const active=j=>!completed.has(j.status)
 const kinds=new Set(['relic','ornament','calyx'])
+export const goals=['inspect','daily','stage','du','simulated','currency','weekly','events','adventure','companion','story']
+export const playable=['du','simulated','currency','weekly','events','adventure','companion','story']
 const count=n=>Number.isSafeInteger(n)&&n>=0
 const validId=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id)
 const protect=(ok,code)=>{if(!ok)throw Error(code)}
@@ -21,6 +23,7 @@ const summary=j=>j&&({
   budget:j.budget,kinds:j.kinds,spent:j.spent,pending:j.pending?{kind:j.pending.kind,cost:j.pending.cost,runs:j.pending.runs}:null,
   available:j.budget-j.spent-(j.pending?.cost??0),activity:j.activity,claimedTiers:j.claimedTiers,
   jade:j.jade,receipts:j.receipts.length,batches:j.batches,reason:j.reason,
+  ...(j.usage?{usage:j.usage}:{}),...(j.rooms!=null?{rooms:j.rooms}:{}),
 })
 const load=async home=>{
   try{
@@ -61,8 +64,8 @@ async function change(home,work) {
 }
 
 export async function planJob({goal='inspect',budget=0,kinds:requested}={},home=dataHome()){
-  protect(['daily','inspect','stage'].includes(goal)&&count(budget)&&budget%10===0&&
-    (goal!=='inspect'||budget===0)&&(goal!=='stage'||budget>0),'invalid-job-plan')
+  protect(goals.includes(goal)&&count(budget)&&budget%10===0&&
+    (['daily','stage'].includes(goal)||budget===0)&&(goal!=='stage'||budget>0),'invalid-job-plan')
   const choices=requested??(await getPreferences(home)).profile.preferredStageKinds
   protect(Array.isArray(choices)&&choices.every(x=>kinds.has(x))&&new Set(choices).size===choices.length,'invalid-job-kinds')
   protect(!budget||choices.some(x=>budget>=(x==='calyx'?10:40)),'choose-authorized-kind')
@@ -162,7 +165,8 @@ export function jobDriver(id,home=dataHome()){
     assertOwner(j)
     protect(verified,'verify-frame')
     if(permission==='claims')protect(j.goal==='daily'&&!j.pending,'claims-not-allowed')
-    else if(permission==='stage')protect(j.budget>0&&j.goal!=='inspect'&&j.pending,'stage-not-reserved')
+    else if(permission==='stage')protect(j.budget>0&&['daily','stage'].includes(j.goal)&&j.pending,'stage-not-reserved')
+    else if(playable.includes(permission))protect(j.goal===permission&&!j.pending,'wrong-play-mode')
     else protect(permission==='read','input-not-allowed')
     return summary(j)
   }
@@ -170,7 +174,7 @@ export function jobDriver(id,home=dataHome()){
     protect(verified&&identity===identify(sessionId,cycleId)&&validId(batchId),'batch-identity')
     const key=digest(id,batchId,stageId,kind,runs,cost)
     return update(j=>{
-      protect(j.kinds.includes(kind)&&j.goal!=='inspect'&&count(runs)&&runs>0&&cost===runs*(kind==='calyx'?10:40),'stage-not-allowed')
+      protect(j.kinds.includes(kind)&&['daily','stage'].includes(j.goal)&&count(runs)&&runs>0&&cost===runs*(kind==='calyx'?10:40),'stage-not-allowed')
       if(phase==='setup'){
         protect(!j.pending&&j.spent+cost<=j.budget,'budget-or-pending')
         j.pending={key,kind,cost,runs,phase}
@@ -187,6 +191,7 @@ export function jobDriver(id,home=dataHome()){
     j.spent+=j.pending.cost;j.batches++;j.pending=null
   })
   const progress=({activity,claimedTiers}={})=>update(j=>{
+    protect(['inspect','daily','stage'].includes(j.goal),'wrong-play-mode')
     protect(count(activity)&&activity<=500&&activity%100===0&&count(claimedTiers)&&
       claimedTiers<=activity/100&&claimedTiers>=(j.claimedTiers??0)&&activity>=(j.activity??0),'invalid-progress')
     j.activity=activity;j.claimedTiers=claimedTiers
@@ -217,5 +222,18 @@ export function jobDriver(id,home=dataHome()){
     })
     closed=true
   }
-  return {verify,status,guard,reserve,settle,progress,receipt,finish,detach}
+  // A session reports deltas from successful inference, never inferred clicks or rewards.
+  const prior={}
+  const recordUsage=(usage,rooms=0)=>update(j=>{
+    protect(count(rooms)&&(!rooms||j.goal==='du'),'invalid-room-count')
+    if(rooms)j.rooms=(j.rooms??0)+rooms
+    j.usage??={}
+    for(const key of ['screen','ui','du']){
+      const {calls,status}=usage[key]
+      protect(count(calls)&&calls>=(prior[key]??0)&&['ready','idle','off','unavailable'].includes(status),'invalid-model-usage')
+      j.usage[key]={calls:(j.usage[key]?.calls??0)+calls-(prior[key]??0),status}
+      prior[key]=calls
+    }
+  })
+  return {verify,status,guard,reserve,settle,progress,receipt,finish,detach,recordUsage}
 }

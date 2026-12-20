@@ -1,5 +1,9 @@
 # 云·星穹铁道 Agent 项目说明
 
+## Codex 插件委托
+
+用户指定星轨助手插件、面板或插件版定时任务时，使用已安装的 star-rail@star-rail-tools。先按安装版 setup 和相关技能核对版本、home 和任务状态。用其 cli.mjs entry、cloud.mjs 和原 jobId 接续。安装版组件从 cli.mjs suite 返回目录读取。源码的 setup.mjs --entry 只用于源码版接入。插件记录、个人配置和源代码分开，不并发操作同一账号。
+
 ## 开始任务
 
 用户指定 Codex 插件实测时，先从新会话列出的 star-rail 技能定位已安装插件，并用其 `cli.mjs entry` 验证版本和路径。实机使用对应安装目录的 `cloud.mjs` 与运行文件。缺少已安装插件时单独报告，不以源码版运行冒充插件验证。个人数据留在插件独立配置目录或本地凭证中。插件构建和复测见 [Codex 插件](docs/plugin.md)。

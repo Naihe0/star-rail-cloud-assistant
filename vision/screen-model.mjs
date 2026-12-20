@@ -122,13 +122,15 @@ function matrix(rows, cols) {
   return flat;
 }
 
-export function createScreenPredictor({ refs, weights, codes, classes }) {
-  if (!Array.isArray(refs) || !refs.length || refs.length > 4096 || !Array.isArray(weights) || refs.length !== weights.length ||
+export function createScreenPredictor({ refs, weights, codes, classes, coefficients: linear }) {
+  if ((!linear && (!Array.isArray(refs) || !refs.length || refs.length > 4096 || !Array.isArray(weights) || refs.length !== weights.length)) ||
       !Array.isArray(codes) || codes.length < 2 || codes.length > 26 || !classes || new Set(codes).size !== codes.length ||
       !Array.from(codes).every(c => typeof c === 'string' && /^[a-z]$/.test(c) && Object.hasOwn(classes, c) &&
         typeof classes[c] === 'string' && classes[c].trim())) throw new TypeError('界面分类模型的参数或标签无效。');
   const names = codes.map(c => classes[c]), other = codes.indexOf('x');
-  const vectors = matrix(refs, FEATURES), coefficients = matrix(weights, names.length);
+  if (linear && (!(linear instanceof Float32Array) || linear.length !== names.length * FEATURES ||
+      !linear.every(Number.isFinite))) throw TypeError('invalid-screen-head');
+  const vectors = linear ?? matrix(refs, FEATURES), coefficients = linear ? null : matrix(weights, names.length);
   let priorWidth, priorHeight, columns, rows;
   return function predict({ width, height, data }) {
     if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 16 || height < 9 ||
@@ -151,6 +153,7 @@ export function createScreenPredictor({ refs, weights, codes, classes }) {
         dot += vectors[j] * v[i] + vectors[j + 1] * v[i + 1] +
           vectors[j + 2] * v[i + 2] + vectors[j + 3] * v[i + 3];
       }
+      if (linear) { scores[start / FEATURES] = dot; continue; }
       const response = Math.exp(4 * (Math.min(1, Math.max(-1, dot)) - 1));
       for (let j = 0; j < scores.length; j++) scores[j] += coefficients[k++] * response;
     }
@@ -162,7 +165,7 @@ export function createScreenPredictor({ refs, weights, codes, classes }) {
       } else if (scores[j] > second) second = scores[j];
     }
     const top = names[first], score = scores[first], margin = score - second;
-    const accepted = score >= .45 && margin >= .25 && first !== other;
+    const accepted = score >= (linear ? .55 : .45) && margin >= (linear ? .3 : .25) && first !== other;
     return { top, suggestion: accepted ? top : null, score: +score.toFixed(4), margin: +margin.toFixed(4) };
   };
 }

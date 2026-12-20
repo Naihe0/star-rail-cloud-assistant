@@ -1,5 +1,6 @@
 // Build the standalone, checked-in runtime from the same code used by a checkout.
 import { build } from 'esbuild'
+import { pack } from './suite.mjs'
 import { readFile, readdir, mkdir, writeFile, unlink } from 'node:fs/promises'
 import { resolve, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,6 +54,8 @@ for (const name of ['config/profile.example.json', 'automation/sample-daily.json
 await save('runtime/vision/du-detector.mjs',await read('vision/du-detector.mjs'))
 await save('runtime/vision/requirements.txt',await read('vision/requirements.txt'))
 await save('LICENSE', await read('LICENSE'))
+await save('AGPL-3.0.txt', await read('docs/AGPL-3.0.txt'))
+await pack(root,output,check)
 const notices = ['Bundled and transformed from jpeg-js 0.4.4. See ../Apache-2.0.txt.',await read(jpeg+'LICENSE')]
 for(const file of ['encoder','decoder']){
   const source=await read(jpeg+'lib/'+file+'.js')

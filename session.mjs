@@ -53,6 +53,7 @@ export async function readProfile(file = local) {
 // including a missing checkpoint, so a broken optional model never stalls a loop.
 function localDetector(enabled, family, home, config) {
   let worker, pending;
+  let calls=0, errors=0;
   let status = { status: enabled ? 'idle' : 'off' };
   async function prepare() {
     if (!enabled || worker || status.status === 'unavailable') return { ...status };
@@ -75,7 +76,12 @@ function localDetector(enabled, family, home, config) {
     worker = undefined;
     status = { status: enabled ? 'idle' : 'off' };
   }
-  return { prepare, close, get model() { return { ...status }; }, get detect() { return worker?.detect; } };
+  const detect=async jpeg=>{
+    try { const boxes=await worker.detect(jpeg); calls++; return boxes; }
+    catch(e){ errors++; throw e; }
+  };
+  return { prepare, close, get model() { return { ...status }; }, get detect() { return worker && detect; },
+    usage:()=>({calls,errors,status:status.status}) };
 }
 
 // tab is a caller-bound game tab. The observer supplies the account alias and
@@ -106,13 +112,14 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
   }
   const enabled = screenAssist === undefined ? profile.screenAssist : screenAssist;
   if (typeof enabled !== 'boolean') throw new TypeError('screenAssist 应为布尔值。');
-  let predictScreen, model = { status: 'off' };
+  let predictScreen, screenCalls=0, model = { status: 'off' };
   if (enabled) {
     try {
       const { loadScreenModel } = await import('./vision/load-screen.mjs');
       const { createScreenPredictor } = await import('./vision/screen-model.mjs');
       const pack = await loadScreenModel(screenModelFile ?? new URL('./.local/vision/screen-model.bin', import.meta.url));
-      predictScreen = createScreenPredictor(pack);
+      const predict = createScreenPredictor(pack);
+      predictScreen = image => { const result=predict(image); screenCalls++; return result; };
       model = { status: 'ready', modelId: pack.modelId };
     } catch (error) {
       model = { status: 'unavailable', reason: error?.code === 'ENOENT' ? 'missing' : 'load-failed' };
@@ -183,6 +190,7 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
   }
   const game = {
     profile, record, screenModel: Object.freeze(model),
+    get modelUsage() { return {screen:{calls:screenCalls,status:model.status},du:du.usage(),ui:ui.usage()}; },
     prepareDuDetector, closeDuDetector,
     get duModel() { return du.model; },
     prepareUiDetector: ui.prepare, closeUiDetector: ui.close,

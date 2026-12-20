@@ -5,3 +5,7 @@
 *.md text eol=lf
 /plugins/star-rail/runtime/*.mjs linguist-generated=true
 /plugins/star-rail/runtime/NOTICE.txt text eol=lf
+*.srl binary
+*.gz binary
+/plugins/star-rail/runtime/vision/*.lock text eol=lf
+/plugins/star-rail/panel.html text eol=lf

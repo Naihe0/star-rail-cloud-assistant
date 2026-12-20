@@ -71,12 +71,12 @@ try {
   const installed=run(codex,'plugin','add','star-rail@star-rail-tools','--json')
   assert.equal(installed.version,version)
   const skills=await listSkills()
-  for(const name of ['daily','quests','setup','universe']){
+  for(const name of ['daily','quests','setup','universe','desktop','lab','schedules']){
     const skill=skills.find(s=>s.name==='star-rail:'+name)
     assert.ok(skill?.path.includes('cache')&&skill.path.includes(tmp),name+' missing from test cache')
   }
   const cli=join(dirname(skills[0].path),'..','..','cli.mjs')
-  const check=run(process.execPath,cli,'init')
+  const check=run(process.execPath,cli,'init-offline')
   assert.equal(check.result,'done')
   assert.equal(check.version,version)
   assert.equal(check.dataHome,env.STAR_RAIL_ASSISTANT_HOME)

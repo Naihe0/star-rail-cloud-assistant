@@ -1,28 +1,28 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "star-rail",
-  "version": "0.8.1",
-  "description": "在已授权的 Chrome 云游戏标签核对每日实训、收取免费奖励，按本次预算使用普通开拓力。支持差分宇宙和货币战争辅助。",
+  "version": "0.9.0",
+  "description": "统一管理实训、开拓力、宇宙、货币战争、活动与剧情。自动配置本机视觉模型，集成 Windows 分身、Lumine 2、资料库和训练工具。",
   "author": { "name": "Naihe0" },
   "repository": "https://github.com/Naihe0/star-rail-cloud-assistant",
   "license": "MIT",
-  "keywords": ["star-rail", "星穹铁道", "每日实训"],
+  "keywords": ["star-rail", "星穹铁道", "每日实训", "差分宇宙", "货币战争", "Lumine 2", "YOLO"],
   "extensions": {
     "com.openai": {
       "onboardingSkill": "./skills/setup/SKILL.md",
       "interface": {
         "displayName": "星轨助手",
         "developerName": "Naihe0",
-        "shortDescription": "云·星穹铁道每日实训、开拓力和玩法辅助",
-        "longDescription": "本机执行的非官方助手。在你指定的浏览器标签中核对画面，按授权范围完成任务并报告实际回执。需要本地 Codex、Node.js 24 及 Chrome 浏览器控制权限。",
+        "shortDescription": "星穹铁道日常、宇宙、任务与本机视觉助手",
+        "longDescription": "非官方本地助手。首次设置自动安装兼容的视觉环境和公开权重。云游戏需要本地 Codex、Node.js 24 与 Chrome 授权。Windows 本地分身、Lumine 2 和训练由用户选择使用。",
         "websiteURL": "https://github.com/Naihe0/star-rail-cloud-assistant",
         "category": "Productivity",
         "capabilities": ["Read", "Write"],
         "brandColor": "#3947A5",
         "defaultPrompt": [
-          "打开星轨助手面板，核对最近任务和刷本偏好。",
+          "打开星轨助手控制面板，自动准备本机模型并检查任务。",
           "完成每日实训至 500，领取当日免费奖励。",
-          "刷一次已确认的遗器或位面饰品，最多用 40 普通开拓力。"
+          "核对差分宇宙与货币战争的周进度，再检查限时活动。"
         ]
       }
     }

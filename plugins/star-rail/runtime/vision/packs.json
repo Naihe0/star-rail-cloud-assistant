@@ -17,6 +17,12 @@
       "reward_overlay"
     ]
   },
+  "jade": {
+    "run": "jade-v0-3-0",
+    "sha256": "86afd2464574714825a7e23efbff793d9da5f74a774138cc2037d42b870053c6",
+    "size": 768,
+    "names": ["stellar_jade_icon"]
+  },
   "du": {
     "run": "release-v0-3-0",
     "sha256": "23265645c6fec991f7b4230122501d90f5b2c2045b1bf4d8dae9a0483d9d5f06",

@@ -23,7 +23,7 @@ async function handle(msg){
     initialized=true
     return ok({protocolVersion:supported.includes(params.protocolVersion)?params.protocolVersion:supported[0],
       capabilities:{tools:{listChanged:false},resources:{listChanged:false,subscribe:false}},
-      serverInfo:{name:'star-rail',version:release},instructions:'日常委托先核对任务状态。只有本机 Chrome 技能能执行游戏输入。'})
+      serverInfo:{name:'star-rail',version:release},instructions:'按 setup 自动准备视觉辅助。云游戏先选目标、核对已登记任务并绑定 Chrome。Windows 本机委托使用独立 desktop 技能。'})
   }
   if(!initialized)return error(id,-32002,'Not initialized')
   if(method==='tools/list')return ok({tools})

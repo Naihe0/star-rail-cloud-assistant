@@ -2,20 +2,31 @@
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
 import { check } from './lib/check.mjs'
-import { setup, setupWorkspace, setKinds, getPreferences, version, dataHome } from './lib/settings.mjs'
+import { setup, setupWorkspace, setKinds, getPreferences, version, dataHome, linkWorkspace, deviceHome } from './lib/settings.mjs'
 import { callTool } from './lib/tools.mjs'
 import { fetchPack,importScreen,models,selectModel } from './lib/models.mjs'
 
+import { prepare,installation } from './lib/provision.mjs'
+import { suite,lookup } from './lib/suite.mjs'
+import { operate } from './lib/operations.mjs'
 async function run(argv) {
   const workspace=argv[0]==='--workspace'
   if(workspace)process.env.STAR_RAIL_ASSISTANT_HOME=resolve('.local','plugin-state')
   const [command='check',...args]=workspace?argv.slice(1):argv
   if(Number(process.versions.node.split('.')[0])<24)throw Error('请使用 Node.js 24 或更新版本。')
-  if (!['prefer','plan','control','history','status','model','install-model','import-screen'].includes(command)&&args.length)throw Error('unexpected-argument')
-  if(workspace&&['init','plan','prefer','panel','control','model','import-screen'].includes(command)){
+  if (!['prefer','plan','control','history','status','model','install-model','import-screen','desktop','lab','search','prepare','behavior'].includes(command)&&args.length)throw Error('unexpected-argument')
+  if(workspace&&['init','init-offline','prepare','behavior','desktop','lab','suite','search','plan','prefer','panel','control','model','import-screen'].includes(command)){
     await setupWorkspace(dataHome())
   }
   switch(command) {
+    case 'link-workspace':return linkWorkspace()
+    case 'prepare':if(args.length<=1)return prepare(dataHome(),{only:args[0]??'all'});break
+    case 'suite':return {root:await suite(dataHome(),{sync:true})}
+    case 'search':return lookup({query:args.join(' ')})
+    case 'desktop':if(args.length===1)return operate('desktop',{action:args[0]},dataHome());break
+    case 'lab':if(args.length<=2)return operate('lab',{action:args[0]??'status',session:args[1]},dataHome());break
+    case 'schedule':return callTool('rail_schedule')
+    case 'behavior':if(args.length===2)return callTool('rail_behavior',{[args[0]]:args[0]==='captureTraining'?({on:true,off:false})[args[1]]:args[1]});break
     case 'panel': {
       const {localPanel}=await import('./lib/panel.mjs')
       const {url}=await localPanel()
@@ -33,17 +44,26 @@ async function run(argv) {
       const [goal,amount,...kinds]=args
       return callTool('rail_plan',{goal,budget:amount===undefined?0:Number(amount),...(kinds.length?{kinds}:{})})
     }
-    case 'init': await setup(); return {...await check(),dataHome:dataHome()}
+    case 'init-offline': await setup(); return {...await check(),dataHome:dataHome()}
+    case 'init': {
+      await setup()
+      const state=await installation()
+      const provision=state.state==='ready'&&state.only==='all'&&(await models()).every(m=>m.state==='verified'||!m.enabled)
+        ?state:await prepare()
+      const home=dataHome()
+      await suite(home,{sync:true})
+      return {...await check(),dataHome:home,installation:provision,models:await models()}
+    }
     case 'check': return check()
     case 'prefer': return {preferredStageKinds:await setKinds(args)}
     case 'entry': {
       const path = new URL('./cloud.mjs',import.meta.url)
       const {configured}=await getPreferences()
-      return {version:await version(),configured,entry:path.href,...(workspace?{home:dataHome(),storage:'workspace'}:{}),
+      return {version:await version(),configured,entry:path.href,home:dataHome(),storage:workspace||deviceHome()!==dataHome()?'workspace':'device',
         statement:'const rail = await import('+JSON.stringify(path.href)+')'}
     }
     case 'where': return {plugin:fileURLToPath(new URL('./',import.meta.url)),dataHome:dataHome()}
-    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer | plan | status | history | control | panel | overview | models | model | install-model | import-screen')
+    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer | plan | status | history | control | panel | overview | models | model | install-model | import-screen | init-offline | prepare | link-workspace | suite | desktop | lab | schedule | search | behavior')
   }
   throw Error('unexpected-argument')
 }

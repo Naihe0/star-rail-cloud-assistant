@@ -1,6 +1,9 @@
-import { controlJob,planJob,recentJobs,statusJob } from './jobs.mjs'
-import { dataHome,getPreferences,setKinds,version } from './settings.mjs'
+import { controlJob,planJob,recentJobs,statusJob,goals } from './jobs.mjs'
+import { dataHome,deviceHome,getPreferences,setKinds,version,setBehavior } from './settings.mjs'
 import { models,selectModel } from './models.mjs'
+import { prepare,installation } from './provision.mjs'
+import { platformInfo,lookup } from './suite.mjs'
+import { operate,latest,schedules } from './operations.mjs'
 
 const object=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false})
 const id={type:'string',pattern:'^[0-9a-f-]{36}$',description:'本机任务编号'}
@@ -14,8 +17,8 @@ const tool=(name,description,inputSchema,readOnlyHint=false,destructiveHint=fals
 })
 export const tools=[
   tool('rail_status','查看本机当前或指定任务的预算、已确认回执和待核对批次。无任务时返回空。',object({id}),true),
-  tool('rail_plan','按用户本次委托登记一个云游戏任务。只读 inspect，日常 daily，单独刷本 stage。budget 为普通开拓力总上限，默认为零。返回任务编号，需由 daily 技能绑定 Chrome 后执行。',object({
-    goal:{type:'string',enum:['inspect','daily','stage']},
+  tool('rail_plan','登记本机云游戏任务。只有 daily 和 stage 可设置普通开拓力上限。du、simulated、weekly、currency 用 universe 技能，events、adventure、companion、story 用 quests 技能。主线须明确指定。',object({
+    goal:{type:'string',enum:goals},
     budget:{type:'integer',minimum:0,multipleOf:10},
     kinds:preference
   },['goal'])),
@@ -28,8 +31,25 @@ export const tools=[
   tool('rail_overview','读取本机当前任务、最近记录、关卡偏好及可选的离线模型状态。',object({}),true),
   tool('rail_preferences','按用户选择保存今后刷本时的关卡类型偏好，不创建任务或授权消耗。',object({kinds:preference},['kinds'])),
   tool('rail_set_model','仅在用户指定时启用或关闭该设备已有的视觉辅助。启用会先实测本地加载，不会下载。下一次连接生效。',object({
-    id:{type:'string',enum:['screen','ui','du']},enabled:{type:'boolean'}
+    id:{type:'string',enum:['screen','ui','du','jade']},enabled:{type:'boolean'}
   },['id','enabled'])),
+  tool('rail_prepare','初次设置自动配置本机分类器及适用的视觉运行环境，下载并试载校验过的 YOLO。异步进度读 rail_overview。all 保留用户关闭选项。',object({
+    only:{type:'string',enum:['all','ui','du','screen','jade']}
+  })),
+  tool('rail_behavior','保存本机差分宇宙策略及压缩训练采样选择。仅用户选择后开启采样。',object({
+    captureTraining:{type:'boolean'},duStrategyMode:{type:'string',enum:['hybrid','agent','default']}
+  })),
+  tool('rail_library','检索本机双语资料，按名称或条目编号查详情。资料为离线快照。',object({
+    query:{type:'string',pattern:'^[^\\x00-\\x1f]{0,80}$'},offset:{type:'integer',minimum:0,maximum:10000},detail:{type:'boolean'}
+  })),
+  tool('rail_lab','本机训练、采集和验证。collect 归档已获准的采样。triage 仅预标。train 只处理人工核过的样本，不会部署。',object({
+    action:{type:'string',enum:['status','collect','triage','train','validate']},
+    session:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:-[a-z0-9_-]{1,48})?$'}
+  },['action'])),
+  tool('rail_desktop','Windows 本地分身状态和构建，Lumine 2 校验、启停及安装。仅用户选择安装时用 install，约 19.3 GB。不会启动游戏或登录 Windows。',object({
+    action:{type:'string',enum:['check','build','verify','install','on','off']}
+  },['action'])),
+  tool('rail_schedule','查看当前设备已有的星铁 Codex 计划数量及插件绑定情况。编辑原任务使用宿主计划工具。',object({}),true),
 ]
 
 function valid(value,schema){
@@ -56,10 +76,18 @@ export async function callTool(name,args={},home=dataHome()){
     case 'rail_history':return {version:release,history:await recentJobs(args.limit,home)}
     case 'rail_preferences':return {version:release,kinds:await setKinds(args.kinds,home)}
     case 'rail_set_model':return {version:release,model:await selectModel(args.id,args.enabled,home)}
+    case 'rail_prepare':return {version:release,installation:await prepare(home,{...args,background:true})}
+    case 'rail_behavior':return {version:release,behavior:await setBehavior(args,home)}
+    case 'rail_library':return {version:release,library:await lookup(args,home)}
+    case 'rail_schedule':return {version:release,schedule:await schedules()}
+    case 'rail_lab':
+    case 'rail_desktop':return {version:release,operation:await operate(name.slice(5),args,home,['train','triage','collect','install','verify','on'].includes(args.action))}
     case 'rail_overview':
     case 'rail_panel':{
-      const [history,profile,vision]=await Promise.all([recentJobs(12,home),getPreferences(home),models(home)])
-      return {version:release,history,job:history[0]??null,kinds:profile.profile.preferredStageKinds,models:vision}
+      const [history,profile,vision,device,install,operation,schedule]=await Promise.all([recentJobs(12,home),getPreferences(home),models(home),platformInfo(home),installation(home),latest(home),schedules()])
+      const {preferredStageKinds:kinds,captureTraining,duStrategyMode}=profile.profile
+      return {version:release,history,job:history[0]??null,kinds,models:vision,device,installation:install,
+        operation,schedule,captureTraining,duStrategyMode,storage:home===deviceHome()&&!home.endsWith('plugin-state')?'device':'workspace'}
     }
   }
 }

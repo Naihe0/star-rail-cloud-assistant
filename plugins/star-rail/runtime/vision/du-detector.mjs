@@ -15,6 +15,8 @@ function localHome() {
 }
 
 export const createDuDetector = options => createDetector('du', options);
+// The plugin's offline audit worker also supports the verified jade pack.
+export const createJadeDetector = options => createDetector('jade', options);
 export const createUiDetector = options => createDetector('ui', options);
 
 async function createDetector(family, {

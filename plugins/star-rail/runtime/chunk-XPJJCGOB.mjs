@@ -59,12 +59,25 @@ async function readPackage(path) {
 async function loadScreenModel(path) {
   const bytes = await readPackage(path);
   const rows = bytes.readUInt32LE(8), columns = bytes.readUInt32LE(12);
-  check(bytes.toString("latin1", 0, 8) === "SRVIEW01" && rows >= 2 && rows <= maxRows && columns >= 2 && columns <= maxClasses && columns <= rows && bytes.length === headerSize + (features + columns) * rows * 4 + 32);
+  const linear = bytes.toString("latin1", 0, 8) === "SRLIN001";
+  check((linear ? rows === columns : bytes.toString("latin1", 0, 8) === "SRVIEW01") && rows >= 2 && rows <= maxRows && columns >= 2 && columns <= maxClasses && columns <= rows && bytes.length === headerSize + (linear ? (features + 4) * rows : (features + columns) * rows * 4) + 32);
   check(sha(bytes.subarray(0, -32)).equals(bytes.subarray(-32)) && classHash.equals(bytes.subarray(48, 80)) && bytes.subarray(80 + columns, headerSize).every((v) => v === 0));
   const modelId = bytes.toString("hex", 16, 48);
   const codes = [...bytes.toString("latin1", 80, 80 + columns)];
   check(codes.every((code, i) => Object.hasOwn(classes, code) && (!i || code > codes[i - 1])));
   const data = bytes.subarray(headerSize, -32);
+  if (linear) {
+    check(sha(Buffer.concat([bytes.subarray(80, 80 + columns), data])).toString("hex") === modelId);
+    const coefficients = new Float32Array(columns * features);
+    for (let i = 0; i < columns; i++) {
+      const scale = data.readFloatLE(i * 4);
+      check(scale > 0 && scale < 1);
+      for (let j = 0; j < features; j++) {
+        coefficients[i * features + j] = scale * data.readInt8(columns * 4 + i * features + j);
+      }
+    }
+    return { coefficients, codes, classes, modelId };
+  }
   if (endianness() === "BE") data.swap32();
   const floats = new Float32Array(data.buffer, data.byteOffset, data.length / 4);
   const refs = [], weights = [];

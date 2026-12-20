@@ -77,7 +77,7 @@ test('model toggles reject unverified files and never allow arbitrary URL or pat
   await mkdir(join(root,'pretrained','v0.3.0'),{recursive:true})
   await writeFile(join(root,'pretrained','v0.3.0','ui-yolo11n.npz'),'invalid')
   await writeFile(join(home,'models','screen-model.bin'),'invalid')
-  assert.deepEqual((await models(home,root)).map(x=>x.state),['invalid','invalid','missing'])
+  assert.deepEqual((await models(home,root)).map(x=>x.state),['invalid','invalid','missing','missing'])
   await assert.rejects(()=>selectModel('ui',true,home,root))
   await assert.rejects(()=>fetchPack('ui',root))
   const off=await modelOptions(home,root)

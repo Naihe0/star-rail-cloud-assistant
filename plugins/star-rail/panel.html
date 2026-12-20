@@ -42,22 +42,56 @@ nav button[aria-pressed=true]{color:var(--blue)}nav button[aria-pressed=true]:af
 #reload svg{width:16px}footer{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;color:var(--sub);font-size:12px;margin-top:10px}footer i{background:#25886d;width:6px;height:6px;border-radius:50%}footer i.off{background:#98a5ba}
 @media(max-width:520px){main{padding:14px 12px}.box,.sky{padding:16px;border-radius:15px}.stats{gap:6px}.stats small{font-size:12px}.stats b{font-size:20px}.huge{font-size:30px}.cap{font-size:13px}.buttons button{flex:1;padding:7px 9px}.start button{width:100%}.choice button{font-size:13px;padding:6px 3px}nav{gap:19px}.kinds{gap:10px}.vers{font-size:11px}h1{font-size:18px}.line{gap:7px}}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--ink:#edf2ff;--sub:#adb9d2;--line:#33405b;--paper:#19243a;--bg:#101727;--tint:#253960;--blue:#97b7ff;--danger:#ff9d9d}button.primary{background:#375fcc}.sky{box-shadow:inset 0 0 0 1px #354e7c}#feedback.error{background:#43232e}}
+nav{gap:clamp(10px,4vw,30px);overflow-x:auto}nav button{white-space:nowrap;font-size:14px}
+nav::-webkit-scrollbar{height:2px}
+main{max-width:840px}
+h3{font-size:13px;font-weight:550;letter-spacing:.04em;color:var(--sub);margin:16px 0 8px}
+.grid{display:grid;gap:8px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.grid button{padding:10px 4px;font-size:14px;line-height:1.5}
+.grid button[aria-pressed=true]{border-color:var(--blue);background:var(--tint);color:var(--blue);box-shadow:inset 0 0 0 .5px currentColor}
+.field{border-radius:10px;padding:8px 10px;max-width:100%;min-width:0}
+input[type=search]{flex:1;width:50%}#session{width:165px}
+#installState,#taskOps,#deviceState,#operation,#statusLine{font-size:13px;overflow-wrap:anywhere}
+#statusLine{margin:0 0 14px;color:var(--sub);display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#statusLine button{padding:3px 9px;min-height:26px;font-size:12px;border-radius:99px}
+#statusLine .good{background:var(--tint);color:var(--blue);border-color:transparent}
+#channels .item{padding:11px 0}
+#channels small{font-size:12px} .switch{display:flex;align-items:center;gap:8px;margin-top:12px}
+.cardrow{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.cardrow button,.item button{font-size:13px}
+#operation:not(:empty),#instruction:not(:empty),#desktopResult:not(:empty){margin:12px 0;padding:11px;border-radius:11px;background:var(--tint);font-size:13px;overflow-wrap:anywhere;user-select:text}
+#desktopState,#scheduleState{margin-top:7px}
+details{margin-top:12px;font-size:13px}summary{cursor:pointer;color:var(--blue)}
+.note{font-size:13px;margin-top:11px;color:var(--sub)}
+hr{border:none;border-top:1px solid var(--line);margin:18px 0}
+#results .item strong{font-size:15px}#results{word-break:break-word}
+#results small{white-space:pre-wrap}
+#results a{color:var(--blue)}
+#usage{margin-top:11px}.buttons,.spread{row-gap:8px}
+#entryBanner{flex-wrap:wrap}
+#hint{color:#ffdf9f}
+#today .sky .stats{margin-top:14px;padding-top:12px}
+@media(max-width:560px){nav{gap:14px}nav button{font-size:13px}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.grid button{font-size:13px}.spread{flex-wrap:wrap}.models .spread{flex-wrap:nowrap}#session{width:100%}#results .spread{align-items:flex-start}.cardrow button{padding:7px 9px}}
+@media(max-width:380px){nav{gap:11px}nav button{font-size:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body>
 <main>
 <header><div class="line"><svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#203974"/><ellipse cx="20" cy="21" rx="17" ry="6" transform="rotate(-33 20 21)" fill="none" stroke="#aec4ff" stroke-width="1.5"/><path d="M20 6q1.7 11.4 11 13-9.4 1.8-11 13-2-11-11-13Q18.6 17 20 6Z" fill="#ffe3a6"/><circle cx="30" cy="8" r="1.6" fill="white"/></svg>
 <h1>星轨助手 <span class="vers" id="version"></span></h1></div>
 <button class="lite" id="reload"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M15.6 7A6.8 6.8 0 1 0 15 12M15.7 2v5h-5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>刷新</button></header>
-<nav aria-label="面板"><button data-page="today" aria-pressed="true">任务</button><button data-page="recent" aria-pressed="false">运行记录</button><button data-page="settings" aria-pressed="false">偏好与模型</button></nav>
+<nav aria-label="面板"><button data-page="today" aria-pressed="true">任务</button><button data-page="vision" aria-pressed="false">模型</button><button data-page="studio" aria-pressed="false">工具</button><button data-page="library" aria-pressed="false">资料库</button><button data-page="recent" aria-pressed="false">记录</button><button data-page="settings" aria-pressed="false">设置</button></nav>
 <div id="feedback" role="status" aria-live="polite"></div>
+<div id="instruction" style="white-space:pre-line"></div><div id="operation" role="status" hidden></div>
 <section id="today">
+<div class="spread" id="statusLine"><span id="env"></span><button id="ready" class="good">检测模型</button></div>
 <div class="sky">
 <svg viewBox="0 0 420 175" class="orbit" aria-hidden="true"><g fill="none" stroke="#c0cbff" opacity=".32"><ellipse transform="rotate(-18 280 65)" cx="280" cy="65" rx="229" ry="44"/><ellipse transform="rotate(-18 280 65)" cx="280" cy="65" rx="256" ry="57"/></g><g fill="#d6e3ff"><circle cx="70" cy="70" r="2"/><circle cx="202" cy="15" r="1.5"/><circle cx="302" cy="95" r="1.6"/><circle cx="116" cy="26" r="1.4"/><circle cx="364" cy="52" r="2"/></g><path d="M273 9q1 11 11 13-10 1-11 13-2-11-11-13 9-2 11-13Z" fill="#ffe3a6"/></svg>
 <div class="spread"><h2 id="task">每日实训</h2><span id="state" class="pill">连接中</span></div>
-<div class="numbers"><div class="huge"><span id="activity">—</span> <span class="cap">/ 500 活跃度</span></div><small id="tiers">等待核对</small></div>
+<div id="routineNumbers"><div class="numbers"><div class="huge"><span id="activity">—</span> <span class="cap">/ 500 活跃度</span></div><small id="tiers">等待核对</small></div>
 <div class="segments" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
 <div class="stats"><div><small>已确认星琼</small><b class="gold" id="jade">—</b></div><div><small>普通开拓力</small><b id="spent">—</b><span class="cap" id="limit"></span></div><div><small>已完成批次</small><b id="batches">—</b></div></div>
-<div id="pending" hidden></div>
+</div><div id="playNumbers" hidden><p id="scopeLabel"></p><small id="modeDetail"></small></div>
+<div id="pending" hidden></div><small id="usage" hidden></small>
 </div>
 <div class="box" id="active" hidden>
 <h2 id="activeTitle">本机任务</h2><p id="summary"></p>
@@ -66,15 +100,52 @@ nav button[aria-pressed=true]{color:var(--blue)}nav button[aria-pressed=true]:af
 </div>
 <div class="box" id="create">
 <h2>新建任务</h2>
-<div class="choice" role="group" aria-label="任务范围"><button data-goal="inspect" aria-pressed="true">只看进度</button><button data-goal="daily" aria-pressed="false">每日实训</button><button data-goal="stage" aria-pressed="false">只刷副本</button></div>
+<h3>日常与养成</h3><div class="grid" aria-label="日常与养成"><button data-goal="inspect" aria-pressed="true">只看进度</button><button data-goal="daily">每日实训</button><button data-goal="stage">刷取副本</button><button data-goal="weekly">周奖励</button></div>
+<h3>宇宙与活动</h3><div class="grid"><button data-goal="du">差分宇宙</button><button data-goal="simulated">模拟宇宙</button><button data-goal="currency">货币战争</button><button data-goal="events">限时活动</button></div>
+<h3>任务与剧情</h3><div class="grid"><button data-goal="adventure">冒险任务</button><button data-goal="companion">同行任务</button><button data-goal="story">开拓任务</button></div>
 <div id="power" class="budget" hidden><div class="spread"><label for="amount">普通开拓力上限</label><input id="amount" type="number" min="0" step="10" value="0"></div>
 <div id="types" hidden><small>本次允许刷取</small><div class="kinds" id="allowed"></div></div></div>
 <div class="spread start"><small id="intent">只核对画面，不领奖或开战。</small><button id="plan" class="primary" disabled>加入队列</button></div></div>
 </section>
 <section id="recent" hidden><div class="box"><h2>最近运行</h2><small>仅本机最近 12 条任务，收入按脚本确认的回执统计。</small><div id="history"></div></div></section>
+<section id="vision" hidden>
+<div class="box models">
+<div class="spread"><h2>本机视觉模型</h2><button id="prepare" class="lite primary">自动配置</button></div>
+<small id="installState"></small>
+<div id="models"></div>
+<small>识别按需加载。正常的实训页可直接用规则判断，零次调用也能完成。开关在下一次连接生效。</small>
+<details><summary>下载内容和存储位置</summary><p class="note">初次使用会准备独立的 Python 3.12 环境、PyTorch 和三套经过校验的 YOLO 参数。保留已关闭的模型。分类器随插件提供。已有兼容环境会复用，下载失败可在此重试。训练样本只保留在本机。</p></details>
+</div>
+<div class="box"><div class="spread"><h2>本地导航 · Lumine 2</h2><span class="tag" id="lumineTag"></span></div>
+<small id="lumineHelp"></small>
+<div id="lumineButtons" class="cardrow" hidden>
+<button data-desktop="verify">校验环境</button><button data-desktop="on">开启整段接管</button><button data-desktop="off">切回规则</button>
+</div>
+<details id="large" hidden><summary>安装标准版 · 模型约 19.3 GB</summary>
+<p class="note">仅用于 Windows 分身。需要兼容的 NVIDIA 显卡、至少 14 GiB 空闲显存、Git 及上游工具链。还会下载推理环境。安装完成后可手动开启。</p><div class="cardrow"><button data-desktop="install">下载并校验 Lumine 2</button></div></details>
+</div></section>
+<section id="studio" hidden>
+<div class="box"><div class="spread"><h2>Windows 本地分身</h2><span class="tag" id="platform"></span></div>
+<small id="desktopState"></small>
+<div class="cardrow" id="desktopControls" hidden><button data-desktop="check">检查隔离与保护</button><button data-desktop="build">编译组件</button><button data-send="native">接入本地分身</button><button data-send="watch">实时预览</button><button data-send="travel">连续寻路</button><button data-send="end">安全收尾</button></div>
+<div id="desktopResult"></div></div>
+<div class="box"><div class="spread"><h2>训练与验证</h2><span class="tag">本机离线</span></div>
+<small>采样只保存压缩画面。先审核标注，再按独立会话验证，训练后保留原有模型。</small>
+<label class="switch"><input type="checkbox" id="capture">允许在新会话采集训练图像</label>
+<hr><div class="spread"><label for="session">样本会话</label><input class="field" id="session" placeholder="YYYY-MM-DD" maxlength="59"></div>
+<div class="cardrow"><button data-lab="status">数据概况</button><button data-lab="collect">归档样本</button><button data-lab="triage">星琼预标</button><button data-send="review">审核标注</button><button data-lab="validate">验证已有实验</button><button data-send="replay">历史回放</button></div>
+<details><summary>开始训练</summary><p class="note">只使用已人工审核的样本。数据不足会返回缺少的条件。训练需要额外时间和磁盘空间。</p><div class="cardrow"><button data-lab="train">训练星琼检测器</button><button data-send="train">界面与宇宙训练</button></div></details><small id="labState"></small></div>
+</section>
+<section id="library" hidden>
+<div class="box"><h2>游戏资料库</h2><small>查询角色、遗器、光锥、玩法和道具。资料来自本机快照，当前数值以游戏为准。</small>
+<div class="line start"><input id="query" class="field" type="search" aria-label="搜索条目" placeholder="中文、英文或条目编号" maxlength="80"><button class="primary" id="search">搜索</button></div>
+<small id="found"></small><div id="results"></div><div class="buttons start"><button id="prev" hidden>上一页</button><button id="next" hidden>下一页</button></div></div></section>
 <section id="settings" hidden>
-<div class="box"><h2>刷取偏好</h2><small>新任务默认勾选这些类别。每次消耗仍按该任务的上限执行。</small><div class="kinds" id="pref"></div><div class="buttons start"><button id="save">保存偏好</button></div></div>
-<div class="box models"><h2>本机视觉辅助</h2><small>仅用于识别。开启前会试载模型，下次连接生效。</small><div id="models"></div></div>
+<div class="box"><h2>委托偏好</h2><small>默认勾选允许的刷本类别，每次消耗仍受当次预算限制。</small><div class="kinds" id="pref"></div>
+<div class="spread start"><label for="strategy">差分宇宙策略</label><select id="strategy" class="field"><option value="hybrid">混合 · 已知免费项自动选</option><option value="agent">交给 Agent</option><option value="default">默认策略</option></select></div>
+<div class="buttons start"><button class="primary" id="save">保存偏好</button></div></div>
+<div class="box"><h2>定时任务</h2><small id="scheduleState"></small><small>由本机 Codex 管理。只有对应设备上的计划会在这里统计，安装插件不会新增排程。</small><div class="cardrow"><button data-send="schedule">查看计划</button><button data-send="editSchedule">编辑现有计划</button><button data-send="pauseSchedule">暂停</button><button data-send="resumeSchedule">恢复</button></div></div>
+<div class="box"><h2>运行环境</h2><small id="deviceState"></small><div class="cardrow"><button data-send="check">检查浏览器和组件</button><button data-send="help">使用说明</button></div></div>
 </section>
 <footer><i class="off" id="led"></i><span id="source">正在连接本机服务</span><span>·</span><span>仅用普通开拓力</span></footer>
 </main>
@@ -82,10 +153,11 @@ nav button[aria-pressed=true]{color:var(--blue)}nav button[aria-pressed=true]:af
 'use strict'
 const $=id=>document.getElementById(id)
 const all=selector=>[...document.querySelectorAll(selector)]
-const goals={inspect:'核对进度',daily:'每日实训',stage:'刷取副本'}
+const goals={inspect:'核对进度',daily:'每日实训',stage:'刷取副本',weekly:'周奖励',du:'差分宇宙',simulated:'模拟宇宙',currency:'货币战争',events:'限时活动',adventure:'冒险任务',companion:'同行任务',story:'开拓任务'}
+const help={inspect:'只核对画面，不领奖或开战。',stage:'按上限刷本，不补充体力。',daily:'领取免费奖励。上限为 0 时不刷本。',weekly:'核对共享周积分和免费奖励。',du:'核对主题与存档，续跑已授权的连续房间。',simulated:'先核实模式和目标关，按已支持的流程接续。',currency:'核对赛季和存档，阵容与投资由 Agent 复核。',events:'优先临期与已有进度的活动，陌生玩法交给 Agent。',adventure:'只推进指定冒险任务，剧情归属由 Agent 核实。',companion:'只推进指定同行任务，保留其他任务进度。',story:'涉及主线。请在对话中明确指定任务和跳过范围。'}
 const states={queued:'等待绑定',running:'执行中',paused:'已暂停',stopped:'已终止',finished:'已结束'}
 const stages={relic:'遗器',ornament:'位面饰品',calyx:'花萼'}
-const modelNames={ui:'通用界面 YOLO',du:'差分宇宙 YOLO',screen:'界面分类器'}
+const modelNames={jade:'星琼图标 YOLO',ui:'通用界面 YOLO',du:'差分宇宙 YOLO',screen:'界面分类器'}
 const modelState={verified:'已校验',missing:'尚未安装',invalid:'校验不通过',changed:'需要重新启用','needs-runtime':'缺少 Python 运行环境'}
 const issues={'active-job-exists':'已有进行中的任务，请先核对当前记录。','invalid-transition':'任务状态已变化，请刷新。','terminal-job':'这个任务已结束。','model-probe-failed':'试载失败，请检查本机视觉环境。','choose-authorized-kind':'请选一项预算足够的副本。','session-expired':'本机面板已过期，请重新打开。','no-host':'请从插件打开面板，或在插件目录运行 node cli.mjs panel。','host-timeout':'当前窗口未响应，请刷新或使用本机面板。'}
 const token=location.hash.slice(1)
@@ -122,7 +194,7 @@ async function call(name,args={}){
   return unpack(await rpc('tools/call',{name,arguments:args}))
 }
 function failure(error){
-  say(issues[error.message]||'本机服务未能完成操作，请刷新后核对状态。',true)
+  say(errorName(error.message)||'本机服务未能完成操作，请刷新后核对状态。',true)
 }
 async function operation(fn){
   if(busy)return
@@ -146,9 +218,10 @@ function choose(next){
   if(next!==goal)$('amount').value=next==='stage'?40:0
   goal=next
   all('[data-goal]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.goal===goal)))
-  visible('power',goal!=='inspect')
-  visible('types',goal!=='inspect'&&Number($('amount').value)>0)
-  write('intent',goal==='inspect'?'只核对画面，不领奖或开战。':goal==='stage'?'按上限刷本，不补充体力。':'领取免费奖励。上限为 0 时不刷本。')
+  const powered=['stage','daily'].includes(goal)
+  visible('power',powered)
+  visible('types',powered&&Number($('amount').value)>0)
+  write('intent',help[goal])
 }
 function showJob(j){
   const active=j&&['queued','running','paused'].includes(j.status)
@@ -156,6 +229,13 @@ function showJob(j){
   visible('active',!!active)
   if(ending!==j?.id){ending=null;visible('confirm',false);visible('commands',true)}
   write('task',j?(active?'':'上次 · ')+goals[j.goal]:'每日实训')
+  const routine=!j||['inspect','daily','stage'].includes(j.goal)
+  visible('routineNumbers',routine)
+  visible('playNumbers',!routine)
+  if(!routine){
+    write('scopeLabel',help[j.goal])
+    write('modeDetail',j.goal==='du'?'连续完整房间 '+(j.rooms??0):'按已核实的目标执行 · 无开拓力预算')
+  }
   write('state',j?states[j.status]:'暂无任务')
   $('state').dataset.state=j?.status||''
   write('activity',j?.activity??'—')
@@ -182,36 +262,125 @@ function historyRows(rows){
   for(const j of rows){
     const title=add(node('div',null,'spread'),add(node('div',null,'pair'),node('strong',goals[j.goal]),node('span',states[j.status],'tag')),node('span',date(j.created),'when'))
     const stats=[j.activity==null?'活跃度待核对':j.activity+' 活跃度',j.jade+' 星琼',j.spent+' 普通开拓力',j.batches+' 批次']
+    if(!['inspect','daily','stage'].includes(j.goal))stats.splice(0,stats.length,'玩法辅助')
+    if(j.rooms)stats.push('连续完整房间 '+j.rooms)
+    if(j.usage)stats.push(usage(j))
     if(j.pending)stats.push(j.pending.cost+' 待结算')
     box.append(add(node('div',null,'item'),title,node('small',stats.join('  ·  '))))
   }
+}
+const titles={bootstrap:'获取安装组件',python:'准备 Python 3.12',dependencies:'安装推理依赖',runtime:'检查已有推理环境',screen:'安装界面分类器',du:'校验差分宇宙 YOLO',ui:'校验通用界面 YOLO',jade:'校验星琼检测器',done:'配置完成'}
+const tasks={native:'检查并接入本机 Windows 分身，先核对隔离状态和本机授权。',watch:'打开已连接分身的实时画面预览。',travel:'用本机所选导航模式核对当前目标，按本次委托进行整段寻路。',end:'检查并安全收尾本次创建的分身，核验自启动恢复。',review:'打开本机标注审核流程，不发布图片或样本。',replay:'用插件组件对本机已有的压缩图做离线回放，统计实际模型调用。',train:'用本机已审核数据准备界面分类、通用界面或差分宇宙训练和独立验证，先核对训练目标，不部署。',schedule:'核对本机星铁定时任务和插件入口，不修改。',editSchedule:'编辑本机已有的星铁定时任务，先确认要改的内容，保留其余字段。',pauseSchedule:'暂停本机现有的星铁每日定时任务。',resumeSchedule:'恢复本机现有的星铁每日定时任务。',check:'只读检查本机插件、模型、Chrome 连接和数据目录，不启动游戏。',help:'介绍当前平台能使用的功能和操作入口。'}
+const usage=j=>j?.usage?['screen','ui','du'].map(k=>modelNames[k]+' '+(j.usage[k]?.calls??0)+' 次').join(' · '):''
+const errorName=e=>issues[e]||({'runtime-incompatible':'已有视觉环境不兼容，请让 Codex 检查，未覆盖','download-failed':'下载失败，请检查网络后重试','runtime-unsupported':'请在此设备上配置兼容的 Python 环境','packages-failed':'推理依赖下载或校验失败','python-download-failed':'Python 下载失败','component-busy':'其他本机操作正在运行','no-validation-report':'暂无可核验的训练报告','needs-runtime':'请先配置本机模型','component-failed':'组件运行失败，请让 Codex 核对依赖及本机记录','gpu-insufficient':'显卡条件不足','windows-only':'仅 Windows x64 支持','audit-disabled':'请先开启离线星琼检测器','invalid-tool-or-arguments':'检查会话名和输入格式'}[e]??e)
+const friendly={samples:'样本',pending:'待审核',positive:'正样本',negative:'负样本',new:'新增',files:'文件',protected:'主账号保护',pendingRestore:'待恢复',game:'游戏进程',worker:'分身工作进程',bound:'已连接',verified:'已校验',enabled:'已开启',compiled:'已编译',precision:'精确率',recall:'召回率',ap50:'AP50',images:'验证图片',changed_train_images:'新标注',min_new:'至少需标注',classes:'类别',imgsz:'输入尺寸',confidence:'阈值'}
+const summaryOf=value=>Object.entries({...value,...value?.metrics}).filter(([k,v])=>friendly[k]&&v!=null).map(([k,v])=>(k==='pending'&&typeof v==='boolean'?'待恢复':friendly[k])+' '+(typeof v==='boolean'?(v?'是':'否'):typeof v==='number'?+v.toFixed(4):v)).join(' · ')
+const opLabels={check:'隔离检查',build:'组件编译',install:'安装 Lumine 2',verify:'校验 Lumine 2',on:'开启接管',off:'关闭接管',collect:'归档样本',status:'训练数据',triage:'星琼预标',validate:'验证实验',train:'本机训练'}
+function showComponents(d){
+  const p=d.device,s=d.installation,l=p.lumine,o=d.operation
+  const ready=d.models.filter(m=>m.state==='verified'&&m.enabled).length
+  write('platform',p.machine)
+  write('ready',ready+' / '+d.models.length+' 模型已启用')
+  write('env',p.machine+' · '+(d.storage==='workspace'?'项目私有目录':'设备目录'))
+  write('usage',usage(d.job))
+  visible('usage',!!d.job?.usage)
+  write('installState',s.state==='running'?(titles[s.step]||'正在配置')+'…':s.state==='partial'?Object.entries(s.errors).map(([k,v])=>(modelNames[k]||'环境')+' · '+errorName(v)).join('；'):s.state==='interrupted'?'安装中断，可点击重试':s.state==='new'?'首次设置将自动检查本机环境':p.machine+' · 已完成本机检查')
+  $('prepare').disabled=s.state==='running'
+  write('prepare',s.state==='running'?'配置中…':s.state==='ready'?'重新校验':'自动配置')
+  visible('large',p.desktop&&!l.present)
+  visible('lumineButtons',l.present)
+  write('lumineTag',!p.desktop?'仅 Windows x64':l.enabled?'已开启':l.present?'已检测到':'未安装')
+  write('lumineHelp',!p.desktop?'当前平台使用云游戏导航，不加载本地键鼠模型。':(l.present&&l.checked?'上次校验 '+date(l.checked)+'。':'')+'分身内使用结构化整段寻路，云游戏不调用。')
+  visible('desktopControls',p.desktop)
+  write('desktopState',p.desktop?'先检查保护状态。启动、预览、寻路和收尾由当前对话按授权执行。':'当前平台支持 Chrome 云游戏，桌面分身仅适用于 Windows x64。')
+  write('deviceState',p.machine+' · '+(p.runtime?'已找到推理环境':'尚未发现推理环境')+' · '+(p.components?'已展开本地组件':'组件按需展开')+' · '+(d.storage==='workspace'?'项目私有目录':'设备目录'))
+  write('scheduleState',d.schedule.unavailable?'请在 Codex 中核对排程。':'本机启用 '+d.schedule.active+' 项，暂停 '+d.schedule.paused+' 项，已关联插件 '+d.schedule.linked+' 项。')
+  write('labState',p.lab?summaryOf(p.lab):'')
+  write('operation',!o?'':(opLabels[o.action]||'本机组件')+' · '+(o.state==='running'?'执行中…':o.state==='done'?(summaryOf(o.result)||({waiting_for_review:'等待人工标注',waiting_for_two_positive_sessions:'需要两组独立的正样本'}[o.result?.status]||'完成')):errorName(o.error||'执行中断')))
+  visible('operation',!!o&&(!$('vision').hidden||!$('studio').hidden))
+  all('[data-desktop],[data-lab]').forEach(b=>b.disabled=o?.state==='running')
 }
 function showModels(rows){
   const box=$('models')
   box.replaceChildren()
   for(const m of rows){
     const usable=m.state==='verified'
-    const note=modelState[m.state]+(m.enabled&&usable?' · 已开启':m.enabled?' · 将回退至规则':usable?' · 已关闭':'')
-    const button=node('button',m.enabled?'关闭':usable?'开启':'设置方法')
+    const flags=[modelState[m.state],m.enabled&&usable?'已开启':m.enabled?'回退至规则':'已关闭']
+    if(m.device!==undefined)flags.push(m.device==='0'?'CUDA':String(m.device).toUpperCase())
+    if(m.source)flags.push((m.source==='private'?'私人':'内置')+' · '+m.classes+' 类')
+    if(m.offline)flags.push('仅离线')
+    const button=node('button',m.enabled&&usable?'关闭':usable?'开启':'安装')
+    button.disabled=data.installation.state==='running'
     button.setAttribute('aria-label',button.textContent+' '+modelNames[m.id])
-    button.onclick=()=>{
-      if(!usable&&!m.enabled){
-        say(m.id==='screen'?'可让 Codex 导入你已验证的本机界面分类器。':'请让 Codex 检查视觉环境并按需安装 '+modelNames[m.id]+'，模型文件需单独下载。')
-        return
-      }
-      operation(async()=>{
-        button.disabled=true
-        say('正在核对本机模型…')
-        try{
-          await call('rail_set_model',{id:m.id,enabled:!m.enabled})
-          await reload()
-          say('已保存，将在下次连接游戏时生效。')
-        }finally{button.disabled=false}
-      })
-    }
-    box.append(add(node('div',null,'item spread'),add(node('div'),node('strong',modelNames[m.id]),node('small',note)),button))
+    button.onclick=()=>operation(async()=>{
+      if(!usable)return configure(m.id)
+      await call('rail_set_model',{id:m.id,enabled:!m.enabled})
+      await reload()
+      say('已保存，将在下一次连接生效。')
+    })
+    const item=add(node('div'),node('strong',modelNames[m.id]),node('small',flags.join(' · ')))
+    if(!m.offline&&data.job?.usage?.[m.id])item.append(node('small','最近任务实际推理 '+data.job.usage[m.id].calls+' 次'))
+    box.append(add(node('div',null,'item spread'),item,button))
   }
 }
+let autoStarted=false
+async function configure(only='all'){
+  autoStarted=true
+  await call('rail_prepare',{only})
+  await reload()
+}
+$('prepare').onclick=()=>operation(()=>configure())
+$('capture').onchange=()=>operation(async()=>{
+  try{await call('rail_behavior',{captureTraining:$('capture').checked});await reload(true)}
+  finally{$('capture').checked=data.captureTraining}
+})
+all('[data-lab],[data-desktop]').forEach(b=>b.onclick=()=>operation(async()=>{
+  const task=b.dataset.lab,session=$('session').value.trim()
+  const r=await call(task?'rail_lab':'rail_desktop',{action:task||b.dataset.desktop,...(session&&['collect','train','triage'].includes(task)?{session}:{})})
+  await reload()
+  if(r.operation?.state==='running')say('已开始。完成后自动更新本机记录。')
+}))
+all('[data-send]').forEach(b=>b.onclick=()=>operation(async()=>{
+  const text='请用星轨助手'+tasks[b.dataset.send]
+  if(!canSend){write('instruction','请在当前 Codex 对话发送以下内容。\n'+text);$('instruction').scrollIntoView({block:'nearest'});return}
+  const result=await rpc('ui/message',{role:'user',content:[{type:'text',text}]})
+  if(result?.isError)write('instruction',text)
+  else say('已发送到当前对话。')
+}))
+let pageOffset=0,previousQuery=''
+async function search(offset){
+  const query=$('query').value.trim()
+  if(query!==previousQuery)offset=0
+  const {library}=await call('rail_library',{query,offset})
+  previousQuery=query;pageOffset=offset
+  write('found',library.total+' 项结果 · 共 '+library.entries+' 条资料'+(library.total?' · 第 '+(offset/10+1)+' 页':''))
+  const box=$('results');box.replaceChildren()
+  for(const row of library.results){
+    const btn=node('button','查看')
+    const memo=node('small');memo.hidden=true
+    btn.onclick=()=>operation(async()=>{
+      if(!memo.hidden){memo.hidden=true;btn.textContent='查看';return}
+      if(!memo.textContent){
+        const r=await call('rail_library',{query:row.id,detail:true})
+        const detail=r.library.details.find(v=>v.kind===row.kind)||r.library.details[0]
+        const pretty=(obj,depth=0)=>Object.entries(obj||{}).slice(0,20).map(([k,v])=>k+'　'+(typeof v==='object'&&depth<3?pretty(v,depth+1):String(v))).join(depth?' · ':'\n')
+        memo.textContent=pretty([detail?.details,detail?.fieldsZh,detail?.fields,detail?.verified?.[0]?.fields].find(x=>x&&Object.keys(x).length))||'该条目只收录了名称和分类。'
+      }
+      memo.hidden=false;btn.textContent='收起'
+    })
+    box.append(add(node('div',null,'item'),add(node('div',null,'spread'),add(node('div'),node('strong',row.zh||row.en),node('small',[row.en,row.kind].filter(Boolean).join(' · '))),btn),memo))
+  }
+  visible('prev',offset>0);visible('next',offset+10<library.total)
+}
+$('search').onclick=()=>operation(()=>search(0))
+$('query').onkeydown=e=>{if(e.key==='Enter')$('search').click()}
+$('prev').onclick=()=>operation(()=>search(pageOffset-10))
+$('next').onclick=()=>operation(()=>search(pageOffset+10))
+setInterval(async()=>{
+  if(!busy&&!document.hidden&&data&&(data.installation.state==='running'||data.operation?.state==='running')){
+    try{await reload()}catch(e){failure(e)}
+  }
+},3500)
 function render(value,reset=false){
   if(!Array.isArray(value?.history)||!Array.isArray(value?.models))throw Error('invalid-panel')
   data=value
@@ -225,22 +394,35 @@ function render(value,reset=false){
     checkboxes('allowed',data.kinds)
     prefsLoaded=true
   }
+  if(reset||!document.querySelector('#strategy').dataset.bound){
+    $('strategy').value=data.duStrategyMode
+    $('strategy').dataset.bound='yes'
+    $('capture').checked=data.captureTraining
+  }
   showModels(data.models)
+  showComponents(data)
+  if(data.installation.state==='new'&&!autoStarted){
+    autoStarted=true
+    setTimeout(()=>configure().catch(failure),0)
+  }
   if(!busy)$('plan').disabled=false
 }
 const reload=async(reset=false)=>render(await call('rail_overview'),reset)
 all('[data-page]').forEach(b=>b.onclick=()=>{
   say()
+  write('instruction','')
   all('[data-page]').forEach(t=>{
     t.setAttribute('aria-pressed',String(t===b))
     visible(t.dataset.page,t===b)
   })
+  if(data)showComponents(data)
 })
+$('ready').onclick=()=>document.querySelector('[data-page="vision"]').click()
 all('[data-goal]').forEach(b=>b.onclick=()=>choose(b.dataset.goal))
 $('amount').oninput=()=>choose(goal)
 $('reload').onclick=()=>operation(()=>reload(true))
 $('plan').onclick=()=>operation(async()=>{
-  const budget=goal==='inspect'?0:Number($('amount').value)
+  const budget=['daily','stage'].includes(goal)?Number($('amount').value):0
   if(!Number.isSafeInteger(budget)||budget<0||budget%10||(goal==='stage'&&!budget))return say('请填写 10 的整数倍。单独刷本至少需要 10 普通开拓力。',true)
   const kinds=budget?checked('allowed'):[]
   if(budget&&!kinds.some(k=>budget>=(k==='calyx'?10:40)))return say(issues['choose-authorized-kind'],true)
@@ -250,6 +432,7 @@ $('plan').onclick=()=>operation(async()=>{
 })
 $('save').onclick=()=>operation(async()=>{
   await call('rail_preferences',{kinds:checked('pref')})
+  await call('rail_behavior',{duStrategyMode:$('strategy').value})
   await reload(true)
   say('本机偏好已保存，当前任务范围保持不变。')
 })
@@ -310,7 +493,7 @@ async function start(){
     }
     if(msg.method==='ui/resource-teardown')post({id:msg.id,result:{}})
   })
-  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.8.1'},appCapabilities:{}})
+  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.9.0'},appCapabilities:{}})
   hostReady=true
   canSend=!!hello?.hostCapabilities?.message
   post({method:'ui/notifications/initialized',params:{}})

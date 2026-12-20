@@ -34,7 +34,7 @@ test('workspace mode uses the same private folder in the CLI and Chrome while pr
   await writeFile(reserved,'original')
   assert.equal((await checkStorage(reserved)).writable,false)
   assert.equal(await readFile(reserved,'utf8'),'original')
-  run('--workspace','init')
+  run('--workspace','init-offline')
   const {home,storage}=run('--workspace','entry')
   assert.equal(storage,'workspace')
   assert.equal(home,dir)
@@ -80,7 +80,7 @@ test('installation outside a checkout, dry check, and durable personal settings'
   assert.deepEqual(await readdir(home),[])
   const run=(...args)=>spawnSync(process.execPath,[fileURLToPath(new URL('cli.mjs',root)),...args],
     {cwd:home,env:{...process.env,STAR_RAIL_ASSISTANT_HOME:home},encoding:'utf8'})
-  assert.equal(run('init').status,0)
+  assert.equal(run('init-offline').status,0)
   assert.equal(run('prefer','relic','ornament').status,0)
   assert.deepEqual((await setup(home)).preferredStageKinds,['relic','ornament'])
   assert.equal(JSON.parse(run('entry').stdout).entry,new URL('cloud.mjs',root).href)

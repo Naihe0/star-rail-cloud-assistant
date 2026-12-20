@@ -22,7 +22,7 @@ import {
 } from "./chunk-BJT4QYG3.mjs";
 import {
   loadScreenModel
-} from "./chunk-FRHGCUKO.mjs";
+} from "./chunk-XPJJCGOB.mjs";
 import "./chunk-WOR4HFKT.mjs";
 
 // session.mjs
@@ -59,6 +59,7 @@ async function readProfile(file = local) {
 }
 function localDetector(enabled, family, home, config) {
   let worker, pending;
+  let calls = 0, errors = 0;
   let status = { status: enabled ? "idle" : "off" };
   async function prepare() {
     if (!enabled || worker || status.status === "unavailable") return { ...status };
@@ -85,11 +86,27 @@ function localDetector(enabled, family, home, config) {
     worker = void 0;
     status = { status: enabled ? "idle" : "off" };
   }
-  return { prepare, close, get model() {
-    return { ...status };
-  }, get detect() {
-    return worker?.detect;
-  } };
+  const detect = async (jpeg) => {
+    try {
+      const boxes = await worker.detect(jpeg);
+      calls++;
+      return boxes;
+    } catch (e) {
+      errors++;
+      throw e;
+    }
+  };
+  return {
+    prepare,
+    close,
+    get model() {
+      return { ...status };
+    },
+    get detect() {
+      return worker && detect;
+    },
+    usage: () => ({ calls, errors, status: status.status })
+  };
 }
 async function openGameSession(tab, {
   profileFile,
@@ -127,13 +144,18 @@ async function openGameSession(tab, {
   }
   const enabled = screenAssist === void 0 ? profile.screenAssist : screenAssist;
   if (typeof enabled !== "boolean") throw new TypeError("screenAssist 应为布尔值。");
-  let predictScreen, model = { status: "off" };
+  let predictScreen, screenCalls = 0, model = { status: "off" };
   if (enabled) {
     try {
-      const { loadScreenModel: loadScreenModel2 } = await import("./load-screen-OLL5PBLQ.mjs");
-      const { createScreenPredictor } = await import("./screen-model-GDKNXFQA.mjs");
+      const { loadScreenModel: loadScreenModel2 } = await import("./load-screen-6NCM7EXG.mjs");
+      const { createScreenPredictor } = await import("./screen-model-NZB2TNMX.mjs");
       const pack = await loadScreenModel2(screenModelFile ?? new URL("./.local/vision/screen-model.bin", import.meta.url));
-      predictScreen = createScreenPredictor(pack);
+      const predict = createScreenPredictor(pack);
+      predictScreen = (image) => {
+        const result = predict(image);
+        screenCalls++;
+        return result;
+      };
       model = { status: "ready", modelId: pack.modelId };
     } catch (error) {
       model = { status: "unavailable", reason: error?.code === "ENOENT" ? "missing" : "load-failed" };
@@ -200,6 +222,9 @@ async function openGameSession(tab, {
     profile,
     record,
     screenModel: Object.freeze(model),
+    get modelUsage() {
+      return { screen: { calls: screenCalls, status: model.status }, du: du.usage(), ui: ui.usage() };
+    },
     prepareDuDetector,
     closeDuDetector,
     get duModel() {

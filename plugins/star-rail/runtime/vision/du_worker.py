@@ -52,7 +52,11 @@ def main():
     net.args = model.model.args
     net.task = "detect"
     model.model = net.eval()
+    if not torch.cuda.is_available():
+        torch.set_num_threads(min(4, os.cpu_count() or 1))
     device = "0" if torch.cuda.is_available() else "cpu"
+    if sys.platform == "darwin" and torch.backends.mps.is_available():
+        device = "mps"
 
     def predict(image):
         result = model.predict(source=image.convert("RGB"), imgsz=spec["size"], device=device,
@@ -61,7 +65,15 @@ def main():
         return [dict(kind=names[int(c)], score=round(s, 5), box=[round(x, 6) for x in b])
                 for c, s, b in zip(boxes.cls.tolist(), boxes.conf.tolist(), boxes.xyxyn.tolist())][:24]
 
-    predict(Image.new("RGB", (960, 540)))
+    try:
+        predict(Image.new("RGB", (960, 540)))
+    except (RuntimeError, NotImplementedError):
+        if device == "cpu":
+            raise
+        device = "cpu"
+        model.predictor = None
+        model.model.cpu()
+        predict(Image.new("RGB", (960, 540)))
     send(dict(ready=sha, family=family, device=device))
     while line := sys.stdin.buffer.readline(12_000_000):
         if not line.endswith(b"\n"):

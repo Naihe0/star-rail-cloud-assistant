@@ -16,12 +16,13 @@ export async function preview(tab, width=960) {
   return {width:image.width,height:image.height,jpeg}
 }
 
-export async function connect(tab,{verify,home,captureTraining=false,jobId}={}) {
+export async function connect(tab,{verify,home,captureTraining,captureSession,jobId,trainingHome}={}) {
   if(!tab || typeof tab.click!=='function'||typeof tab.getAXState!=='function'||typeof verify!=='function') {
     throw Error('请提供当前的游戏标签页与逐帧核验函数。')
   }
   const settings=await getPreferences(home)
   const driver=jobId===undefined?undefined:jobDriver(jobId,home)
+  const intentGoal=(await driver?.status())?.goal
   let closed=false,dispatch
   const allow=async()=>{
     if(closed)throw Error('session-closed')
@@ -41,7 +42,7 @@ export async function connect(tab,{verify,home,captureTraining=false,jobId}={}) 
       return {state,screenshot}
     }
   }
-  const engine=await openGameSession(bound,{profileFile:settings.file,captureTraining,...await modelOptions(home)})
+  const engine=await openGameSession(bound,{profileFile:settings.file,captureTraining,captureSession,...await modelOptions(home,trainingHome)})
   const inspect=async (state,capturedAt)=>{
     if(typeof state==='string') {
       if(/异地登录|其他设备登录|logged in (?:on|from) another device/i.test(state))return {auth:'remoteLogin'}
@@ -57,8 +58,24 @@ export async function connect(tab,{verify,home,captureTraining=false,jobId}={}) 
     return evidence
   })
   async function close(){
+    if(closed)return
     closed=true
-    await Promise.all([engine.closeUiDetector(),engine.closeDuDetector(),driver?.detach()])
+    try{if((await driver?.status())?.bound)await flush()}
+    finally{await Promise.all([engine.closeUiDetector(),engine.closeDuDetector(),driver?.detach()])}
+  }
+  let last
+  async function flush(rooms=0){
+    const usage=engine.modelUsage
+    const key=JSON.stringify(usage)
+    if(driver&&(key!==last||rooms)){
+      await driver.recordUsage(usage,rooms)
+      last=key
+    }
+  }
+  async function report(value){
+    const result=await value
+    if((await driver.status()).bound)await flush()
+    return result
   }
   async function within(permission,fn){
     if(dispatch||closed)throw Error('session-busy-or-closed')
@@ -70,8 +87,26 @@ export async function connect(tab,{verify,home,captureTraining=false,jobId}={}) 
     return {review:b.review,submit:input=>within('stage',()=>b.submit(input))}
   }
   const game=driver?Object.freeze({
-    scan:options=>engine.scan({...options,observe}),
+    scan:options=>report(engine.scan({...options,observe})),
     inspect:engine.inspect,inspectUiObjects:engine.inspectUiObjects,prepareUiDetector:engine.prepareUiDetector,
+    get modelUsage(){return engine.modelUsage},
+    get duModel(){return engine.duModel},prepareDuDetector:engine.prepareDuDetector,
+    inspectDuObjects:engine.inspectDuObjects,adviseChoice:engine.adviseChoice,
+    ...(intentGoal==='du'?{runDuRooms:options=>within('du',async()=>{
+      await driver.guard('du')
+      const result=await engine.runDuRooms({...options,observe})
+      if((await driver.status()).bound)await flush(result.stats?.fullRooms?.length??0)
+      return result
+    })}:{}),
+    ...(['currency','du','simulated','weekly'].includes(intentGoal)?{start(intent){
+      const {flow,plan}=intent
+      const goal=flow==='currency'?'currency':flow==='universe'?
+        plan?.family==='divergent'?(plan.goal==='weekly_points'?'weekly':'du'):
+        plan?.family==='simulated'?'simulated':null:null
+      if(!goal||goal!==intentGoal)throw Error('wrong-play-mode')
+      const step=engine.start(intent)
+      return frame=>within(goal,async()=>{await driver.guard(goal);return report(step(frame))})
+    }}:{}),
     get uiModel(){return engine.uiModel},get screenModel(){return engine.screenModel},
     watchBattle:options=>engine.watchBattle({...options,observe}),
     runDailyClaims:options=>within('claims',async()=>{
@@ -85,13 +120,17 @@ export async function connect(tab,{verify,home,captureTraining=false,jobId}={}) 
       }
       return result
     }),
-    runBattleResume:options=>within('stage',async()=>{
+    runBattleResume:options=>options.family==='currency'?within('currency',async()=>{
+      await driver.guard('currency')
+      return report(engine.runBattleResume({...options,observe}))
+    }):within('stage',async()=>{
       const job=await driver.guard('stage')
       if(job.pending.kind!==options.family)throw Error('wrong-battle-family')
       return engine.runBattleResume({...options,observe})
     }),
   }):engine
   const job=driver?Object.freeze({status:driver.status,progress:driver.progress,
-    settle:driver.settle,finish:driver.finish}):undefined
+    checkScope:goal=>driver.guard(goal),settle:driver.settle,
+    finish:async()=>{await flush();return driver.finish()}}):undefined
   return {game,observe,close,batch,job,version:await version()}
 }
