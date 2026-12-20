@@ -7,7 +7,7 @@ import { trainingTemplates } from './training-templates.mjs';
 
 // Draw only a panel anchor, the displayed activity digit and the five gifts.
 // The fixture is generated in memory and contains no account screenshot.
-function zeroActivityPanel() {
+function dailyPanel({ amount = '0', ticks = false, badges = 6, mixed = false } = {}) {
   const width = 1120, height = 630;
   const data = new Uint8Array(width * height * 4).fill(48);
   const paint = (x, y, w, h, valueAt) => {
@@ -29,13 +29,27 @@ function zeroActivityPanel() {
   drawPatch(trainingTemplates.tab, 199, 110, 27, 27);
   drawPatch(trainingTemplates.neighbor, 265, 109, 31, 30);
   paint(180, 199, 39, 20, () => 232);
-  drawPatch(trainingTemplates.glyphs[0][0].rows, 185, 201, 7, 10, true);
-  for (const x of [372, 514, 655, 797, 939]) drawPatch(trainingTemplates.locked, x - 15, 166, 31, 31);
+  for (const [i, digit] of [...amount].entries()) {
+    drawPatch(trainingTemplates.glyphs[digit][0].rows, 185 + i * 9, 201, 7, 10, true);
+  }
+  for (const x of [372, 514, 655, 797, 939]) {
+    const icon = ticks ? (mixed && x === 797 ? 'claimable' : 'claimed') : 'locked';
+    drawPatch(trainingTemplates[icon], x - 15, 166, 31, 31);
+    if (!ticks) continue;
+    for (let y = 166; y < 197; y++) for (let col = x - 15; col <= x + 15; col++) {
+      const at = 4 * (y * width + col);
+      const gray = data[at];
+      data.set([Math.min(255, gray + 28), gray, Math.max(0, gray - 68), 255], at);
+    }
+    for (let n = 0; n < badges; n++) {
+      data.set([230, 43, 40, 255], 4 * ((159 + 2 * Math.floor(n / 9)) * width + x + 3 + (n % 9) * 2));
+    }
+  }
   return { width, height, data };
 }
 
 test('recognizes an empty daily panel from a compressed synthetic frame', async () => {
-  const jpeg = codec.encode(zeroActivityPanel(), 90).data;
+  const jpeg = codec.encode(dailyPanel(), 90).data;
   const image = await decodeTrainingJpeg(jpeg);
   const result = recognizeTrainingPage(image);
   assert.deepEqual(result, { training: { activity: 0, tiers: Array(5).fill('locked') }, targets: [] });
@@ -43,4 +57,17 @@ test('recognizes an empty daily panel from a compressed synthetic frame', async 
     image.data.fill(48, 4 * (row * image.width + 350), 4 * (row * image.width + 395));
   }
   assert.equal(recognizeTrainingPage(image), null);
+});
+
+test('noisy checkmarks have a read-only fallback at 500 with all five ticks', () => {
+  const options = { amount: '500', ticks: true };
+  for (const badges of [4, 6, 9, 12]) {
+    assert.deepEqual(recognizeTrainingPage(dailyPanel({ ...options, badges }), {readCards:true}), {
+      training: { activity:500, tiers:Array(5).fill('claimed') }, targets:[],
+      cardRead: { cards:[], targets:[], complete:false },
+    });
+  }
+  for (const change of [{badges:13}, {amount:'400'}, {mixed:true}]) {
+    assert.equal(recognizeTrainingPage(dailyPanel({ ...options, ...change })), null);
+  }
 });

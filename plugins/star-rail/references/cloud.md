@@ -7,7 +7,7 @@
 ```js
 const first = await rail.preview(tab)
 await nodeRepl.emitImage(first.jpeg)
-const {game,observe,close,version} = await rail.connect(tab,{verify})
+const {game,observe,close,batch,version} = await rail.connect(tab,{verify})
 let afterInputAt = Date.now() - 1
 const inspectPage = (scope,expect)=>game.scan({sessionId,cycleId,observe,scope,expect,afterInputAt})
 ```

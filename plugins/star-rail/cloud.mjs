@@ -1,6 +1,7 @@
 // Import this file in the same JS environment as the bound Chrome tab.
 import { openGameSession, decodeTrainingJpeg, resizeViewport, compressViewport } from './runtime/engine.mjs'
 import { getPreferences, version } from './lib/settings.mjs'
+import { stageBatch } from './lib/stage.mjs'
 export { version, decodeTrainingJpeg, resizeViewport, compressViewport }
 export { reviewJpeg } from './runtime/engine.mjs'
 
@@ -38,5 +39,6 @@ export async function connect(tab,{verify,home,captureTraining=false}={}) {
     return await verify(state,capturedAt)
   })
   async function close(){await Promise.all([game.closeUiDetector(),game.closeDuDetector()])}
-  return {game,observe,close,version:await version()}
+  const batch=plan=>stageBatch({game,observe},plan)
+  return {game,observe,close,batch,version:await version()}
 }

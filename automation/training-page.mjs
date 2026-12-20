@@ -57,7 +57,7 @@ function findPanel(image) {
   const gameWidth = Math.min(width, height * 16 / 9);
   const minWidth = Math.max(380, Math.floor(0.56 * gameWidth));
   const maxWidth = Math.ceil(0.89 * gameWidth);
-  let bestLayout = null, bestScore = 0;
+  let bestLayout = null, bestScore = 0, checkOnly = null, checkScore = 1.58;
   for (let y = Math.floor(height * 0.13); y < height * 0.44; y++) {
     if (bestLayout && y > bestLayout.top + 12 * bestLayout.scale) break;
     let start = 0;
@@ -76,6 +76,9 @@ function findPanel(image) {
             if (neighbor > 0.77 && tab + neighbor > bestScore) {
               bestScore = tab + neighbor;
               bestLayout = layout;
+            } else if (tab > 0.82 && neighbor > 0.75 && tab + neighbor > checkScore) {
+              checkOnly = { ...layout, checkOnly: true };
+              checkScore = tab + neighbor;
             }
           }
         }
@@ -83,10 +86,10 @@ function findPanel(image) {
       start = x + 1;
     }
   }
-  return bestLayout;
+  return bestLayout ?? checkOnly;
 }
 
-function tierIcon(layout, cx) {
+function tierIcon(layout, cx, checkOnly = false) {
   const { image, left, top, scale } = layout;
   let gold = 0, redBadge = 0;
   for (let y = 159; y < 199; y += 2) {
@@ -97,6 +100,13 @@ function tierIcon(layout, cx) {
       if (r > 145 && r - b > 45 && g - b > 18) gold++;
       if (x >= cx + 2 && y < 179 && r > 135 && r - g > 75 && g < 145) redBadge++;
     }
+  }
+  // Chroma bleed around gold ticks on a Retina stream can look like a
+  // small red badge. This second pass can only confirm a *finished* page.
+  if (checkOnly) {
+    const score = patch => matchPatch(layout, patch, cx - 15, 166, 31, 31, 30, 14);
+    return gold >= 95 && redBadge <= 12 && score(shapes.claimed) >= 0.86 &&
+      score(shapes.claimable) < 0.69 && score(shapes.claimableDarkGift) < 0.69;
   }
   let state;
   if (redBadge >= 9 && gold >= 110) state = 'claimable';
@@ -192,6 +202,12 @@ export function recognizeTrainingPage(image, { readCards = false } = {}) {
   const activity = readActivity(layout);
   if (activity === null) return null;
   const tiers = tierCenters.map(cx => tierIcon(layout, cx)), targets = [];
+  if (layout.checkOnly || tiers.includes(null)) {
+    if (activity !== 500 || !tierCenters.every(cx => tierIcon(layout, cx, true))) return null;
+    const result = { training: { activity, tiers: Array(5).fill('claimed') }, targets: [] };
+    if (readCards) result.cardRead = { cards: [], targets: [], complete: false };
+    return result;
+  }
   for (const [i, state] of tiers.entries()) {
     const threshold = (i + 1) * 100;
     if (!state || (threshold > activity) !== (state === 'locked')) return null;

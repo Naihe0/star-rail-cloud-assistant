@@ -2,7 +2,7 @@
 import {
   classifyGameFrame,
   createFrameReader
-} from "./chunk-VUWDGGYK.mjs";
+} from "./chunk-XSGCHCKS.mjs";
 
 // automation/screen-scan.mjs
 import { setTimeout as delay } from "node:timers/promises";

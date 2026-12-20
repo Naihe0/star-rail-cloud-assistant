@@ -4,14 +4,14 @@ import {
   createTrainingCapture,
   createWorkflow,
   runWorkflow
-} from "./chunk-QX2LEW53.mjs";
+} from "./chunk-27GSNXCU.mjs";
 import {
   reviewJpeg
-} from "./chunk-BB2FUUNT.mjs";
+} from "./chunk-UYQPWMRT.mjs";
 import {
   classifyGameFrame,
   recognizeTrainingPage
-} from "./chunk-VUWDGGYK.mjs";
+} from "./chunk-XSGCHCKS.mjs";
 import {
   compressViewport,
   createTabObserver,
@@ -227,7 +227,7 @@ async function openGameSession(tab, {
       };
     },
     async inspect(jpeg, options) {
-      const { inspectGameFrame } = await import("./observe-game-VAA3JD4Z.mjs");
+      const { inspectGameFrame } = await import("./observe-game-XK6A76JR.mjs");
       return inspectGameFrame(jpeg, { ...options, predictScreen: assist(options) });
     },
     async adviseChoice(frame) {
@@ -236,7 +236,7 @@ async function openGameSession(tab, {
     },
     scan(options) {
       return runExclusive(async () => {
-        const { scanScreen } = await import("./screen-scan-5XDIQAEL.mjs");
+        const { scanScreen } = await import("./screen-scan-OIL6KL3I.mjs");
         const inspectUi = useUi && options.uiObjectAssist !== false ? inspectUiObjects : void 0;
         const result = await scanScreen({ ...readerOptions(options), inspectUi });
         if (inspectUi && (result.mode === "stop" || result.stats?.ui?.errors)) await ui.close();
@@ -245,7 +245,7 @@ async function openGameSession(tab, {
     },
     runDuRooms(options) {
       return runExclusive(async () => {
-        const { runDuRooms } = await import("./du-run-Y42ZJTCR.mjs");
+        const { runDuRooms } = await import("./du-run-YH2BZX3Q.mjs");
         const enabled2 = useDu && options.duObjectAssist !== false;
         if (enabled2) await prepareDuDetector();
         const detectObjects = enabled2 ? du.detect : void 0;
@@ -260,19 +260,19 @@ async function openGameSession(tab, {
     },
     runDailyClaims(options) {
       return runExclusive(async () => {
-        const { runDailyClaims } = await import("./daily-claims-XTGCLPPL.mjs");
+        const { runDailyClaims } = await import("./daily-claims-QI6PPIW4.mjs");
         return runDailyClaims(inputTab, readerOptions(options));
       });
     },
     runBattleResume(options) {
       return runExclusive(async () => {
-        const { runBattleResume } = await import("./battle-resume-ANHIZHRZ.mjs");
+        const { runBattleResume } = await import("./battle-resume-LLU25YHP.mjs");
         return runBattleResume(inputTab, readerOptions(options));
       });
     },
     watchBattle(options) {
       return runExclusive(async () => {
-        const { watchBattle } = await import("./observe-game-VAA3JD4Z.mjs");
+        const { watchBattle } = await import("./observe-game-XK6A76JR.mjs");
         return watchBattle(readerOptions(options));
       });
     },
