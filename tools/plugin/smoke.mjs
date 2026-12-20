@@ -14,8 +14,9 @@ const cwd=join(tmp,'empty')
 const allowed=new Set(['PATH','SYSTEMROOT','WINDIR','SYSTEMDRIVE','COMSPEC','PATHEXT','TEMP','TMP','PROGRAMFILES','PROGRAMFILES(X86)','PROGRAMDATA','PROCESSOR_ARCHITECTURE','NUMBER_OF_PROCESSORS'])
 const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>allowed.has(k.toUpperCase())))
 for (const k of ['CODEX_HOME','HOME','USERPROFILE','APPDATA','LOCALAPPDATA','XDG_CONFIG_HOME','XDG_CACHE_HOME','STAR_RAIL_ASSISTANT_HOME']) {
-  env[k]=join(tmp,k)
-  mkdirSync(env[k])
+  // Resolve the Windows known folder under the disposable profile as well.
+  env[k]=process.platform==='win32'&&k==='LOCALAPPDATA'?join(env.USERPROFILE,'AppData','Local'):join(tmp,k)
+  mkdirSync(env[k],{recursive:true})
 }
 mkdirSync(cwd)
 const options={cwd,env,windowsHide:true}
@@ -31,9 +32,9 @@ async function listSkills(){
   const send=msg=>child.stdin.write(JSON.stringify(msg)+'\n')
   child.stderr.resume()
   const timeout=setTimeout(()=>child.kill(),25000)
-  let skills
+  let skills,railName
   try {
-    send({id:1,method:'initialize',params:{clientInfo:{name:'rail_smoke',title:'Plugin check',version},capabilities:{}}})
+    send({id:1,method:'initialize',params:{clientInfo:{name:'rail_smoke',title:'Plugin check',version},capabilities:{experimentalApi:true}}})
     for await (const line of lines){
       const msg=JSON.parse(line)
       if(msg.error)throw Error(msg.error.message)
@@ -51,6 +52,21 @@ async function listSkills(){
         if(!rail)throw Error('Missing MCP tools '+JSON.stringify(servers.map(s=>[s.name,Object.keys(s.tools??{}).slice(0,2)])))
         for(const tool of ['rail_status','rail_plan','rail_control','rail_history','rail_panel','rail_overview','rail_preferences','rail_set_model'])assert.ok(rail.tools[tool],tool)
         console.log(JSON.stringify({server:rail.name,tools:Object.keys(rail.tools)}))
+        if(process.platform!=='win32'||process.arch!=='x64')return skills
+        railName=rail.name
+        send({id:4,method:'thread/start',params:{cwd,ephemeral:true}})
+      }
+      if(msg.id===4){
+        send({id:5,method:'mcpServer/tool/call',params:{threadId:msg.result.thread.id,server:railName,
+          tool:'rail_desktop',arguments:{action:'check'}}})
+      }
+      if(msg.id===5){
+        if(msg.result.isError)throw Error(msg.result.content[0].text)
+        const value=msg.result.structuredContent
+        assert.equal(value.version,version)
+        assert.equal(value.operation.result.startup.readOnly,true)
+        assert.equal(value.operation.result.startup.gameLaunch,'blocked')
+        console.log(JSON.stringify({desktop:'checked',readOnly:true}))
         return skills
       }
     }

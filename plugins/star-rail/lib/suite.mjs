@@ -2,6 +2,7 @@ import { readFile,writeFile,mkdir,rename,lstat,copyFile } from 'node:fs/promises
 import { gunzipSync } from 'node:zlib'
 import { createHash,randomUUID } from 'node:crypto'
 import { dirname,join,resolve,sep } from 'node:path'
+import { type as osType } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -21,8 +22,9 @@ const win=machine()==='win32-x64'
 const taskFile=home=>join(home,'lab.json')
 const modelsAt=home=>join(home,'.local')
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
-// A Codex shell may pass a PowerShell 7 module search path to 5.1.
-const psEnv=()=>({...process.env,PSModulePath:join(dirname(powershell()),'Modules')})
+// Codex MCP can omit OS and pass a PowerShell 7 module path to 5.1.
+// Supply the actual platform only to the child. Keep explicit values for the native check.
+const psEnv=()=>({...process.env,OS:process.env.OS??osType(),PSModulePath:join(dirname(powershell()),'Modules')})
 const command=(cwd,script,args=[],timeout=60000)=>run(powershell(),['-NoProfile','-NonInteractive','-File',join(cwd,script),...args],
   {cwd,timeout,windowsHide:true,maxBuffer:4*1024*1024,env:psEnv()})
 
