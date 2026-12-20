@@ -2,11 +2,19 @@
 import { fileURLToPath } from 'node:url'
 import { check } from './lib/check.mjs'
 import { setup, setKinds, getPreferences, version, dataHome } from './lib/settings.mjs'
+import { callTool } from './lib/tools.mjs'
 
 async function run([command='check',...args]) {
   if(Number(process.versions.node.split('.')[0])<24)throw Error('请使用 Node.js 24 或更新版本。')
-  if (command!=='prefer'&&args.length)throw Error('unexpected-argument')
+  if (!['prefer','plan','control','history','status'].includes(command)&&args.length)throw Error('unexpected-argument')
   switch(command) {
+    case 'status': if(args.length<=1)return callTool('rail_status',args.length?{id:args[0]}:{});break
+    case 'history': if(args.length<=1)return callTool('rail_history',args.length?{limit:Number(args[0])}:{});break
+    case 'control': if(args.length===2)return callTool('rail_control',{id:args[0],action:args[1]});break
+    case 'plan': {
+      const [goal,amount,...kinds]=args
+      return callTool('rail_plan',{goal,budget:amount===undefined?0:Number(amount),...(kinds.length?{kinds}:{})})
+    }
     case 'init': await setup(); return {...await check(),dataHome:dataHome()}
     case 'check': return check()
     case 'prefer': return {preferredStageKinds:await setKinds(args)}
@@ -17,8 +25,9 @@ async function run([command='check',...args]) {
         statement:'const rail = await import('+JSON.stringify(path.href)+')'}
     }
     case 'where': return {plugin:fileURLToPath(new URL('./',import.meta.url)),dataHome:dataHome()}
-    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer [relic ornament calyx]')
+    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer | plan | status | history | control')
   }
+  throw Error('unexpected-argument')
 }
 try { console.log(JSON.stringify(await run(process.argv.slice(2)),null,2)) }
 catch(e){console.error(e.message); process.exitCode=1}

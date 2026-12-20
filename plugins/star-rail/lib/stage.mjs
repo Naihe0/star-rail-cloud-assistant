@@ -34,6 +34,7 @@ export function stageBatch({game,observe,beforeInput,now=Date.now},plan) {
      !integer(runs)||!runs||runs>24||!integer(budget)||cost>budget)throw Error('invalid-batch')
   const step=game.start({flow:'daily',sessionId,cycleId,plan:{stageIds:[stageId],
     teamPresetId,drainAfterCap:true,maxRunsPerBatch:runs,maxPowerPerBatch:cost,stopAfterBatch:true}})
+  const batchId=randomUUID()
   let ticket,quote,ended=false,busy=false,phase='setup'
   const checked=async()=>{
     const frame=await observe({preferredWidth:1200})
@@ -107,7 +108,7 @@ export function stageBatch({game,observe,beforeInput,now=Date.now},plan) {
       const screen=screens[phase]
       // Once a click could have reached the browser, never replay it on error.
       ended=true
-      await beforeInput?.({phase,stageId,kind,cost,runs,sessionId,cycleId})
+      await beforeInput?.({phase,stageId,kind,cost,runs,sessionId,cycleId,batchId})
       const result=await step({screen,jpeg:frame.jpeg,observation:{...meta,stateKey:JSON.stringify([screen,stageId,runs,cost])},
         daily,controls:[{action,params,at,capture,enabled:true}]})
       if(result.mode==='action'&&result.action===action&&phase!=='encounter'){

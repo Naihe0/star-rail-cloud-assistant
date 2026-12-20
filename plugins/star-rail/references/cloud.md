@@ -7,11 +7,11 @@
 ```js
 const first = await rail.preview(tab)
 await nodeRepl.emitImage(first.jpeg)
-const {game,observe,close,batch,version} = await rail.connect(tab,{verify})
+const {game,observe,close,batch,job,version} = await rail.connect(tab,{verify,jobId})
 let afterInputAt = Date.now() - 1
 const inspectPage = (scope,expect)=>game.scan({sessionId,cycleId,observe,scope,expect,afterInputAt})
 ```
 
-先核实当前账号别名、真实周期、登录状态、游戏内容和遮挡，再定义示例的 sessionId、cycleId 和逐帧函数 `verify(state,capturedAt)`。函数依据当前标签实际 AX 文本、已核验的登录与本次画面返回 `{sessionId,cycleId,auth:'ready',blocker:'none',screenVerified:true}`。不得写死为通过。未确认时返回 unknown，异常登录返回 expired、captcha 或 remoteLogin。点击像素和截图尺寸不同要同时提供 width、height，按真实点击空间绑定。使用完整视口保留黑边。预览图只供识别，不能直接用压缩图坐标点击。
+日常、开拓力和只读任务的 jobId 来自[本机记录](jobs.md)。其他独立玩法省略 jobId。先核实当前账号别名、真实周期、登录状态、游戏内容和遮挡，再定义示例的 sessionId、cycleId 和逐帧函数 `verify(state,capturedAt)`。函数依据当前标签实际 AX 文本、已核验的登录与本次画面返回 `{sessionId,cycleId,auth:'ready',blocker:'none',screenVerified:true}`。不得写死为通过。未确认时返回 unknown，异常登录返回 expired、captcha 或 remoteLogin。点击像素和截图尺寸不同要同时提供 width、height，按真实点击空间绑定。使用完整视口保留黑边。预览图只供识别，不能直接用压缩图坐标点击。
 
 每次手动操作后立即更新 afterInputAt，再取新帧。实训页用 `await inspectPage('daily','training')`。复核优先取局部，回执按 source、jade、capturedAt 核对，不能以预计奖励代替实际到账。脚本返回 agent 只处理当前分支，done 复核后继续剩余目标，stop 停止，user 等待用户。禁止重发不确定是否已生效的输入。

@@ -31,6 +31,7 @@ async function listSkills(){
   const send=msg=>child.stdin.write(JSON.stringify(msg)+'\n')
   child.stderr.resume()
   const timeout=setTimeout(()=>child.kill(),25000)
+  let skills
   try {
     send({id:1,method:'initialize',params:{clientInfo:{name:'rail_smoke',title:'Plugin check',version},capabilities:{}}})
     for await (const line of lines){
@@ -40,7 +41,18 @@ async function listSkills(){
         send({method:'initialized'})
         send({id:2,method:'skills/list',params:{cwds:[cwd],forceReload:true}})
       }
-      if(msg.id===2)return msg.result.data[0].skills.filter(s=>s.enabled&&s.name.startsWith('star-rail:'))
+      if(msg.id===2){
+        skills=msg.result.data[0].skills.filter(s=>s.enabled&&s.name.startsWith('star-rail:'))
+        send({id:3,method:'mcpServerStatus/list',params:{limit:100}})
+      }
+      if(msg.id===3){
+        const servers=msg.result.data
+        const rail=servers.find(s=>Object.hasOwn(s.tools??{},'rail_status'))
+        if(!rail)throw Error('Missing MCP tools '+JSON.stringify(servers.map(s=>[s.name,Object.keys(s.tools??{}).slice(0,2)])))
+        for(const tool of ['rail_status','rail_plan','rail_control','rail_history'])assert.ok(rail.tools[tool],tool)
+        console.log(JSON.stringify({server:rail.name,tools:Object.keys(rail.tools)}))
+        return skills
+      }
     }
     throw Error('skills/list did not return')
   } finally {

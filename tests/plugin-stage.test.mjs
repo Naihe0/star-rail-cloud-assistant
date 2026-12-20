@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { connect,compressViewport } from '../plugins/star-rail/cloud.mjs'
+import { planJob,controlJob,statusJob } from '../plugins/star-rail/lib/jobs.mjs'
 import { mkdtemp,rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -16,14 +17,15 @@ const makeJPEG=async inverted=>{
 const [jpeg,other]=await Promise.all([makeJPEG(false),makeJPEG(true)])
 async function mock(t,options={}) {
   const home=await mkdtemp(join(tmpdir(),'rail-stage-'))
-  t.after(()=>rm(home,{recursive:true,force:true}))
   const clicks=[],state={jpeg,ax:'game'}
   const tab={getAXState:()=>state.ax,getScreenshot:()=>state.jpeg,click:point=>{clicks.push(point);if(state.fault)throw Error('lost')}}
-  const rail=await connect(tab,{home,verify:ax=>({auth:'ready',screenVerified:true,blocker:'none',width:960,height:540,
+  const jobId=options.managed?(await planJob({goal:'daily',budget:40,kinds:['relic']},home)).id:undefined
+  const rail=await connect(tab,{home,jobId,verify:ax=>({auth:'ready',screenVerified:true,blocker:'none',width:960,height:540,
     sessionId:ax==='game'?'one':'other',cycleId:'today'}),...options})
   const batch=rail.batch(plan)
   t.after(rail.close)
-  return {rail,batch,state,clicks}
+  t.after(()=>rm(home,{recursive:true,force:true}))
+  return {rail,batch,state,clicks,home,jobId}
 }
 
 test('reviewed stage uses current click geometry, enforces order and cannot repeat a ticket',async t=>{
@@ -74,4 +76,31 @@ test('lost click acknowledgement leaves the reviewed batch closed',async t=>{
   await assert.rejects(()=>batch.submit({...quote,reviewId:one.reviewId}),/lost/)
   assert.equal((await batch.review()).mode,'agent')
   assert.equal(clicks.length,1)
+})
+
+test('pause between review and click invalidates the Chrome binding after a resume',async t=>{
+  const {batch,home,jobId,clicks,rail}=await mock(t,{managed:true})
+  const first=await batch.review()
+  assert.equal((await rail.job.status()).status,'running')
+  await controlJob(jobId,'pause',home)
+  await controlJob(jobId,'resume',home)
+  await assert.rejects(()=>batch.submit({...quote,reviewId:first.reviewId}),/job-inactive/)
+  assert.equal((await statusJob(jobId,home)).pending,null)
+  assert.deepEqual(clicks,[])
+})
+
+test('managed cloud connector records a single quoted batch and verified settlement',async t=>{
+  const {batch,home,jobId,clicks,rail}=await mock(t,{managed:true})
+  assert.equal(rail.game.start,undefined)
+  const r=await batch.review()
+  assert.equal((await batch.submit({...quote,reviewId:r.reviewId})).action,'daily.startStage')
+  assert.equal((await statusJob(jobId,home)).pending.cost,40)
+  const party={...stamps,phase:'party',sameQuote:true,teamVerified:true,selectedPresetId:'roster'}
+  assert.equal((await batch.submit({...party,reviewId:(await batch.review()).reviewId})).action,'daily.enterStage')
+  await rail.job.settle({before:130,after:90,victory:true})
+  const again=rail.batch(plan)
+  const next=await again.review()
+  await assert.rejects(()=>again.submit({...quote,reviewId:next.reviewId}),/budget-or-pending/)
+  assert.equal(clicks.length,2)
+  assert.equal((await rail.job.finish()).spent,40)
 })

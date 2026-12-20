@@ -7,7 +7,7 @@
 [下载安装包](https://github.com/Naihe0/star-rail-cloud-assistant/releases)后完整解压，保留隐藏目录 `.agents`。在解压目录运行 `codex plugin marketplace add .`。也可以跳过下载，在已配置 Codex CLI 和 Git 的电脑上使用以下命令从 GitHub 安装。
 
 ```sh
-codex plugin marketplace add Naihe0/star-rail-cloud-assistant
+codex plugin marketplace add Naihe0/star-rail-cloud-assistant --ref main
 codex plugin add star-rail@star-rail-tools
 codex plugin list --marketplace star-rail-tools --json
 ```
@@ -25,11 +25,19 @@ codex plugin list --marketplace star-rail-tools --json
 
 直接说“今天只核对进度”或“领每日并刷一轮遗器，最多用 40 普通开拓力”。插件会按本次要求区分查看、领取和刷本。每日实训的已领识别支持带黑边的高分屏，五勾兼容识别只确认已领。副本操作在设置页与队伍页分别核对，点击前再次比对文字和按钮。授权不会自动延续到下一批。网络断线恢复后先核实上一批是否已完成。
 
+## 任务控制
+
+在本机新对话里可以说“查询上一次用了多少体力”“暂停这台电脑上的日常”或“核对后接着做”。插件的本机 MCP 服务通过标准输入输出提供 rail_status、rail_history、rail_plan 和 rail_control。运行记录只保留最近 50 个任务。任务编号仅用于本机记录，Windows 和 Mac 不会互相同步。同一账号请逐台运行。
+
+暂停会拦住该任务后续的插件输入，已发送到游戏的操作仍可能完成。恢复操作只会重新排队，需由当前对话核对同一账号与游戏周期再绑定。终止后不能恢复。尚未确认的副本消耗会单独列出。关掉对话不会手动替你退出正在计时的云游戏。
+
+若对话里没有发现 MCP 工具，重开本地对话核对 Node.js 是否在 PATH 中。也能使用插件目录下的 `node cli.mjs status` 与 `node cli.mjs history` 检查同一份记录。
+
 ## 设置和更新
 
 本机选项、运行历史与版本缓存分开。根目录下 `node cli.mjs where` 显示数据路径。初始化不覆盖已有配置。需要重定向时在本机所有相关进程中配置相同的绝对路径 STAR_RAIL_ASSISTANT_HOME。不同设备分别设置，不要同步 Cookie、二维码、授权或个人截图。
 
-Git 市场更新用 `codex plugin marketplace upgrade star-rail-tools`，随后确认已安装的版本。若本机仍显示旧版，先结束本插件的任务，再用下面的命令移除插件并重新安装，保留市场。若原来固定了 Git 标签，切换版本还需更换市场来源。卸载不删除独立的个人数据。
+Git 市场更新用 `codex plugin marketplace upgrade star-rail-tools`，随后确认已安装的版本。若本机仍显示旧版，先结束本插件的任务，执行 `codex plugin add star-rail@star-rail-tools` 再打开新对话。若原来固定了 Git 标签，切换版本还需更换市场来源。下面的卸载命令不删除独立的个人数据。
 
 ```sh
 codex plugin remove star-rail@star-rail-tools
