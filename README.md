@@ -1,32 +1,39 @@
 # 星轨助手 · Star Rail Cloud Assistant
 
-让 Codex 在《云·星穹铁道》里核对每日实训、领取奖励、刷遗器和位面饰品，也能协助挑战差分宇宙和货币战争。支持 Windows 和 macOS，Windows 还可使用本地游戏分身。
+用 Codex 检查《崩坏：星穹铁道》的每日进度、领取免费奖励，按预算刷遗器或位面饰品。Windows 和 macOS 可用 Chrome 云游戏，Windows x64 还支持本地游戏分身。
+
+**[v0.9.5 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.5)** · [安装与升级](docs/plugin.md#安装) · [插件 ZIP](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.5/star-rail-codex-v0.9.5.zip) · [SHA-256](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.5/SHA256SUMS.txt) · [从源码运行](#从源码运行)
 
 ## 一句话安装
 
-**点击下方代码框右上角的复制按钮，粘贴到本机 Codex 对话里发送。** 无需手动下载或克隆仓库。
+**复制下面这句话，发给本机 Codex。** 首次安装和从旧版升级都可以用。
 
 ```text
-请按 https://github.com/Naihe0/star-rail-cloud-assistant/blob/main/docs/plugin.md 安装并初始化星轨助手插件，报告版本和模型状态。
+请按 https://github.com/Naihe0/star-rail-cloud-assistant/blob/main/docs/plugin.md 安装或升级星轨助手到最新正式版，保留已有设置，完成初始化并报告插件版本和模型状态。
 ```
 
-Codex 会检查本机环境，安装插件并配置适用的视觉模型，最后列出插件版本和每个模型的状态。首次安装需要联网，可能会下载 Python、PyTorch 和模型文件。安装期间不会启动游戏、登录账号或创建定时任务。
+需要支持插件的 Codex CLI、Git 和 Node.js 24 或更新版本。Codex 会检查环境，按平台准备适用的视觉模型。首次配置可能下载 Python、PyTorch 和模型文件。安装期间不会启动游戏、登录账号、安装 Windows 服务或创建定时任务。
 
-**装好后**，在新对话中用 `@` 选择 **星轨助手**，说「打开星轨助手面板」。想试试云游戏时，在 Chrome 登录并打开游戏，授权 Codex 操作该标签页，再说「检查今天的每日实训和开拓力，先不领取」。
+## 第一次使用
 
-[安装要求与故障排查](docs/plugin.md#安装) · [下载 ZIP](https://github.com/Naihe0/star-rail-cloud-assistant/releases/latest) · [模型说明](docs/models.md) · [从源码运行](#从源码运行)
+装好后，打开新对话，用 `@` 选择 **星轨助手**，发送「打开星轨助手面板」。也可以直接发任务。
 
-## 选择使用方式
+| 想做什么 | 可以这样说 |
+| --- | --- |
+| 检查云游戏连接 | 我已在 Chrome 登录并打开云星穹铁道。只核对每日实训和开拓力，先不领取。 |
+| 做每日和刷本 | 做每日实训并领取免费奖励，最多用 80 点普通开拓力刷遗器，不动备用开拓力。 |
+| 查看限时活动 | 按剩余时间和已有进度列出可拿的星琼，先不进入关卡。 |
+| 检查 Windows 分身 | 检查本机分身、应用自启保护和启动服务是否可用，先不要启动游戏或修改设置。 |
 
-| 使用方式 | 适合的任务 | 准备工作 |
-| --- | --- | --- |
-| [浏览器云游戏](docs/plugin.md#第一次使用) | 每日、开拓力、宇宙、活动 | 在 Chrome 登录游戏，并允许 Codex 操作该标签页 |
-| [Windows 本地分身](docs/plugin.md#本地分身和实验室) | 简中每日、刷本、冒险和同行任务 | 安装游戏，核对账号保护，启动时由用户确认 Windows 提权 |
-| [本地连续寻路](native/TRAVEL.md) | 追踪蓝色或紫色任务标记、靠近交互点 | 在 Windows 分身中使用，默认按规则寻路，可选装 Lumine 2 |
+云游戏需要授权 Codex 操作指定的 Chrome 标签页。本地分身需要已安装的简中游戏和可用的 Windows 子会话。两种方式一次只用一种。主线任务需要明确委托。插件不会充值、抽卡或用星琼补充开拓力。
 
-同一 Windows 账号的分身会共享配置，登录时可能启动其他应用。新建前请先检查[主账号保护](native/README.md#保护日常使用的-windows-账号)。插件的「工具 → 应用自启保护」可以在登录期间[临时暂停当前用户的自启应用](native/README.md#当前用户应用自启保护)，启动队列结束后恢复。全机组件、计划任务和原本关闭的项默认保持原状。
+## v0.9.5 的 Windows 分身
 
-<a id="第一次使用"></a>
+- **[主桌面实时预览](docs/plugin.md#主桌面实时预览)** 在「工具 → Windows 本地分身」启用自动预览。新建或重连分身时打开只读窗口，分辨率为 1280×720，目标每秒 30 帧。关窗不影响游戏，注销分身后窗口自动关闭。
+- **[可选启动服务](docs/plugin.md#可选的分身启动服务)** 先点「检查安装条件」。符合条件的电脑由用户确认安装后，可在新建分身并启动已核验游戏时免去逐次管理员确认。预览和云游戏都可以独立使用。
+- **[应用自启保护](docs/plugin.md#本地分身和实验室)** 每次登录前重新扫描，临时暂停当前用户已启用的自启应用，再逐项恢复。分身和主桌面共用 Windows 用户配置，其他系统组件仍可能启动。
+
+[面板与任务](docs/plugin.md#统一面板) · [模型与训练](docs/models.md) · [本地连续寻路](native/TRAVEL.md) · [常见问题](docs/plugin.md#常见问题)
 
 ## 从源码运行
 

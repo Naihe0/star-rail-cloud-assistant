@@ -85,7 +85,8 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     guard.slice(guard.indexOf('function Get-RailProfileDecision'),guard.indexOf('function Get-RailStartupOutcome'))
   await writeFile(join(folder,'profile-guard.ps1'),"function Get-RailProfileGuardPath { Join-Path $env:LOCALAPPDATA 'sample-guard' }\n"+copy)
   await writeFile(join(folder,'build.ps1'),"return $PSScriptRoot\n")
-  await writeFile(join(folder,'preflight.ps1'),code+'  return $argument\n}\n')
+  await writeFile(join(folder,'service.ps1'),"if ($args[0] -ne 'Check') {throw 'unexpected maintenance'};return $env:FIXTURE_SERVICE\n")
+  await writeFile(join(folder,'preflight.ps1'),code+"  if ($serviceBin) { return 'service '+$argument };return $argument\n}\n")
   const ps=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
   const fixture=join(dir,'test.ps1')
   await writeFile(fixture,[
@@ -110,6 +111,11 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     "$env:FIXTURE_UNKNOWN='0'",
     "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial') {throw 'unexpected route'}",
     "function Invoke-PreparedPreflight { & $ctl Connect -AllUserStartup -StartupTrial -PrepareGame -Hold }",
+    "$env:FIXTURE_SERVICE='absent'",
+    "Assert-TestDenial { & $ctl Connect -AllUserStartup -StartupTrial -UseService } 'UseService requires'",
+    "Assert-TestDenial { & $ctl CloseCiscoNotice } 'explicit approval'",
+    "Assert-TestDenial { & $ctl Activate -ConfirmChildNotice } 'explicit approval'",
+    "Assert-TestDenial { & $ctl Connect -AllUserStartup -StartupTrial -PrepareGame -UseService -Hold } 'No fallback'",
     "Assert-TestDenial { Invoke-PreparedPreflight } 'requires vendor protection'",
     "Assert-TestDenial { & $ctl Status -PrepareGame } 'requires a protected'",
     "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"pauseVendorTasks\":true}')",
@@ -134,6 +140,12 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     "Assert-TestDenial { Invoke-PreparedPreflight } 'fresh launcher'",
     "$env:FIXTURE_ACTIVE='0'",
     "if ((Invoke-PreparedPreflight) -cne 'connect-all-user startup-trial vendor-game') {throw 'incorrect prepared route'}",
+    "$env:FIXTURE_SERVICE='changed'",
+    "Assert-TestDenial { Invoke-PreparedPreflight } 'No fallback'",
+    "$env:FIXTURE_SERVICE='ready'",
+    "if ((Invoke-PreparedPreflight) -cne 'service connect-all-user startup-trial vendor-game') {throw 'missing service route'}",
+    "if ((& $ctl Connect -AllUserStartup -StartupTrial -PrepareGame -UseService -Hold) -cne 'service connect-all-user startup-trial vendor-game') {throw 'missing bound service route'}",
+    "$env:FIXTURE_SERVICE='absent'",
     "if ((Invoke-TestPreflight) -cne 'connect-all-user startup-trial vendor-batch') {throw 'changed preference'}",
     "[IO.File]::WriteAllText($prefs,'{\"pauseAllUserStartup\":true,\"reuseVendorGuard\":true}')",
     "Assert-TestDenial { Invoke-TestPreflight } 'Batch reuse requires'",

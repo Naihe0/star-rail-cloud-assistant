@@ -58,7 +58,11 @@ internal static partial class Worker {
         public IntPtr signature;
     }
     static string ApprovedFile() {
+#if RAIL_SERVICE
+        string path=RailInstall.Game;
+#else
         string path=File.ReadAllText(Path.Combine(Dir,"game-path.txt")).Trim();
+#endif
         if (path.Length<4 || path[1]!=':' || path[2]!='\\' || !Path.GetFileName(path).Equals(
                 "StarRail.exe",StringComparison.OrdinalIgnoreCase) || !File.Exists(path) ||
                 new DriveInfo(Path.GetPathRoot(path)).DriveType!=DriveType.Fixed)
@@ -92,7 +96,7 @@ internal static partial class Worker {
     [DllImport("user32.dll")] static extern bool EnumWindows(WindowVisitor visit,IntPtr state);
     // One explicit activation request. Never click through a dialog or use
     // keyboard input to change focus. The main worker still verifies each frame.
-    static void ActivateGame(bool inspect) {
+    static void ActivateGame(bool inspect,bool notice=false) {
         Guard();
         var link=Json.Deserialize<System.Collections.Generic.Dictionary<string,object>>(
             File.ReadAllText(Path.Combine(Dir,"pipe.json")));
@@ -184,6 +188,35 @@ internal static partial class Worker {
             Isolation.GetWindowThreadProcessId(fg,out other);
             GetClassNameW(fg,name,128);
             Note("activation check: same-game="+(other==pid));
+            if(notice) {
+                // A separate, explicitly requested window close. This path
+                // never sends input, ends processes or touches services.
+                Rectangle client;
+                if(other<=0 || other==pid || !IsWindowEnabled(hwnd) || name.ToString()!="#32770" ||
+                    GetWindow(hwnd,4)!=IntPtr.Zero || GetWindow(fg,4)!=IntPtr.Zero ||
+                    IsElevated() || Process.GetProcessesByName("StarRail").Length!=1 ||
+                    !GetClientRect(fg,out client) || client.Width!=415 || client.Height!=140)
+                    throw new InvalidOperationException("unexpected-reminder");
+                using(var owner=Process.GetProcessById(other)) {
+                    string expected=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                        @"Cisco\Cisco Secure Client\UI\csc_ui.exe");
+                    if(owner.SessionId!=child || owner.MainWindowHandle!=fg || owner.ProcessName!="csc_ui" ||
+                       !String.Equals(owner.MainModule.FileName,expected,StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("unrecognized-notification");
+                    using(var cert=new X509Certificate2(X509Certificate.CreateFromSignedFile(expected)))
+                        if(cert.GetNameInfo(X509NameType.SimpleName,false)!="Cisco Systems, Inc.")
+                            throw new InvalidOperationException("unknown-notification-publisher");
+                    Guard();
+                    owner.Refresh();
+                    if(!RegularDesktop() || Isolation.GetForegroundWindow()!=fg || owner.HasExited ||
+                        owner.SessionId!=child || owner.MainWindowHandle!=fg || !owner.CloseMainWindow())
+                        throw new InvalidOperationException("notification-changed");
+                    Thread.Sleep(400);
+                    if(IsWindowVisible(fg))throw new InvalidOperationException("notice-still-open");
+                    Note("isolated-notice-closed session="+child);
+                }
+                return;
+            }
             if(other==pid || name.ToString()=="#32770" || !IsWindowEnabled(hwnd))
                 throw new InvalidOperationException("dialog-needs-review");
             Guard();
@@ -486,6 +519,10 @@ internal static partial class Worker {
                 Guard();
                 if (trial) CheckMeasuredSession(true,prepared);
                 else ProfileGuard.RequireUnprotected();
+#if RAIL_SERVICE
+                GameTrust.Verify(true);
+                Guard();
+#endif
                 game=Process.Start(new ProcessStartInfo(gamePath) {
                     UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(gamePath)
                 });

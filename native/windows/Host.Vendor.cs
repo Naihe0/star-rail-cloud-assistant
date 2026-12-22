@@ -64,6 +64,10 @@ internal sealed class VendorSession {
         return true;
     }
     static int Launch(bool batch,bool prepareGame) {
+#if RAIL_SERVICE
+        VendorTask.Require(prepareGame && !batch);
+        return DesktopRelay.Request();
+#else
         string exe=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,prepareGame ? "RailWorker.exe":"RailVendorGuard.exe");
         var caller=Process.GetCurrentProcess();
         string args=prepareGame ? "prepare-game "+caller.Id+" "+caller.StartTime.ToFileTimeUtc() :
@@ -73,6 +77,7 @@ internal sealed class VendorSession {
             WorkingDirectory=Environment.SystemDirectory
         };
         using(var process=Process.Start(info))return process.Id;
+#endif
     }
     internal void Begin(bool batch,bool prepareGame=false) {
         VendorTask.Require(!Pending);
@@ -87,11 +92,19 @@ internal sealed class VendorSession {
         if(prepareGame && (batch || reuse))throw new InvalidOperationException("cannot-combine-reusable-guard");
         if(reuse && !batch)throw new InvalidOperationException("close-previous-vendor-guard");
         if(!reuse) {
+#if RAIL_SERVICE
+            note("desktop-service requested mode=game");
+#else
             note("vendor-guard consent-requested mode="+(prepareGame?"game":batch?"batch":"once"));
+#endif
             pid=Launch(batch,prepareGame);
             if(prepareGame)preparedPid=pid;
         }
+#if RAIL_SERVICE
+        pipe=Open(pid,45000,prepareGame);
+#else
         pipe=Open(pid,reuse ? 3500:15000,prepareGame);
+#endif
         string snapshot=VendorTask.Snapshot(before);
         VendorTask.Require(snapshot==VendorTask.Snapshot(Inspect()));
         using(var f=new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {

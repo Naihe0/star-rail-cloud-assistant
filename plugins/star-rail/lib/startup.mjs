@@ -35,7 +35,9 @@ export const previewCommand=[
   "$v=$null;try{$v=& $ctl PreviewStartup -AllUserStartup}catch{$v=$null}",
   "$t=$null;try{$t=& $ctl PreviewVendorStartup}catch{$t=$null}",
   "$saved=Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'StarRailNative/active/game-path.txt') -PathType Leaf",
-  "[pscustomobject]@{protected=[bool]$p.ProfileProtected;bound=[bool]$s.Connected;hostBusy=$hostBusy;worker=[bool]$s.WorkerCount;game=[bool]($p.GamePresent -or $s.GamePresent);gamePathSaved=$saved;userPending=[bool]$p.UserStartupPending;steamPending=[bool]$p.SteamStartupPending;markers=[bool]$p.SessionMarkersPending;inventory=$v;vendor=$t;vendorPending=[bool]$p.VendorStartupPending;vendorRunning=[bool]$p.VendorGuardRunning} | ConvertTo-Json -Compress -Depth 3"
+  "$service=& (Join-Path (Split-Path $ctl) 'service.ps1') Check",
+  "$live=$null;try{$live=& (Join-Path (Split-Path $ctl) 'preview.ps1') Status}catch{$live=$null}",
+  "[pscustomobject]@{protected=[bool]$p.ProfileProtected;bound=[bool]$s.Connected;hostBusy=$hostBusy;worker=[bool]$s.WorkerCount;game=[bool]($p.GamePresent -or $s.GamePresent);gamePathSaved=$saved;service=$service;livePreview=$live;userPending=[bool]$p.UserStartupPending;steamPending=[bool]$p.SteamStartupPending;markers=[bool]$p.SessionMarkersPending;inventory=$v;vendor=$t;vendorPending=[bool]$p.VendorStartupPending;vendorRunning=[bool]$p.VendorGuardRunning} | ConvertTo-Json -Compress -Depth 3"
 ].join(';')
 
 export function startupReport(status,enabled,mode='off'){
@@ -53,6 +55,11 @@ export function startupReport(status,enabled,mode='off'){
     values.reduce((n,k)=>n+t[k],0)===2
   const vendor={mode,pending:vendorPending,running:vendorRunning,available:known&&!t.Unknown,
     ...(known?{wouldPause:t.WouldPause,disabled:t.Disabled,missing:t.Missing,unknown:t.Unknown}:{})}
+  // Preview failure is local to the viewer. Never use it to authorize a launch.
+  const live=status.livePreview
+  const livePreview=live?.ReadOnly===true&&live.Width===1280&&live.Height===720&&live.TargetFps===30&&
+    typeof live.Enabled==='boolean'&&typeof live.Running==='boolean'?
+    {enabled:live.Enabled,running:live.Running,width:1280,height:720,targetFps:30,readOnly:true}:null
   const pending=vendorPending||userPending||steamPending||(!bound&&markers)
   const busy=bound||hostBusy||worker||game
   const issue=pending?'pending':busy?'busy':!guard?'unprotected':!enabled?'not-selected':
@@ -60,11 +67,16 @@ export function startupReport(status,enabled,mode='off'){
     mode!=='off'&&!vendor.available?'vendor-unavailable':null
   // This recommendation applies only when a new desktop AND game were requested.
   // A desktop-only request keeps its separate once/batch choice.
-  const gameLaunch=issue?'blocked':mode==='off'||vendor.wouldPause===0?'standard':
+  const service='service' in status?status.service:'absent'
+  const gameLaunch=issue?'blocked':service!=='absent'?
+    (service==='ready'&&mode!=='off'&&vendor.wouldPause>0&&!vendor.running&&status.gamePathSaved===true?'service':'blocked'):
+    mode==='off'||vendor.wouldPause===0?'standard':
     vendor.running?(mode==='batch'?'reuse-guard':'blocked'):
     status.gamePathSaved===true?'combined':'needs-path'
   return {protected:guard,pending,bound,worker,game,
     startup:{enabled,busy,userPending,steamPending,markers,issue,gameLaunch,readOnly:true,
+      ...('livePreview' in status?{livePreview}:{}),
+      ...('service' in status?{service:['absent','ready','incomplete','incompatible','changed','other-user','selection-changed'].includes(service)?service:'unavailable'}:{}),
       ...('vendor' in status||vendorPending||vendorRunning||mode!=='off'?{vendor}:{}),
       ...(valid?{run:v.Run,folder:v.StartupFolder,packages:v.StartupTask,disabled:v.Disabled,
         managed:v.Managed,unknown:v.Unknown,wouldPause:v.WouldPause}:{})}}

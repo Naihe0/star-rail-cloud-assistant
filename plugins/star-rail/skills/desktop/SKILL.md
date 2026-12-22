@@ -11,12 +11,18 @@ description: 用星轨助手检查 Windows 本地游戏分身、构建组件、�
 
 如果用户另选华硕降噪与技嘉内存两项保护，按本机选择使用 vendor-once 或 vendor-batch。先读 startup.vendor，再执行 PreviewVendorStartup。短时复用限同一用户、本次 Windows 会话、30 分钟内最多 3 次新建。结束当前复用用 vendor-stop，取消后续保护用 vendor-off。具体操作和异常恢复见[自启保护](../../references/startup.md)。禁止自动点击系统提权提示。
 
+### 主桌面实时预览
+
+检查 `startup.livePreview`。设备已启用时，新建与重连自动打开本机 720p、目标每秒 30 帧的只读窗口。无需额外开窗或轮询图像。按用户选择用 `rail_desktop` 的 `preview-on` 或 `preview-off` 更改以后启动时的行为。用户手动关闭窗口后保留游戏，只有用户要求重新打开时才对已核实的分身用 `preview-open`。窗口显示整个分身桌面，分身注销后自动关闭。操作游戏仍用当次工作流复核图。
+
 ### 运行
 
-明确委托新建分身并启动游戏时，先取本次 check 的 `startup.gameLaunch`。默认按[合并确认流程](../../references/startup.md)执行。`combined` 时 Connect 和 Play 都加 `-PrepareGame`，核对恢复后才发 Play。该模式内置普通权限自测，失败或过期时停止，不降级重试。`reuse-guard` 使用已确认的批量助手，`standard` 走常规流程，`needs-path` 先核对游戏路径，`blocked` 不新建。只开分身、接回游戏或更换控制器时不使用该参数。
+明确委托新建分身并启动游戏时，先取本次 check 的 `startup.gameLaunch`。按[分身启动流程](../../references/startup.md)执行。`service` 时 Connect 和 Play 都加 `-PrepareGame -UseService`。`combined` 时两步都加 `-PrepareGame`，由用户确认本轮 Windows 提示。两种方式都在核对恢复后才发 Play，内置普通权限自测，失败或过期时停止，不降级重试。`reuse-guard` 使用已确认的批量助手，`standard` 走常规流程，`needs-path` 先核对游戏路径，`blocked` 不新建。只开分身、接回游戏或更换控制器时不使用这两个参数。
+
+用户要求安装、核验或卸载启动服务时，使用组件目录 `native/windows/service.ps1`，先读 `native/README.md` 的“可选的 Windows 分身启动服务”。`Preflight` 和 `Verify` 只检查。只有明确选择保护原游戏目录时才用 `Install -ProtectOriginal`。启动服务只接受本机固定的游戏安装，不提供任意命令入口。Windows 的安装和卸载提示由用户操作。工具的 `desktop install` 专用于 Lumine 2。
 
 1. 先调用 rail_desktop 的 check，核对 Privacy、Status 与待恢复记录。必须遵守本机主账号保护。已有会话先核实是否本项目创建、游戏和隔离身份，需要时按说明 ResumeWorker。未确认当前委托与本机授权时不新建分身、不变更用户启动项、不发送系统键鼠。明确授权新建时遵循原生说明的预览、临时暂停、恢复、回读、自测和游戏启动顺序。不要自动确认系统弹窗。
 2. 构建程序用 rail_desktop 的 build。开启 Lumine 2 之前用 verify 校验，用户选择启用或关闭时用 on 或 off。使用 install 需用户明确选择下载约 19.3 GB 模型和上游依赖。只在 Windows 本地开启，校验失败时不要操作游戏。用户选择规则寻路可关闭接管。等待耗时操作用 rail_overview 的 operation。可用 `node cli.mjs desktop check` 等同步命令。
 3. 获授权后只在隔离自测通过的分身用 native/preview.mjs 获取压缩预览和一次性 reviewId。用 native/run-reviewed.mjs 的 claims、stage、resume 入口接续已核实的免费与普通开拓力任务。一次只绑定一个当前控件，报价和到账分开。停止条件见[登录与资源限制](../../references/cloud.md)。
-4. 本地蓝标或紫标使用 native/travel-agent.mjs 的 openTravelAgent，按 TRAVEL.md 核对账号、周期、目标和授权。Lumine 2 开启时核对 policy 为 structured，实际调用省略 controller、policy 和 inputMode。只在起点与交接看图，单次等待完整段，不轮询或转发原始键鼠。请求实时预览时传 watch:true。互动单独复核，免费剧情用 createTaskSteps 和 watchDialogue，最后 await routeAgent.close()。
+4. 本地蓝标或紫标使用 native/travel-agent.mjs 的 openTravelAgent，按 TRAVEL.md 核对账号、周期、目标和授权。Lumine 2 开启时核对 policy 为 structured，实际调用省略 controller、policy 和 inputMode。只在起点与交接看图，单次等待完整段，不轮询或转发原始键鼠。只在自动预览关闭且用户需要临时观看寻路时传 watch:true。互动单独复核，免费剧情用 createTaskSteps 和 watchDialogue，最后 await routeAgent.close()。
 5. 焦点、窗口、回执或桌面异常时立即停止输入。安全收尾只处理本次新建且未交还用户的分身，确认 End 返回 end-verified，再检查 Privacy 的全部待恢复状态，包括 VendorStartupPending。禁止重放自启动或手工删除会话标记。

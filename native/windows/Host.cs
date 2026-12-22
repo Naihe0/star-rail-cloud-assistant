@@ -58,6 +58,9 @@ sealed class Host : Form {
     string selectedApps;
     bool trial;
     string trialFile;
+#if RAIL_SERVICE
+    readonly DesktopRelay relay=new DesktopRelay();
+#endif
     bool StartupPaused { get { return account.Active || steam.Active || apps.Active || vendors.Active; } }
     void RestoreStartup() {
         try {
@@ -212,6 +215,9 @@ sealed class Host : Form {
         nextMarkerCheck=life.ElapsedMilliseconds+1000;
     }
     void TickHost() {
+#if RAIL_SERVICE
+        relay.Sync(Dir,trialFile,child);
+#endif
         string commandFile=Path.Combine(Dir,"host.command");
         if(published && File.Exists(commandFile)) {
             string op=File.ReadAllText(commandFile).Trim();
@@ -345,6 +351,9 @@ sealed class Host : Form {
     }
     void Cleanup() {
         timer.Dispose();
+#if RAIL_SERVICE
+        relay.Sync(Dir,trialFile,child);
+#endif
         if (trialFile!=null && File.Exists(trialFile)) File.Delete(trialFile);
         // Restoring while a pending logon can still launch startup entries
         // reintroduces the Steam race. On failure terminate only our new
@@ -396,6 +405,13 @@ sealed class Host : Form {
     }
     [STAThread]
     public static int Main(string[] args) {
+#if RAIL_SERVICE
+        if(args.Length!=3 || args[0]!="connect-all-user" || args[1]!="startup-trial" || args[2]!="vendor-game")return 2;
+        try {
+            RailInstall.RequireParticipant(RailInstall.Host,false);
+            if(File.Exists(Path.Combine(Dir,"pipe.json")))throw new InvalidOperationException("old-game-endpoint");
+        } catch(Exception error) {Report(error);return 1;}
+#endif
         if (args.Length==0) return 2;
         string vendor=null;
         if(args.Length==3 && args[0]=="connect-all-user" && args[1]=="startup-trial" &&

@@ -55,7 +55,11 @@ internal static partial class Worker {
             throw new InvalidOperationException("another-launch-active");
         // Pin the installed selection and the signed executable until the
         // child has started it. No path or launch arguments come from IPC.
+#if RAIL_SERVICE
+        string selection=RailInstall.Receipt;
+#else
         string selection=Path.Combine(Dir,"game-path.txt");
+#endif
         using(var selected=new FileStream(selection,FileMode.Open,FileAccess.Read,FileShare.Read))
         using(var image=new FileStream(ApprovedFile(),FileMode.Open,FileAccess.Read,FileShare.Read))
         using(var host=VendorGuard.Listen(VendorLink.GameName(caller))) {

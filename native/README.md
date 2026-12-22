@@ -74,6 +74,42 @@ $rail = '.\native\windows\control.ps1'
 
 断电或强制结束助手可能留下 `vendor-startup.pending`。先查 `Privacy` 和 `Status`。停止新登录，确认分身与助手均已结束。在 Windows 任务计划程序中对照该记录的两项顺序（技嘉、华硕）及原来的 on、off、missing 状态，仅在身份可核实且确属本次暂停时恢复原开关。然后运行 `& $rail ConfirmVendorStartup`。它只比对原始定义一致性，完全相符才清除本次记录。状态不符时保留记录核查，不要直接删文件或一律启用。
 
+### 可选的 Windows 分身启动服务
+
+v0.9.5 支持当前 Windows 管理员账户、受保护的同账号分身、当前用户自启保护、已选择厂商保护且至少一项须暂停的组合。游戏路径限定在 `%ProgramFiles%\miHoYo Launcher\games\Star Rail Game\StarRail.exe`。只开分身、单独启动游戏、接回控制器和更改系统组件仍使用各自的授权流程。
+
+在插件的 `node cli.mjs suite` 返回目录中运行以下检查。检查会在当前用户的本地缓存编译检查程序，不修改系统服务、计划任务或游戏目录。
+
+```powershell
+& .\native\windows\service.ps1 Check
+& .\native\windows\service.ps1 Preflight
+```
+
+只有用户委托安装时才运行 `& .\native\windows\service.ps1 Install`。如果检查显示 `FolderProtectionRequired=True`，先说明会收紧星铁目录权限，限制启动器和 games 两个上级目录自身的替换权限，保留其他游戏的继承规则。星铁更新可能需要管理员确认。用户选择此方案后执行 `& .\native\windows\service.ps1 Install -ProtectOriginal`。安装器备份原权限，核验游戏组件签名、文件链接和程序摘要。如有属于当前用户的 steam_appid.txt，安装期间交由管理员组持有，卸载时恢复。其他布局、外部链接和无法识别的授权状态会阻止安装。
+
+Windows 要求用户确认安装。安装器将固定程序放入 Program Files，注册手动启动的 `StarRailDesktop` 服务及没有触发器的 `StarRailDesktop-ApprovedLaunch` 操作。服务使用 LocalService，Windows 只向指定本地账户开放请求入口。该操作由管理员和系统维护，服务专属 SID 具有读取和执行权限，使用已登录的安装者身份，无密码、无定时触发器。安装末尾执行空载验证。每次请求只允许固定程序、当前控制台、同一账户和已通过隔离自测的新分身。服务不接收脚本、路径或其他命令。插件不修改 Windows 提权策略。
+
+运行 `& .\native\windows\service.ps1 Verify` 复核。插件返回 `startup.gameLaunch=service` 时，按下一节逐步核对，在 **Connect 和 Play 两步都加上 `-UseService`**。检查失败或超时即停止。游戏程序发生更新后需要重新核验并按需重装服务，不能换用其他路径或跳过验证。服务没有长驻游戏进程，启动请求结束后回到停止状态。
+
+用户委托卸载时，先结束本次游戏和分身，检查所有待恢复项，再执行 `& .\native\windows\service.ps1 Remove` 并由用户确认。若权限自安装后又发生变化，会保留记录并提示核实，避免覆盖后续更改。用 `Check` 核对结果为 `absent`。移除 Codex 插件本身不会卸载 Windows 服务。
+
+### 主桌面实时预览
+
+在插件的“工具 → Windows 本地分身”中选 **启用自动预览**。此设备以后每次用 `Connect` 新建或 `Reconnect` 重连分身时，主桌面会自动打开只读窗口。窗口先显示连接状态，核实分身身份并等到桌面就绪后开始显示画面。预览覆盖整个分身桌面，包括游戏外的提示框。不会把主桌面的键鼠传进去。手动关闭窗口会结束这次预览，分身和游戏继续运行。下次启动仍会显示。分身注销时预览自行退出。
+
+| 目的 | 安装版命令 | 源码版 PowerShell 入口 |
+| --- | --- | --- |
+| 查看偏好与窗口状态 | `node cli.mjs desktop check`，读 `result.startup.livePreview` | `& .\native\windows\preview.ps1 Status` |
+| 以后自动开窗 | `node cli.mjs desktop preview-on` | `& .\native\windows\preview.ps1 Enable` |
+| 为已连接的分身重新开窗 | `node cli.mjs desktop preview-open` | `& .\native\windows\preview.ps1 Attach` |
+| 关闭预览及以后自动开窗 | `node cli.mjs desktop preview-off` | `& .\native\windows\preview.ps1 Disable` |
+
+偏好只保存在当前 Windows 用户的本机目录，初次使用默认关闭。预览不依赖游戏工作进程或启动服务。查看端和采集端都用普通权限，按控制台、宿主进程、子会话及登录时间核验。采集端通过一次性的普通权限任务进入分身，分派后立即删除该任务。1920×1080 的分身桌面按 1280×720、目标每秒 30 帧缩放，经本机单向管道传送。实际帧率随负载变化，标题栏显示接收速率。没有音频、录屏或网络监听。安全桌面、会话异常或身份变更时停止展示。预览状态不作为游戏输入凭证，工作流仍需复核当次压缩图。
+
+### 分身内的外部提醒
+
+若 `Inspect` 发现分身内的 Cisco Secure Client 独立提示占用焦点，停止游戏输入。只有用户明确允许关闭分身内该提示时，才可用 `& .\native\windows\control.ps1 CloseCiscoNotice -ConfirmChildNotice`。这个入口只核对已绑定的游戏、签名、进程、子会话及已实测的独立提示框，向该提示发送一次正常关闭请求，不发送按键和鼠标输入，不结束进程或修改服务。其他弹窗或尺寸不匹配时停止。关闭后再次 `Inspect` 并核对真实游戏画面。注销分身后如实记录主桌面应用状态。
+
 ### 新建分身并启动游戏
 
 已启用上述保护、至少一个指定任务须暂停、已保存有效的本机游戏路径、没有正在复用的助手，且用户已委托本次游戏启动时，优先合并为一次 [Windows 确认](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works)。先核对 `Privacy`、`Status`、两项预览、主桌面应用和默认音源。以下命令分两个终端运行。

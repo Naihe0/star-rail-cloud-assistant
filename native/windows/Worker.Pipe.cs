@@ -54,6 +54,10 @@ internal static partial class Worker {
         var active=Stopwatch.StartNew();
         bool replay=replayHandle!=IntPtr.Zero;
         string location=Path.Combine(Dir,replay?"replay.json":"pipe.json");
+#if RAIL_SERVICE
+        if(replay || !IsElevated())throw new InvalidOperationException("service-game-only");
+        location=Path.Combine(RailInstall.State,"pipe.json");
+#endif
         bool done=false;
         using(var watchdog=new System.Threading.Timer(state=>forward.Watch(),null,12,12))
         using(var server=new NamedPipeServerStream(id,PipeDirection.InOut,1,PipeTransmissionMode.Byte,

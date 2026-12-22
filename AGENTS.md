@@ -50,9 +50,13 @@ Windows 设备如果另选[华硕降噪与技嘉内存保护](native/README.md#�
 
 委托包括[新建分身并启动游戏](native/README.md#新建分身并启动游戏)时，默认合并 Windows 确认。使用安装版时先按本次 check 的 `startup.gameLaunch` 选择入口。返回 `combined` 时执行 `Connect -AllUserStartup -StartupTrial -PrepareGame -Hold`，核实恢复和 `PreparedGame=True` 后，在恢复后 120 秒内执行 `Play -StartupTrial -PrepareGame`。Play 内置普通权限隔离自测，通过才启动游戏。超时或失败时禁止去掉参数重试。返回 `reuse-guard` 时核实已确认的助手并复用，`standard` 时走常规入口，`blocked` 或 `needs-path` 时先核实原因。只开分身不加该参数。
 
+如本机已选用 [Windows 分身启动服务](native/README.md#可选的-windows-分身启动服务)，安装版 check 返回 `startup.gameLaunch=service` 且 `startup.service=ready` 时，先执行 `Connect -AllUserStartup -StartupTrial -PrepareGame -UseService -Hold`。按上节核对恢复和有效期，执行 `Play -StartupTrial -PrepareGame -UseService`。任一步失败停止，不撤掉服务参数重试。安装、卸载与调整原目录权限须依用户选择，普通游戏委托不安装服务。
+
 保留主账号保护，不改系统提权策略，不自动确认 Windows 提示，不结束用户应用，不切换至主桌面输入。已有安全会话可跨任务复用，避免反复退出启动。同一游戏发生网络断线时，可以按用户的重连偏好复用已有登录，核对账号、周期和任务最新进度后接续。要求凭据、验证码、登录失效或异地登录时立即停止。出现启动项恢复异常时先核对并收尾。未启用主账号保护时，按[自启项预览](native/README.md#预览和临时暂停其他自启项)和用户选择处理。
 
 分身收尾按[注销后核对自启动](native/README.md#注销后核对自启动)执行。确认 `End` 返回本次 `end-verified`，再查 `Privacy` 全部待恢复状态。分身存续时保留 `SessionMarkersPending`。已注销但仍有记录时用 `RestoreSessionMarkers` 核对，禁止直接清理会话目录或重放主桌面启动命令。主桌面下次登录后从 `ConsoleStartup` 判断是否枚举了常规启动项。
+
+启用[主桌面实时预览](native/README.md#主桌面实时预览)后，`Connect` 和 `Reconnect` 自动开窗。先读 `startup.livePreview`，不要再开第二个寻路预览。手动关窗时保留分身和游戏，用户需要重开时使用安装版 `desktop preview-open`。修改设备偏好用 `desktop preview-on` 或 `desktop preview-off`。预览与输入授权分开。
 
 ## 记录与复用
 

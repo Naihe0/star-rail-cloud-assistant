@@ -8,7 +8,7 @@ const digest=data=>createHash('sha256').update(data).digest('hex')
 
 export async function pack(root,output,check){
   const names=execFileSync('git',['ls-files','-z','--','automation','config','native','vision','docs','session.mjs','LICENSE'],{cwd:root,encoding:'utf8'}).split('\0')
-    .filter(file=>/^(?:automation\/(?:content\/)?|native\/(?:(?:background|windows|lumine)\/)?|vision\/)[\w.-]+\.(?:json|mjs|txt|md|ps1|py|cs)$/.test(file)||
+    .filter(file=>/^(?:automation\/(?:content\/)?|native\/(?:(?:background|windows(?:\/service)?|lumine)\/)?|vision\/)[\w.-]+\.(?:json|mjs|txt|md|ps1|py|cs)$/.test(file)||
       /^(?:LICENSE|session\.mjs|docs\/(?:playbook\.md|AGPL-3.0\.txt)|config\/profile\.example\.json)$/.test(file))
     .filter(file=>!/(?:\.test\.|\/test_|package-lock|\.local[./])/.test(file))
   for(const extra of ['index.js','lib/encoder.js','lib/decoder.js','LICENSE'])names.push('automation/node_modules/jpeg-js/'+extra)

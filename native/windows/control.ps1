@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','PreviewStartup','PreviewVendorStartup','CheckVendorGuard','StopVendorGuard','ConfirmVendorStartup','Privacy','ProtectProfile')]
+    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','CloseCiscoNotice','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','PreviewStartup','PreviewVendorStartup','CheckVendorGuard','StopVendorGuard','ConfirmVendorStartup','Privacy','ProtectProfile')]
     [string]$Mode = 'Status',
     [string]$GamePath,
     [int]$ExistingChild,
@@ -13,6 +13,8 @@ param(
     [switch]$AllUserStartup,
     [switch]$StartupTrial,
     [switch]$PrepareGame,
+    [switch]$UseService,
+    [switch]$ConfirmChildNotice,
     [switch]$Hold
 )
 $ErrorActionPreference = 'Stop'
@@ -117,6 +119,19 @@ if ($PrepareGame -and (-not $StartupTrial -or $Mode -notin 'Connect','Play' -or
     throw 'PrepareGame requires a protected new login or its bound Play, using the saved game only.'
 }
 $preparedPlay = $false
+if (($Mode -eq 'CloseCiscoNotice') -ne [bool]$ConfirmChildNotice) {
+    throw 'Closing this reminder requires explicit approval for the child window.'
+}
+if ($UseService -and -not $PrepareGame) { throw 'UseService requires a prepared game launch.' }
+$serviceBin=$null
+if ($PrepareGame) {
+    $serviceState=& (Join-Path $PSScriptRoot 'service.ps1') Check
+    if ($serviceState -eq 'ready') {
+        $serviceBin=Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Star Rail Assistant Desktop'
+    } elseif ($UseService -or $serviceState -ne 'absent') {
+        throw "Desktop service unavailable ($serviceState). No fallback attempted."
+    }
+}
 $resumeOnly = $Mode -eq 'ResumeWorker'
 if ($ReplaceWorker -and -not $resumeOnly) { throw 'ReplaceWorker requires ResumeWorker.' }
 $reattach = $Mode -in @('CheckReconnect','Reconnect')
@@ -241,7 +256,7 @@ if ($reattach -or $restoring -or $guardCommand -or $Mode -in @('Check','Connect'
         if (-not $original.CreationDate -or $original.SessionId -ne $ExistingChild) { throw 'Could not verify the original game start time.' }
         $birth = $original.CreationDate.ToUniversalTime().ToFileTimeUtc()
     }
-    $bin = & (Join-Path $PSScriptRoot 'build.ps1') -GuardCommand:$guardCommand
+    $bin = if ($serviceBin) { $serviceBin } else { & (Join-Path $PSScriptRoot 'build.ps1') -GuardCommand:$guardCommand }
     $argument = if ($Mode -eq 'Check') { 'probe' } elseif ($Mode -eq 'RestoreSteamStartup') { 'restore-steam' } elseif ($Mode -eq 'RestoreUserStartup') { 'restore-apps' } elseif ($Mode -eq 'RestoreSessionMarkers') { 'restore-markers' } else { 'connect' }
     if ($Mode -eq 'ConfirmVendorStartup') { $argument = 'confirm-vendors' }
     if ($Mode -eq 'StopVendorGuard') { $argument = 'vendor-stop' }
@@ -318,6 +333,10 @@ if ($reattach -or $restoring -or $guardCommand -or $Mode -in @('Check','Connect'
         }
     }
     $process = Start-Process -FilePath (Join-Path $bin 'RailHost.exe') -ArgumentList $argument -WindowStyle Hidden -PassThru
+    if ($Mode -in @('Connect','Reconnect') -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'StarRailNative\live-preview.v1'))) {
+        try { & (Join-Path $PSScriptRoot 'preview.ps1') Start -HostProcess $process.Id }
+        catch { Write-Warning 'Live preview unavailable. The isolated desktop keeps its own lifecycle.' }
+    }
     if ($guardCommand) {
         if (-not $process.WaitForExit(13000) -or $process.ExitCode -notin 0,5) {
             throw 'The vendor guard was busy or could not be verified.'
@@ -404,9 +423,18 @@ if ($Mode -in @('StopWorker','CloseGame')) {
 
 if ($Mode -in @('SelfTest','Play','Replay','ResumeWorker') -and -not $ReplaceWorker -and @(Get-RailWorker).Count) { throw 'A worker is already active.' }
 if ($Mode -in @('SelfTest','Replay') -and $game.Count) { throw 'Tests require a session without a game.' }
-if ($Mode -in @('Activate','Inspect')) {
+if ($Mode -in @('Activate','Inspect','CloseCiscoNotice')) {
     $inspectionTarget = Get-RailPipe 'pipe'
     if (-not $inspectionTarget) { throw 'No isolated game available.' }
+    if ($Mode -eq 'CloseCiscoNotice') {
+        $notice=@(Get-Process -Name csc_ui -ErrorAction SilentlyContinue | Where-Object SessionId -eq $binding.Child)
+        $expected=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Cisco\Cisco Secure Client\UI\csc_ui.exe'
+        if ($notice.Count -ne 1 -or $notice[0].SessionId -eq $callerSession -or $notice[0].Path -ne $expected) {throw 'Unexpected reminder owner.'}
+        $signature=Get-AuthenticodeSignature -LiteralPath $expected
+        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName',$false) -ne 'Cisco Systems, Inc.') {
+            throw 'Unexpected reminder signature.'
+        }
+    }
 }
 if ($Mode -eq 'Replay' -and -not (Test-Path -LiteralPath (Join-Path $stateDir 'replay\steps.json'))) {
     throw 'Prepare a private replay first.'
@@ -463,7 +491,13 @@ if ($Mode -eq 'Play' -or $resumeOnly) {
     } elseif (-not $resumeOnly) { [IO.File]::WriteAllText($gameFile,$full) }
 }
 
-$bin = & (Join-Path $PSScriptRoot 'build.ps1') -InspectRunningWorker:($ReplaceWorker -or $Mode -in @('Inspect','Activate','SelfTest','Replay') -or $preparedPlay)
+$bin = if ($serviceBin) { $serviceBin } else {
+    & (Join-Path $PSScriptRoot 'build.ps1') -InspectRunningWorker:($ReplaceWorker -or $Mode -in @('Inspect','Activate','CloseCiscoNotice','SelfTest','Replay') -or $preparedPlay)
+}
+if ($serviceBin -and (-not $preparedPlay -or $binding.HostPid -le 0 -or
+    (Get-Process -Id $binding.HostPid).Path -ne (Join-Path $serviceBin 'RailHost.exe'))) {
+    throw 'Expected the installed desktop host. No fallback attempted.'
+}
 $startArgs = @{ FilePath=(Join-Path $bin 'RailWorker.exe'); ArgumentList=$Mode.ToLowerInvariant(); PassThru=$true; WindowStyle='Hidden' }
 # Only Play and explicit recovery of its original client request Windows consent.
 if (($Mode -eq 'Play' -and -not $preparedPlay) -or $resumeOnly) { $startArgs.Verb = 'RunAs' }
@@ -507,6 +541,7 @@ for ($i=0; $i -lt 120; $i++) {
     elseif ($Mode -eq 'Play' -or $resumeOnly) { $ready = [bool](Get-RailPipe 'pipe') -and $latest -match 'worker-ready' }
     elseif ($Mode -eq 'Replay') { $ready = [bool](Get-RailPipe 'replay') -and $latest -match 'worker-ready' }
     elseif ($Mode -eq 'SelfTest') { $ready = $latest -match 'selftest pass' }
+    elseif ($Mode -eq 'CloseCiscoNotice') { $ready=$latest.Contains("isolated-notice-closed session="+$binding.Child) }
     elseif ($Mode -eq 'Inspect') {
         $ready = $latest -match 'game-active=' -and
             $latest -match ("(?m)inspection-complete game=" + [int]$inspectionTarget.pid + "\r?$")
@@ -516,5 +551,5 @@ for ($i=0; $i -lt 120; $i++) {
 }
 if (-not $ready) { Get-Content -LiteralPath $workerLog -Tail 5; throw 'Worker not ready. See worker.log.' }
 if ($Mode -eq 'SelfTest') { Wait-RailWorkerExit }
-if ($Mode -in @('SelfTest','Inspect','Activate')) { $latest.Trim() }
+if ($Mode -in @('SelfTest','Inspect','Activate','CloseCiscoNotice')) { $latest.Trim() }
 Get-RailState

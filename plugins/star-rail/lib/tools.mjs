@@ -46,8 +46,8 @@ export const tools=[
     action:{type:'string',enum:['status','collect','triage','train','validate']},
     session:{type:'string',pattern:'^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:-[a-z0-9_-]{1,48})?$'}
   },['action'])),
-  tool('rail_desktop','Windows 分身检查与构建。check 只读预览自启保护。新建分身并启动游戏时按 startup.gameLaunch 选择流程，combined 默认合并确认，Connect 和 Play 都加 -PrepareGame。只开分身时不加。仅按用户选择用 startup-on/off 设置自启保护。可选 vendor-once 每次确认、vendor-batch 短时复用、vendor-off 关闭华硕降噪与技嘉内存任务保护、vendor-stop 结束本次复用。只设置本机偏好或关闭空闲助手，不启动分身、不改任务。支持 Lumine 2 校验、启停及安装。仅用户选择安装时用 install，约 19.3 GB。',object({
-    action:{type:'string',enum:['check','build','verify','install','on','off','startup-on','startup-off','vendor-once','vendor-batch','vendor-off','vendor-stop']}
+  tool('rail_desktop','Windows 分身检查与构建。check 只读核对自启保护、服务与 startup.livePreview。preview-on/off 设置主桌面自动只读预览，开启后每次新建或重连都显示 720p 30 帧窗口。preview-open 仅对已启用且已连接的分身重新开窗。新建分身并启动游戏时按 startup.gameLaunch 选择流程。service 时 Connect 和 Play 都加 -PrepareGame -UseService，combined 默认合并确认，都加 -PrepareGame。失败不降级。只开分身时不加。仅按用户选择用 startup-on/off 设置自启保护。可选 vendor-once 每次确认、vendor-batch 短时复用、vendor-off 关闭华硕降噪与技嘉内存任务保护、vendor-stop 结束本次复用。服务安装与卸载按 desktop 技能单独操作。install 专指 Lumine 2 安装，约 19.3 GB。',object({
+    action:{type:'string',enum:['check','build','verify','install','on','off','startup-on','startup-off','vendor-once','vendor-batch','vendor-off','vendor-stop','preview-on','preview-off','preview-open']}
   },['action'])),
   tool('rail_schedule','查看当前设备已有的星铁 Codex 计划数量及插件绑定情况。编辑原任务使用宿主计划工具。',object({}),true),
 ]

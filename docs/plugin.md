@@ -1,18 +1,24 @@
-# 星轨助手 · Codex 插件
+# 星轨助手 · Codex 插件安装与使用
 
-适用于 Windows 和 macOS 上的本机 Codex。复制[首页的一句话](https://github.com/Naihe0/star-rail-cloud-assistant#一句话安装)即可委托安装。使用云游戏时，Codex 需要能在已授权的 Chrome 标签页截图、点击和按键。
+**[v0.9.5 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.5)** · [安装](#安装) · [从旧版升级](#从旧版升级) · [手动安装](#从-zip-安装) · [第一次使用](#第一次使用) · [Windows 分身](#本地分身和实验室) · [常见问题](#常见问题)
+
+如果想让 Codex 代装，把下面这句话发到本机 Codex 对话里即可。
+
+```text
+请按 https://github.com/Naihe0/star-rail-cloud-assistant/blob/main/docs/plugin.md 安装或升级星轨助手到最新正式版，保留已有设置，完成初始化并报告插件版本和模型状态。
+```
 
 ## 安装
 
-请 Codex 在当前对话完成下面三步，最后报告插件版本和模型状态。保留已有偏好与私有模型。安装无需游戏密码或 API 密钥，不启动游戏或分身，不创建定时任务，不下载可选的 Lumine 2。
+以下步骤供 Codex 在同一对话中完成，也可以手动执行。每台设备单独安装。保留已有偏好、历史和私有模型。安装过程无需游戏账号密码或 API 密钥，不启动游戏、不安装 Windows 服务、不修改系统自启项，也不创建定时任务。
 
 ### 1. 检查本机环境
 
-检查 `codex plugin --help`、`git --version` 和 `node --version`。需要支持插件的 Codex CLI、Git 和 Node.js 24 或更新版本。优先使用本机或 Codex 自带的工具。缺少依赖时，在当前授权范围内补齐。需要用户处理系统提示时，说明具体操作，完成后接着安装。
+运行 `codex plugin --help`、`git --version` 和 `node --version`。需要支持插件的 Codex CLI、Git 和 Node.js 24 或更新版本。优先使用本机或 Codex 自带的工具。在用户授权范围内补齐缺少的依赖，遇到必须由用户处理的系统提示时再交接。
 
 ### 2. 从 GitHub 安装
 
-先用 `codex plugin marketplace list --json` 检查 `star-rail-tools`。首次安装按顺序执行以下命令。已添加本仓库时先执行第三条，只补做缺失的步骤。若同名市场指向其他来源，保留原配置并向用户说明冲突。
+先用 `codex plugin marketplace list --json` 检查 `star-rail-tools`。全新设备按顺序运行下面三条命令。若已登记同一 GitHub 来源，直接按[升级步骤](#从旧版升级)核验。若同名市场指向其他项目或本地 ZIP，保留原配置，先核对来源。
 
 ```sh
 codex plugin marketplace add Naihe0/star-rail-cloud-assistant --ref main --json
@@ -20,11 +26,11 @@ codex plugin add star-rail@star-rail-tools --json
 codex plugin list --marketplace star-rail-tools --json
 ```
 
-确认列表里的 `star-rail@star-rail-tools` 来自本仓库，`installed` 和 `enabled` 均为 `true`。记下版本和第二条命令返回的 **`installedPath`**。已有安装也可从已启用的 `star-rail:setup` 技能文件所在目录向上两级定位插件根目录，用 `plugin.json` 核对名称和版本。
+这是项目在 GitHub 上提供的插件市场。确认 `installed` 列表里的 `star-rail@star-rail-tools` 来自本仓库，版本为 `0.9.5`，且 `installed`、`enabled` 均为 `true`。记下安装命令返回的 **`installedPath`**。[OpenAI 插件市场说明](https://developers.openai.com/plugins/build/plugins)
 
-### 3. 在同一对话中初始化
+### 3. 初始化并验收
 
-以 **`installedPath` 指向的安装目录** 为工作目录运行以下命令。即使当前对话尚未加载插件工具，也可以直接运行。无需克隆仓库或运行源码版的 `setup.mjs`。
+进入 **`installedPath` 指向的插件目录** 再执行下面的命令。当前对话尚未加载技能也可以运行。已经安装的用户可从 `star-rail:setup` 的 `skills/setup/SKILL.md` 向上两级找到根目录，先检查 `plugin.json` 的名称与版本。无需克隆源码或运行仓库的 `setup.mjs`。
 
 ```sh
 node cli.mjs init
@@ -32,22 +38,43 @@ node cli.mjs entry
 node cli.mjs models
 ```
 
-核对 `entry` 返回的 `configured` 为 `true`、版本与安装记录一致，且 `init` 返回的 `result` 为 `done`。这三项用来确认插件配置和离线自检。再核对 `init` 返回的 `installation.state` 和 `models` 输出。
+首次初始化会按平台准备模型，可能联网下载 Python、PyTorch 和公开权重。仅做离线试装时将第一条改为 `node cli.mjs init-offline`，以后运行 `init` 即可补齐模型。
 
-| 初始化状态 | 如何处理 |
+- **插件就绪**时，`init` 的 `result` 为 `done`，`entry` 的 `configured` 为 `true`，版本与安装清单一致。自检使用模拟画面，游戏连接留到首次使用时验证。
+- **模型就绪**要逐项检查。只有 `enabled: true` 且 `state: verified` 才算已启用。保留用户主动关闭的模型。安装状态见 `init` 返回的 `installation.state`。
+
+| 状态 | 如何处理 |
 | --- | --- |
-| `ready` | 逐项核验模型。只有 `enabled: true` 且 `state: verified` 才报已启用。保留用户主动关闭的模型。 |
-| `running` | 已有安装进程。等待它结束，用 `node cli.mjs overview` 检查进度，完成后再核验。 |
-| `partial` | 查看 `installation.errors`，排查网络、磁盘或运行环境。修复后用 `node cli.mjs prepare` 重试，再执行上面的核验。如仍有失败，分别列出可用功能和未完成项。 |
+| `ready` | 核对 `models` 中的界面分类器、通用界面检测、差分宇宙检测和离线星琼检测。 |
+| `running` | 等待已有安装进程结束。用 `node cli.mjs overview` 查看进度，再核验。 |
+| `partial` | 查看 `installation.errors`，排查网络、磁盘或环境。修复后执行 `node cli.mjs prepare` 并核验，仍失败时列出可用功能和未完成项。 |
 
-向用户简报插件版本、启用状态，以及界面分类器、通用界面检测、差分宇宙检测和离线星琼检测的状态。自检使用模拟画面，浏览器与游戏连接留到首次使用时验证。
+最后向用户报告插件版本、启用状态、各模型状态和下一步可用的入口。个人路径、账号标识和面板的临时密钥留在本机。
 
-<details>
-<summary>手动从 ZIP 安装</summary>
+## 从旧版升级
 
-从[发布页](https://github.com/Naihe0/star-rail-cloud-assistant/releases/latest)下载推荐的插件 ZIP，完整解压并保留隐藏目录 `.agents`。在解压目录将第一条安装命令换成 `codex plugin marketplace add . --json`，核实来源是该目录，其余步骤相同。请保留该目录。
+先结束正在执行的任务，核实分身、游戏及启动项恢复状态。适用于从本项目 GitHub 市场的 `main` 分支安装的用户。
 
-</details>
+```sh
+codex plugin marketplace upgrade star-rail-tools
+codex plugin list --marketplace star-rail-tools --json
+```
+
+如果升级后仍是旧版或尚未安装，执行 `codex plugin add star-rail@star-rail-tools --json` 并再次核对版本。若已是目标版本且启用，跳过重复安装。从新版本的插件目录完成[初始化并验收](#3-初始化并验收)，再开新对话。升级插件会保留个人数据，不会替你启用预览、安装服务或更改登录保护。
+
+## 从 ZIP 安装
+
+1. 下载 [star-rail-codex-v0.9.5.zip](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.5/star-rail-codex-v0.9.5.zip) 和 [SHA256SUMS.txt](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.5/SHA256SUMS.txt)。请使用插件压缩包，GitHub 自动生成的 Source code 是完整开发仓库。
+2. Windows 在下载目录运行 `Get-FileHash .\star-rail-codex-v0.9.5.zip -Algorithm SHA256`，比对校验文件。macOS 可运行 `shasum -a 256 -c SHA256SUMS.txt`。校验不一致时停止安装。
+3. 将压缩包完整解压到准备长期保留的目录，包含隐藏的 `.agents`。在该目录执行以下命令，然后完成[初始化并验收](#3-初始化并验收)。
+
+```sh
+codex plugin marketplace add . --json
+codex plugin add star-rail@star-rail-tools --json
+codex plugin list --marketplace star-rail-tools --json
+```
+
+本地目录来源不跟随 GitHub 刷新。升级时确认原来源，备份旧插件目录，在原市场目录中换入新包的文件后重新安装并核对版本。不要把个人设置或登录数据放进安装目录。
 
 ## 第一次使用
 
@@ -70,7 +97,7 @@ node cli.mjs models
 | 记录 | 当前任务和最近 12 条记录、已确认星琼与普通开拓力、待结算批次、实际模型调用和连续完整过房数 | 尚未核实的结算交给 Agent，重复操作前核对余额 |
 | 设置 | 默认刷本类别、差分策略、当前设备排程统计、环境 | 定时任务由本机 Codex 管理，查看和修改走宿主工具。安装不会新建或复制计划 |
 
-面板自身不发游戏输入。连接浏览器的技能负责执行当前任务。暂停或终止会阻止之后的托管输入，已发出的操作需要重新核对。只有 daily、stage 可设置普通开拓力预算。设为 0 代表不刷本。遗器、位面饰品、花萼按副本设置和队伍分别核对。补充、支付及抽取不在工作流里。
+面板自身不发游戏输入。当前对话按委托连接云游戏或本地分身，再执行任务。暂停或终止会阻止之后的托管输入，已发出的操作需要重新核对。只有 daily、stage 可设置普通开拓力预算。设为 0 代表不刷本。遗器、位面饰品、花萼按副本设置和队伍分别核对。补充、支付及抽取不在工作流里。
 
 差分宇宙支持已识别主题的连续房间，货币战争覆盖普通节点和战后续接。模拟宇宙仅覆盖已支持的模式。剧情、阵容、活动小游戏和未识别的分支需要 Agent 核实，必要时交回用户。主线必须明确委托。版本、界面语言和延迟会影响可执行范围。
 
@@ -84,14 +111,49 @@ node cli.mjs models
 
 ## 本地分身和实验室
 
-插件携带经过逐文件校验的源码组件。用 `node cli.mjs suite` 展开到私有数据目录并同步当前开关。助手可直接用返回目录的 native、automation 和 vision 入口。日常使用从面板选“工具”即可。
+### 首次连接 Windows 分身
 
-- Windows 的“工具 → 应用自启保护”支持重新扫描与启用。插件在新建分身前动态处理当前用户已开启的普通启动项、启动文件夹及打包应用入口。原本关闭的保持不变，默认保留全机组件、计划任务、服务和策略。通过 `desktop startup-on` 保存选择并开启主账号保护，`desktop startup-off` 只停用临时暂停，保留主账号保护。安装、刷新、点击扫描和云游戏都不会改动系统开关。只有明确委托新建分身后才会临时暂停，等待系统启动队列完成再逐项恢复。参见[自启保护与异常恢复](../native/README.md#当前用户应用自启保护)。
-- Windows 可另选[华硕降噪与技嘉内存保护](../native/README.md#可选的华硕与技嘉登录任务保护)。只暂停已启用且身份核实的 `\ASUS\NoiseCancelingEngine` 和 `\AIMemoryBoost`。只开分身时可选择“每次确认”或“短时复用”。后者在同一 Windows 会话内最多 30 分钟、3 次启动使用一次管理员确认，可随时结束空闲复用。登录队列结束就恢复任务开关，暂停期间其他同时登录的用户也可能受到影响。
-- 在“工具”里点 **启动分身和游戏**，或在对话中提出同样的委托。若需要保护厂商任务且已保存本机游戏路径，插件默认[合并管理员确认](../native/README.md#新建分身并启动游戏)，一次确认只覆盖本轮。已有可复用的助手时沿用它，游戏确认一次。只想接入分身可点 **接入本地分身**。升级不改变已选中的保护范围。
-- Windows x64 的 `desktop check` 与 `desktop build` 只检查状态和编译程序。[分身](../native/README.md)需要 Windows 环境和游戏本体。同账号登录仍会共享用户配置，保留启动保护与系统提权确认，禁止切到主桌面输入。
-- [Lumine 2](../native/lumine/README.md) 限符合条件的 Windows 本地客户端。模型约 19.3 GB，需 Git、上游安装条件、至少 14 GiB 可用显存和 CUDA 计算能力 8.9。用户选择后才安装。已有文件用 `desktop verify` 检查。通过 `desktop on` 开启结构化静默寻路，`desktop off` 使用规则。浏览器不会启用它。
-- 训练采样默认关闭。按[训练说明](../vision/README.md)在本机归档、预标、人工复核并独立验证。可运行 `lab status`、`lab collect YYYY-MM-DD`、`lab triage YYYY-MM-DD`、`lab train YYYY-MM-DD`、`lab validate`。训练不会自动部署。缺少标签时先在设备上审核。
+Windows x64 需要已安装的游戏和可用的 Windows 子会话。主桌面和分身共用同一个用户配置，部分应用仍可能随 Windows 登录打开。先完成只读检查，确认启动保护范围后再登录。
+
+1. 打开「工具 → Windows 本地分身 → 检查隔离与保护」。也可以让 Codex 运行 `node cli.mjs desktop check`。这一步不登录、不启动游戏、不修改自启项。已有安全连接时优先复用，发现待恢复记录时先处理。
+2. 在「应用自启保护」里重新扫描。启用保护后，新建分身前会扫描当前用户已启用的常规项、启动文件夹及打包应用。仅在登录期间临时暂停，等 Windows 启动队列完成后逐项恢复。原本关闭的项目、全机组件、服务和策略保持原状。[保护与异常恢复](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.5/native/README.md#当前用户应用自启保护)
+3. 可另选[华硕降噪与技嘉内存保护](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.5/native/README.md#可选的华硕与技嘉登录任务保护)。只处理已启用且通过身份核验的 `\ASUS\NoiseCancelingEngine` 和 `\AIMemoryBoost`，暂停期间可能影响同时登录的其他用户。只开分身时可选“每次确认”或“短时复用”，后者在同一 Windows 会话中最多 30 分钟、3 次启动。
+4. 选择 **启动分身和游戏**，或者只用 **接入本地分身**。首次需要核实本机 `StarRail.exe` 的路径，按提示由用户确认 Windows 提权。没有安装服务时，符合条件的设备会[合并本轮启动确认](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.5/native/README.md#新建分身并启动游戏)。等待自启项恢复、隔离自测和游戏窗口核验后再执行任务。
+5. 结束时点 **安全收尾**，让 Codex 核实本次游戏和分身已退出、自启项及计划任务已恢复、会话标记已清理。不要手动删除会话目录或重放主桌面的自启动命令。
+
+### 主桌面实时预览
+
+在「工具 → Windows 本地分身」选 **启用自动预览**。首次使用默认关闭，开关按设备保存。开启后，新建或重连分身时会在主桌面打开只读窗口。等分身桌面就绪后开始显示画面。
+
+| 操作 | 面板或命令 | 结果 |
+| --- | --- | --- |
+| 以后自动开窗 | 启用自动预览 · `node cli.mjs desktop preview-on` | 下次新建或重连时自动打开 |
+| 重新打开 | 打开当前预览 · `node cli.mjs desktop preview-open` | 只连接已核验的当前分身 |
+| 只关这次 | 关闭预览窗口 | 保留游戏和分身，下次仍自动打开 |
+| 关闭自动预览 | 关闭自动预览 · `node cli.mjs desktop preview-off` | 结束当前预览，取消以后自动开窗 |
+
+窗口显示整个分身桌面，可能包括系统通知和登录提示。画面为 1280×720，目标每秒 30 帧，实际帧率随负载变化。预览仅在本机传输，不转发键鼠，不传音频，不录屏。分身注销后窗口随之关闭。此功能无需安装启动服务或 Lumine 2。[预览原理与状态检查](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.5/native/README.md#主桌面实时预览)
+
+### 可选的分身启动服务
+
+这项功能适合经常 **新建分身并启动游戏** 的 Windows 用户。安装时由用户确认一次管理员提示。以后符合条件的组合启动会使用已核验的服务，省去每轮确认。只开分身、单独启动游戏、接回控制器和维护系统组件仍按各自的授权流程处理。
+
+**先点「工具 → 应用自启保护 → 分身启动服务 → 检查安装条件」。** 这个按钮仅请求检查。v0.9.5 支持以下组合。
+
+- 当前登录的是本机管理员账户，Windows 同账号子会话和当前用户自启保护已就绪。
+- 已选择上述厂商任务保护，并且当前至少有一项匹配的登录任务需要暂停。
+- 已核验并保存原版游戏路径 `%ProgramFiles%\miHoYo Launcher\games\Star Rail Game\StarRail.exe`，目录、文件和签名通过检查。
+
+确认需要安装后，再委托 Codex 安装。如果预检显示 `FolderProtectionRequired=True`，需要另行同意收紧星铁目录和上级目录的替换权限，安装器会备份原权限。游戏更新时可能需要管理员确认。服务按需启动，只处理固定的游戏启动请求，不更改 Windows 的 [UAC 策略](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works)。
+
+安装后在空闲时检查 `node cli.mjs desktop check`。同时看到 `result.startup.service=ready` 和 `result.startup.gameLaunch=service`，才表示本次可以通过服务启动。游戏更新或检查失败时，先复核服务和游戏文件，必要时重新安装。卸载前先安全收尾，然后点 **卸载分身服务**，由用户确认并核对原权限恢复结果。卸载 Codex 插件不会自动卸载 Windows 服务。[安装、验证与还原步骤](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.5/native/README.md#可选的-windows-分身启动服务)
+
+### 可选模型和训练
+
+插件附带源码组件。运行 `node cli.mjs suite` 可将组件展开到私有数据目录，同步当前开关。需要操作原生脚本时，在返回的 `root` 中运行。以下插件命令仍从 `installedPath` 执行。
+
+- [Lumine 2](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.5/native/lumine/README.md) 限符合条件的 Windows 本地客户端。模型约 19.3 GB，需要 Git、上游安装条件、至少 14 GiB 可用显存和 CUDA 计算能力 8.9。仅在用户明确选择后安装。已有文件用 `node cli.mjs desktop verify` 检查。通过 `desktop on` 开启结构化静默寻路，`desktop off` 使用规则。浏览器不会启用它。`desktop install` 专用于下载 Lumine 2。
+- 训练采样默认关闭。按[训练说明](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.5/vision/README.md)在本机归档、预标、人工复核并独立验证。可运行 `lab status`、`lab collect YYYY-MM-DD`、`lab triage YYYY-MM-DD`、`lab train YYYY-MM-DD`、`lab validate`。训练不会自动部署。
 
 ## 数据目录和升级
 
@@ -99,7 +161,18 @@ node cli.mjs models
 
 若浏览器只能写项目目录，在当前设备无进行中任务时，从私有项目根目录运行一次 `node <插件路径>/cli.mjs link-workspace`。以后 MCP、CLI 和面板会跟随该项目的 .local/plugin-state。旧目录保留，历史不相加。每次使用 `entry` 返回的 home 并先核实可写。临时单独使用 `--workspace` 的记录保持独立。请勿让两台设备或两个目录同时控制同一账号。
 
-升级运行 `codex plugin marketplace upgrade star-rail-tools`，再用 `codex plugin list --marketplace star-rail-tools --json` 核对版本，打开新对话。卸载命令为 `codex plugin remove star-rail@star-rail-tools`。个人数据与模型不会随插件删除。
+升级请按[从旧版升级](#从旧版升级)操作。卸载时，若已安装 Windows 分身启动服务且不再需要，请先按上面的步骤单独卸载服务。再执行 `codex plugin remove star-rail@star-rail-tools`。个人数据与模型会保留。
+
+## 常见问题
+
+| 遇到的情况 | 建议操作 |
+| --- | --- |
+| 新对话找不到星轨助手 | 用 `codex plugin list --marketplace star-rail-tools --json` 核对来源、版本和启用状态。打开新对话，仍未刷新时重启 Codex。 |
+| 面板只返回文字 | 请 Codex 运行安装版 `node cli.mjs panel`，打开本机返回的地址并保持进程运行。不要转发带临时密钥的链接。 |
+| 显示 idle 或本次调用为 0 | 先看 `node cli.mjs models` 的校验结果。模型按需加载，规则已经识别的画面可能不需要模型。 |
+| 同版本安装提示无法备份缓存目录 | 先核对已安装版本和 `entry`。已就绪时无需覆盖。确需更新时先结束占用旧插件的会话，再重启 Codex 并重试。保留个人数据目录。 |
+| 已开启自动预览，当前仍没有窗口 | 已连接的分身可选「打开当前预览」。未连接时，预览会等下次启动。用 `desktop check` 核对 `result.startup.livePreview`。 |
+| 启动服务已安装，仍要求确认 | 检查是否为新建分身和游戏的组合请求，再核对游戏版本、保护范围及 `startup.gameLaunch`。遇到 `blocked` 时先解决阻塞原因。 |
 
 ## 开发
 

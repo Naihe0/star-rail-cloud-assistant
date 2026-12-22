@@ -16,6 +16,12 @@ internal static partial class Worker {
     static int parent, child, hostPid;
     static long epoch, hostStart;
     static void Note(string line) {
+#if RAIL_SERVICE
+        if(IsElevated()) {
+            Isolation.AppendLog(Path.Combine(RailInstall.State,"worker.log"), DateTime.UtcNow.ToString("o")+" "+line+"\r\n");
+            return;
+        }
+#endif
         Isolation.AppendLog(Path.Combine(Dir,"worker.log"), DateTime.UtcNow.ToString("o")+" "+line+"\r\n");
     }
     static void Fail(Exception e) {
@@ -38,6 +44,10 @@ internal static partial class Worker {
         MatchHost();
     }
     static int CheckMeasuredSession(bool consume,bool prepared=false) {
+#if RAIL_SERVICE
+        // The ordinary relay owns deletion. The server's gate is one-shot.
+        consume=false;
+#endif
         MatchHost();
         ProfileGuard.RequireTrialProfile();
         string path=ProfileGuard.TrialPath(Dir,hostPid,epoch);
@@ -338,6 +348,14 @@ internal static partial class Worker {
     }
     [STAThread]
     public static int Main(string[] args) {
+#if RAIL_SERVICE
+        try {
+            bool elevated=IsElevated();
+            RailInstall.RequireParticipant(RailInstall.Worker,elevated);
+            if(elevated && args.Length==1 && args[0]==RailInstall.Action)return BeginApprovedLaunch();
+            if(!ServiceLaunch.Allowed(args,elevated))return 2;
+        } catch(Exception error) { Fail(error);return 1; }
+#endif
         if (args.Length>0 && (args[0]=="play" || (args[0]=="child" && args.Length>1 && args[1]=="play")) &&
             ProfileGuard.Current) return ProfileGuard.BlockedExit;
         try {
@@ -345,7 +363,7 @@ internal static partial class Worker {
             if(args.Length==3 && args[0]=="prepare-game")
                 return PrepareGame(int.Parse(args[1]),long.Parse(args[2]));
             if(args.Length==1 && args[0]=="prepared-test"){Dispatch("prepared-test");return 0;}
-            if(args.Length==1 && Array.IndexOf(new[]{"selftest","play","replay","activate","inspect","trial-play"},args[0])>=0) {Dispatch(args[0]);return 0;}
+            if(args.Length==1 && Array.IndexOf(new[]{"selftest","play","replay","activate","inspect","closecisconotice","trial-play"},args[0])>=0) {Dispatch(args[0]);return 0;}
             if(args.Length==4 && args[0]=="resume-worker") {
                 Dispatch(args[0],int.Parse(args[1]),int.Parse(args[2]),long.Parse(args[3]));
                 return 0;
@@ -365,6 +383,7 @@ internal static partial class Worker {
             else if(args[1]=="replay") Replay();
             else if(args[1]=="play" || args[1]=="trial-play" || args[1]=="prepared-play" || args[1]=="resume-worker") Play(args);
             else if(args[1]=="activate" || args[1]=="inspect") ActivateGame(args[1]=="inspect");
+            else if(args[1]=="closecisconotice") ActivateGame(false,true);
             else return 2;
             return 0;
         } catch(Exception e){ Fail(e);return 1; }

@@ -102,6 +102,13 @@ export async function lookup({query='',offset=0,detail=false}={},home=dataHome()
   return {...result,entries:summary.wikiEntries+summary.localOnly,asOf:summary.dates,
     ...(detail?{details:lib.contentDetails(query).slice(0,3)}:{})}
 }
+async function autoPreview(){
+  const file=join(process.env.LOCALAPPDATA,'StarRailNative','live-preview.v1')
+  try{
+    const state=await lstat(file)
+    return state.isFile()&&state.size===6&&await readFile(file,'utf8')==='720p30'?true:null
+  }catch(e){return e.code==='ENOENT'?false:null}
+}
 export async function platformInfo(home=dataHome()){
   const root=visionHome()
   const flags=await readJSON(state(home)).catch(()=>({}))
@@ -110,14 +117,16 @@ export async function platformInfo(home=dataHome()){
     await exists(join(root,'lumine2','model','model-00004-of-00004.safetensors'))
   return {machine:machine(),autoInstall:supported(),runtime:await exists(python(root)),
     components:await exists(join(folder(home),'manifest.sha256')),
-    desktop:win,startup:win?await startupSetting().catch(()=>({enabled:false,invalid:true})):null,installedGamePath:win&&await exists(join(native,'game-path.txt')),
+    desktop:win,autoPreview:win?await autoPreview():null,
+    startup:win?await startupSetting().catch(()=>({enabled:false,invalid:true})):null,installedGamePath:win&&await exists(join(native,'game-path.txt')),
     lumine:{available:win,present:!!files,enabled:!!files&&flags.enabled===true,checked:files?flags.checked??null:null},
     lab:await readJSON(taskFile(home)).catch(()=>null)}
 }
 export async function desktop(action,home=dataHome()){
   if(!win)throw Error('windows-only')
   const root=await suite(home,{sync:true})
-  if(['check','startup-on','startup-off','vendor-once','vendor-batch','vendor-off','vendor-stop'].includes(action)){
+  if(['check','startup-on','startup-off','vendor-once','vendor-batch','vendor-off','vendor-stop',
+    'preview-on','preview-off','preview-open'].includes(action)){
     const ctl=join(root,'native','windows','control.ps1')
     const inspect=async()=>{
       const {stdout}=await run(powershell(),['-NoProfile','-NonInteractive','-Command',previewCommand],
@@ -127,6 +136,21 @@ export async function desktop(action,home=dataHome()){
     }
     const first=await inspect()
     if(action==='check')return first
+    if(action.startsWith('preview-')){
+      const view=first.startup.livePreview
+      if(!view)throw Error('preview-unavailable')
+      const open=action==='preview-open'
+      if(open){
+        if(!view.enabled)throw Error('preview-disabled')
+        if(!first.bound||first.pending)throw Error('preview-unbound')
+        if(view.running)return first
+      }
+      await command(root,'native/windows/preview.ps1',[open?'Attach':action==='preview-on'?'Enable':'Disable'])
+      const checked=await inspect()
+      const current=checked.startup.livePreview
+      if(current?.enabled!==(action!=='preview-off')||(open&&!current.running))throw Error('preview-unavailable')
+      return checked
+    }
     const vendor=first.startup.vendor
     if(action==='vendor-stop'){
       if(vendor.pending)throw Error('startup-recovery-pending')
