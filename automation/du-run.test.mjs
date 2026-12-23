@@ -248,3 +248,12 @@ test('login stops and changing accounts never reach inputs', async () => {
     assert.equal(r.stats.actions, 0);
   }
 });
+
+test('4.8 Arcadian resume keeps identity and expansion guards', async () => {
+  const options = { sessionId: 'a', cycleId: 'today', version: '4.8', expansion: 'arcadian_chronicles',
+    startIndex: 1, observe: () => ({ observation: { auth: 'captcha' } }) };
+  assert.equal(createDuProgress(options).scoringState().gameVersion, '4.8');
+  assert.equal((await runDuRooms({ click: assert.fail, pressKey: assert.fail }, options)).mode, 'stop');
+  await assert.rejects(runDuRooms({}, { ...options, version: '4.9' }), TypeError);
+  await assert.rejects(runDuRooms({}, { ...options, expansion: 'unknown' }), TypeError);
+});

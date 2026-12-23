@@ -50,6 +50,8 @@ function matches(view, patch, minimum, xRadius = 3, yOffsets = [0, -1, 1]) {
   return false;
 }
 
+// Cloud scaling can place lower Currency Wars controls two reference pixels lower.
+const currencyOffsets = [0, -1, 1, 2];
 const resultOffsets = [0, -1, 1, 2, 3];
 const exitLabel = { ...templates.exit, maxMeanError: 30 };
 // The same victory text sits on a darker background than in Currency Wars.
@@ -106,12 +108,12 @@ export function inspectBattleFrame(image) {
       (matches(view, templates.pause, 0.78, 4) || matches(view, templates.speed, 0.78, 4))) {
     return { kind: 'battle', autoBattle: true };
   }
-  if (matches(view, templates.battle, 0.75) &&
-      (matches(view, templates.bench, 0.73) || matches(view, templates.phase, 0.80))) {
+  if (matches(view, templates.battle, 0.75, 3, currencyOffsets) &&
+      (matches(view, templates.bench, 0.73, 3, currencyOffsets) || matches(view, templates.phase, 0.80))) {
     return { kind: 'preparation', family: 'currency' };
   }
   if (matches(view, templates.coins, 0.76) && matches(view, templates.completed, 0.78) &&
-      matches(view, templates.continueChallenge, 0.75)) {
+      matches(view, templates.continueChallenge, 0.75, 3, currencyOffsets)) {
     return { kind: 'battleResult', family: 'currency', victory: true };
   }
   if (relicVictory(view)) {

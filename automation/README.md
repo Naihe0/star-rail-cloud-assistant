@@ -137,13 +137,13 @@ nodeRepl.write(result);
 | interaction | interaction | 差分宇宙的 F 提示和地标分别读取。移动由房间导航脚本核验。 |
 | strategy | strategy | 已收录的祝福、奇物、路牌和投资卡。保留残缺候选交给 Agent。 |
 
-需要比较三张候选时，把当前已确认的版本、模式和局内状态放入 `strategy`。例如 4.7 版《乐园漫记》可传 `{version:'4.7', family:'divergent', expansion:'arcadian_chronicles', state:{preferredDomain:'wealth'}}`。只在本次明确优先财富域时使用这个偏好。货币战争超频博弈用 `family:'currency'`、`season:'Voyage Into the Canvas'` 和 `runMode:'overclock'`。部分投资只记录了条件和数值，查看 `advice.candidates[].effects`。候选不全、资料缺失时不排行，最终选择仍由 Agent 负责。
+需要比较三张候选时，把当前已确认的版本、模式和局内状态放入 `strategy`。例如 4.8 版《乐园漫记》可传 `{version:'4.8', family:'divergent', expansion:'arcadian_chronicles', state:{preferredDomain:'wealth'}}`。只在本次明确优先财富域时使用这个偏好。货币战争超频博弈用 `family:'currency'`、`season:'Voyage Into the Canvas'` 和 `runMode:'overclock'`。部分投资只记录了条件和数值，查看 `advice.candidates[].effects`。候选不全、资料缺失时不排行，最终选择仍由 Agent 负责。
 
 货币战争投资页可在 `strategy.state.investmentGoal` 指定本轮目标，例如 `guaranteed-coins`、`experience`、`free-refreshes`、`lucky-strike`、`on-field-eidolons`。立即收益和条件收益分开比较。补给和换人需要从当前画面提供候选。下例比较两种已观察的换人方案。
 
 ```js
 const advice = await game.adviseChoice({
-  version: '4.7', family: 'currency', season: 'Voyage Into the Canvas', runMode: 'overclock',
+  version: '4.8', family: 'currency', season: 'Voyage Into the Canvas', runMode: 'overclock',
   kind: 'lineup',
   state: { preferredBond: 'AoE ATK', bondCounts: { 'AoE ATK': 2, 'Galactic Voyager': 2 } },
   candidates: [
@@ -168,11 +168,11 @@ nodeRepl.write(advice);
 
 回放对照时，保留首个分歧帧和当时的输入。一组脚本开始执行录像中没有的移动后，后续旧帧无法验证这次移动的效果。实机中途重新接入的片段可单独统计到达目标的次数，不能拼成整关。
 
-适用于英文界面 4.7 版「差分宇宙·乐园漫记」。从旅情事记进入，核实存档、队伍、当前域编号、模式和用户授权后接入。用户只要求移动、代看选项或保留选择时，继续使用单目标导航或只读 `scan`。连续演算会自动处理已验证的免费选项。
+适用于英文界面 4.7 和 4.8 版「差分宇宙·乐园漫记」。从旅情事记进入，核实存档、队伍、当前域编号、模式和用户授权后接入。用户只要求移动、代看选项或保留选择时，继续使用单目标导航或只读 `scan`。连续演算会自动处理已验证的免费选项。
 
 ```js
 const result = await game.runDuRooms({
-  sessionId, cycleId, observe, version: '4.7', expansion: 'arcadian_chronicles',
+  sessionId, cycleId, observe, version: '4.8', expansion: 'arcadian_chronicles',
   startIndex: currentRoomNumber, maxRooms: 3, timeoutMs: 580000,
   enemyAssist: false,
   state: {

@@ -476,7 +476,8 @@ export function scoreDuOptions(kind, candidates, state = {}) {
           (c.name === undefined || (typeof c.name === 'string' && c.name.toLowerCase() === c.domain))
         : verifiedBlessing(c))) return [];
   const comparison = adviseGameChoice({ family: 'divergent', expansion: 'arcadian_chronicles',
-    version: '4.7', kind, candidates, state });
+    version: state.gameVersion ?? '4.7', kind, candidates, state });
+  if (comparison.candidates.length !== candidates.length) return [];
   const paths = Array.isArray(state.preferredPaths) ? state.preferredPaths : [];
   const domains = state.domainOrder;
   const ordered = Array.isArray(domains) && domains.length > 0 &&

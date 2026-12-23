@@ -97,9 +97,19 @@ test('sidebars without thresholds, invalid totals and incomplete swaps require r
   assert.match(unknown.missing[0], /缺少当季完整档位/);
 });
 
+test('4.8 overclock advice stays within the verified season and known offers', () => {
+  const frame = { ...scope, version: '4.8', kind: 'investment', state: { investmentGoal: 'damage' },
+    candidates: options(['Obstinate', 'Trauma Team', 'Market Vitality']) };
+  assert.deepEqual(adviseGameChoice(frame).preferredIds, ['2']);
+  for (const change of [{ season: 'unknown' }, { runMode: 'standard' },
+    { candidates: options(['unknown', 'Trauma Team', 'Market Vitality']) }]) {
+    assert.deepEqual(adviseGameChoice({ ...frame, ...change }).preferredIds, []);
+  }
+});
+
 test('wrong versions, modes, repeated IDs and malformed data never produce an input', () => {
   const frame = { ...scope, kind: 'supply', candidates: options(['Sparkle', 'Sparxie']), state: { preferredBond: 'Elation' } };
-  for (const item of [null, { ...frame, version: '4.8' }, { ...frame, runMode: 'standard' },
+  for (const item of [null, { ...frame, version: '4.9' }, { ...frame, runMode: 'standard' },
     { ...frame, family: 'divergent' }, { ...frame, season: undefined }, { ...frame, candidates: [null] },
     { ...frame, candidates: [frame.candidates[0], frame.candidates[0]] }]) {
     const advice = adviseCurrency(item);

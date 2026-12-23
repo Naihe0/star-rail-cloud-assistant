@@ -1,6 +1,9 @@
 // Read-only comparison for one observed decision. No input coordinates or actions.
 import { lookupContent } from './content/catalog.mjs';
 
+import { supportsCurrencySeason } from './currency.mjs';
+
+// The catalog retains the version of the original observations.
 const scope = { version: '4.7', mode: 'currency_overclock_voyage' };
 const lookup = (name, kind) => lookupContent(name, { ...scope, kind });
 const count = n => Number.isSafeInteger(n) && n >= 0;
@@ -150,8 +153,7 @@ function lineup(option, state) {
 export function adviseCurrency(frame) {
   const empty = reason => ({ candidates: [], preferredIds: [], missing: [reason] });
   const evaluate = new Map([['investment', investment], ['supply', supply], ['lineup', lineup]]).get(frame?.kind);
-  if (!evaluate || frame.family !== 'currency' || frame.version !== scope.version ||
-      frame.season !== 'Voyage Into the Canvas' || frame.runMode !== 'overclock') {
+  if (!evaluate || frame.family !== 'currency' || !supportsCurrencySeason(frame) || frame.runMode !== 'overclock') {
     return empty('当前版本、赛季、玩法模式或选项类型还缺少对应规则。');
   }
   const options = frame.candidates;

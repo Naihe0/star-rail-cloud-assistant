@@ -1570,7 +1570,7 @@ async function readRules(rgba, { scope = "all", strategy } = {}) {
       if (view) return view;
     }
     if (scope === "all" || scope === "strategy") {
-      const { inspectStrategyFrame, compareStrategyFrame } = await import("./strategy-vision-I54GJ5PJ.mjs");
+      const { inspectStrategyFrame, compareStrategyFrame } = await import("./strategy-vision-WKPJGQDX.mjs");
       const { inspectWaypointFrame } = await import("./waypoint-vision-DYLDZXC2.mjs");
       const view = inspectStrategyFrame(rgba, canvas2) ?? inspectWaypointFrame(rgba, canvas2);
       if (view) return strategy ? { ...view, advice: compareStrategyFrame(view, strategy) } : view;
@@ -1595,7 +1595,7 @@ async function readRules(rgba, { scope = "all", strategy } = {}) {
   return { kind: "unknown" };
 }
 async function battleState(rgba, includeChallenges = true) {
-  const { inspectBattleFrame } = await import("./battle-vision-FTZL5EH3.mjs");
+  const { inspectBattleFrame } = await import("./battle-vision-BPHKJLOP.mjs");
   const signal = inspectBattleFrame(rgba);
   if (signal) return signal;
   const result = planarResult(rgba);

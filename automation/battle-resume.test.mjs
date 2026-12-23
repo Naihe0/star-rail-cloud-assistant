@@ -107,15 +107,15 @@ test('a verified entry tolerates a bounded load animation, never an intervening 
   assert.equal(stale.clicks.length, 0);
 });
 
-test('Currency Wars can only continue one approved intermediate win to preparation', async () => {
-  const r = await replay([node, nextNode, image('preparation')], { family: 'currency' });
+for (const version of ['4.7', '4.8']) test(`Currency Wars ${version} only continues an approved intermediate win`, async () => {
+  const r = await replay([node, nextNode, image('preparation')], { family: 'currency', currency: { ...currency, version } });
   assert.equal(r.mode, 'done');
   assert.equal(r.next, 'currency');
   assert.deepEqual(r.clicks, [[960, 822]]);
   assert.deepEqual(r.actions, [{ action: 'currency.continueNode' }]);
   for (const change of [{ pendingChoice: true }, { finalNode: true }, { finalNode: undefined },
     { version: 'unknown' }, { goalSatisfied: true }, { runMode: 'standard' }]) {
-    const blocked = await replay([node, nextNode], { family: 'currency', currency: { ...currency, ...change } });
+    const blocked = await replay([node, nextNode], { family: 'currency', currency: { ...currency, version, ...change } });
     assert.equal(blocked.mode, 'agent');
     assert.deepEqual(blocked.clicks, []);
   }

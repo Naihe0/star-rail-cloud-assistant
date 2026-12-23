@@ -162,7 +162,10 @@ export function adviseGameChoice(frame = {}) {
   if (frame?.family === 'currency') return adviseCurrency(frame);
   const missing = [];
   let evaluate;
-  if (frame?.version === '4.7' && frame.family === 'divergent' && frame.expansion === 'arcadian_chronicles') {
+  // Reuse the historical catalog only for matching Arcadian routes and blessings.
+  const supported = frame?.version === '4.7' ||
+    (frame?.version === '4.8' && ['route', 'blessing'].includes(frame.kind));
+  if (supported && frame.family === 'divergent' && frame.expansion === 'arcadian_chronicles') {
     evaluate = new Map([['route', route], ['blessing', blessing], ['character', character], ['event', eventOption], ['curio', curio]]).get(frame.kind);
   }
   if (!evaluate) missing.push('当前版本、玩法模式或选项类型还缺少对应规则。');

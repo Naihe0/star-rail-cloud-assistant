@@ -104,7 +104,7 @@ test('replays the Dancer screen without spending or promoting a chance to a guar
 test('unknown rules, partial candidates, conflicting paths, duplicate IDs and wrong season do not rank options', () => {
   const fork = { ...divergent, kind: 'route', state: { preferredDomain: 'reward' }, candidates: routes };
   const checks = [
-    null, { ...fork, version: '4.8' }, { ...fork, expansion: 'unknown' }, { ...fork, candidates: [] },
+    null, { ...fork, version: '4.9' }, { ...fork, expansion: 'unknown' }, { ...fork, candidates: [] },
     { ...fork, candidates: [routes[0], routes[0]] }, { ...fork, candidates: [routes[1], { id: 'unknown' }] },
     { ...overclock, runMode: 'standard', kind: 'investment', candidates: investments },
     { ...fork, kind: 'blessing', candidates: [{ id: 'A', name: 'Serene Storm', path: 'hunt' }] },
@@ -148,4 +148,10 @@ test('Window of Fortune resolves snow-globe acquisition and discard using curren
   assert.deepEqual(missing.preferredIds, []);
   assert.ok(missing.missing.length);
   assert.ok(choose(discard, [snow, { ...snow, id: 'other' }]).missing.length);
+});
+
+test('4.8 Arcadian routes rank only in the supported expansion', () => {
+  const f = { ...divergent, version: '4.8', kind: 'route', state: { preferredDomain: 'reward' }, candidates: routes };
+  assert.deepEqual(adviseGameChoice(f).preferredIds, ['middle']);
+  assert.deepEqual(adviseGameChoice({ ...f, expansion: 'unknown' }).preferredIds, []);
 });

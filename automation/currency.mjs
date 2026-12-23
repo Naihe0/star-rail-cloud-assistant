@@ -3,7 +3,7 @@
  * authorization, safety overlays and checking the resulting screen after each action.
  * Buttons are enabled control IDs from the current UI, never stored coordinates.
  *
- * Common fields: version ("4.7"), season ("Voyage Into the Canvas"), screen, buttons[].
+ * Common fields: version ("4.7" or "4.8"), season ("Voyage Into the Canvas"), screen, buttons[].
  * goal.kind: "weekly", "rank" or "season". goal.runMode ("standard" or "overclock")
  * permits play in that chosen mode. Omitting it allows a claim-only task.
  * goal.rewardPage and goal.rewardIds[] identify exactly which FREE rows may be claimed.
@@ -49,8 +49,12 @@ function claimReward(frame) {
     { page: claim.page, rewardIds: [...claim.ids] });
 }
 
+export function supportsCurrencySeason(frame) {
+  return ['4.7', '4.8'].includes(frame?.version) && frame.season === 'Voyage Into the Canvas';
+}
+
 export function decideCurrency(frame) {
-  if (frame?.version !== '4.7' || frame.season !== 'Voyage Into the Canvas') {
+  if (!supportsCurrencySeason(frame)) {
     return agent('核对版本、赛季名称和当前规则，再选择流程。');
   }
   const { goal } = frame;

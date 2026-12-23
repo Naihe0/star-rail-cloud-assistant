@@ -21,11 +21,22 @@ function expectAgent(frame) {
   assert.equal(decideCurrency(frame).mode, 'agent');
 }
 
+test('4.8 Voyage requires the existing save, ready formation and exact free claim', () => {
+  const current = frame => ({ ...frame, version: '4.8' });
+  assert.equal(decideCurrency(current(resume)).action, 'currency.resume');
+  assert.equal(decideCurrency(current(prepared)).action, 'currency.startBattle');
+  assert.equal(decideCurrency(current(claim)).action, 'currency.claim');
+  expectAgent(current({ ...resume, savedMode: 'overclock' }));
+  expectAgent(current({ ...resume, season: 'unknown' }));
+  expectAgent(current({ ...prepared, pendingChoice: true }));
+  expectAgent(current({ ...claim, claim: { ...claim.claim, free: false } }));
+});
+
 test('only resume a visible matching save in the chosen mode', () => {
   assert.equal(decideCurrency(resume).action, 'currency.resume');
   for (const override of [
     { savedNode: '' }, { savedMode: 'overclock' }, { buttons: ['new-run'] },
-    { goal: { kind: 'rank' } }, { version: '4.8' }, { season: 'Different Season' },
+    { goal: { kind: 'rank' } }, { version: '4.9' }, { season: 'Different Season' },
     { goal: { kind: 'rank', runMode: 'overclock' }, runMode: 'overclock', savedMode: 'overclock' },
   ]) expectAgent({ ...resume, ...override });
   assert.equal(decideCurrency({

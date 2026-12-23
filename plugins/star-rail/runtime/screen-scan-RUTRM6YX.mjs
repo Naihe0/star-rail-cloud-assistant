@@ -3,8 +3,8 @@ import {
   reviewJpeg,
   reviewRegions,
   scanScreen
-} from "./chunk-UYQPWMRT.mjs";
-import "./chunk-XSGCHCKS.mjs";
+} from "./chunk-G6LGIRIG.mjs";
+import "./chunk-Q6PXUPRX.mjs";
 import "./chunk-TXLJWWDA.mjs";
 import "./chunk-BJT4QYG3.mjs";
 import "./chunk-WOR4HFKT.mjs";

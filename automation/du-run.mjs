@@ -101,7 +101,7 @@ export function inspectDuScreen(rgba, state, detectors = {}) {
 
 // A route confirmation is an intention. Credit a room only after two
 // sightings of the next numbered room and the corresponding destination.
-export function createDuProgress({ startIndex, maxRooms = 3, chestOpened = false, state = {},
+export function createDuProgress({ version, startIndex, maxRooms = 3, chestOpened = false, state = {},
   verifiedFleaMarketDraws, verifiedMealDraws, verifiedEliteGift, verifiedBossGift, strategyMode = 'hybrid', fromEntry = false }, sameCards = duChoice.sameDuCards) {
   if (![startIndex, maxRooms].every(n => Number.isInteger(n) && n >= 1 && n <= 13)) {
     throw new RangeError('请按当前存档核实起始域编号和连续测试上限。');
@@ -110,7 +110,7 @@ export function createDuProgress({ startIndex, maxRooms = 3, chestOpened = false
   let lastNotice, fought = false, bypass, pending, enteredDoor = false;
   let previousPrints, dismissedPrints, fragmentArrival = false;
   if (!['hybrid', 'agent', 'default'].includes(strategyMode)) throw new TypeError('Unknown DU strategy mode');
-  const strategy = { ...state, paths: { ...state.paths } };
+  const strategy = { ...state, gameVersion: version ?? '4.7', paths: { ...state.paths } };
   if (strategyMode === 'default') {
     strategy.preferredDomain ??= 'combat';
     strategy.domainOrder ??= ['store', 'combat', 'wealth', 'reward', 'blank', 'occurrence', 'aberration'];
@@ -573,7 +573,7 @@ export function duHandoff(view, reason, index, mode = 'agent') {
 export async function runDuRooms(tab, options, detectors = {}) {
   const { sessionId, cycleId, observe, record, signal, onFrame, timeoutMs = 150000,
     afterInputAt, now = Date.now, wait: sleep = pause } = options;
-  if (options.version !== '4.7' || options.expansion !== 'arcadian_chronicles' ||
+  if (!['4.7', '4.8'].includes(options.version) || options.expansion !== 'arcadian_chronicles' ||
       !Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 600000) {
     throw new TypeError('请核对版本、乐园漫记主题及测试时限。');
   }

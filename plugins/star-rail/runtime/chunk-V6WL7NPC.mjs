@@ -219,6 +219,7 @@ function matches(view, patch, minimum, xRadius = 3, yOffsets = [0, -1, 1]) {
   }
   return false;
 }
+var currencyOffsets = [0, -1, 1, 2];
 var resultOffsets = [0, -1, 1, 2, 3];
 var exitLabel = { ...templates.exit, maxMeanError: 30 };
 var relicLayouts = [0, -18].map((shift) => ({
@@ -252,10 +253,10 @@ function inspectBattleFrame(image) {
   if (goldAutoIndicator(view) && (matches(view, templates.auto, 0.77, 4) || matches(view, templates.autoLeft, 0.77, 4)) && (matches(view, templates.pause, 0.78, 4) || matches(view, templates.speed, 0.78, 4))) {
     return { kind: "battle", autoBattle: true };
   }
-  if (matches(view, templates.battle, 0.75) && (matches(view, templates.bench, 0.73) || matches(view, templates.phase, 0.8))) {
+  if (matches(view, templates.battle, 0.75, 3, currencyOffsets) && (matches(view, templates.bench, 0.73, 3, currencyOffsets) || matches(view, templates.phase, 0.8))) {
     return { kind: "preparation", family: "currency" };
   }
-  if (matches(view, templates.coins, 0.76) && matches(view, templates.completed, 0.78) && matches(view, templates.continueChallenge, 0.75)) {
+  if (matches(view, templates.coins, 0.76) && matches(view, templates.completed, 0.78) && matches(view, templates.continueChallenge, 0.75, 3, currencyOffsets)) {
     return { kind: "battleResult", family: "currency", victory: true };
   }
   if (relicVictory(view)) {

@@ -4,7 +4,7 @@ import {
   createFrameReader,
   inspectGameFrame,
   watchBattle
-} from "./chunk-XSGCHCKS.mjs";
+} from "./chunk-Q6PXUPRX.mjs";
 import "./chunk-TXLJWWDA.mjs";
 import "./chunk-BJT4QYG3.mjs";
 import "./chunk-WOR4HFKT.mjs";

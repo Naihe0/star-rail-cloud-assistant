@@ -4,7 +4,7 @@ import { battleTemplates } from './battle-templates.mjs';
 import { inspectBattleFrame } from './battle-vision.mjs';
 
 // Compose only the controls under test, leaving the rest of the viewport blank.
-function frame(symbols, { pad = 0, gold = true, brightness = 1, relicShift } = {}) {
+function frame(symbols, { pad = 0, gold = true, brightness = 1, lowerShift = 0, relicShift } = {}) {
   const width = 880 + 2 * pad;
   const height = 495;
   const data = new Uint8ClampedArray(width * height * 4);
@@ -12,6 +12,7 @@ function frame(symbols, { pad = 0, gold = true, brightness = 1, relicShift } = {
     const patch = battleTemplates[name];
     const relicTitle = name === 'completed' && relicShift !== undefined;
     let top = patch.y;
+    if (['battle', 'bench', 'continueChallenge'].includes(name)) top += lowerShift;
     if (relicTitle) top += 9 + relicShift;
     if (name === 'conversion') top += relicShift ?? 0;
     const pixels = Buffer.from(patch.pixels, 'base64');
@@ -63,6 +64,15 @@ test('Currency Wars preparation and intermediate victory are read-only handoffs'
     { kind: 'battleResult', family: 'currency', victory: true });
   assert.equal(inspectBattleFrame(frame(['coins', 'completed'])), null);
   assert.equal(inspectBattleFrame(frame(['completed', 'continueChallenge'])), null);
+});
+
+test('cloud Currency Wars lower controls tolerate scaling but not a sliding result', () => {
+  const options = { pad: 96, lowerShift: 2 };
+  const labels = ['coins', 'completed', 'continueChallenge'];
+  assert.equal(inspectBattleFrame(frame(['battle', 'bench'], options)).kind, 'preparation');
+  assert.equal(inspectBattleFrame(frame(labels, options)).family, 'currency');
+  assert.equal(inspectBattleFrame(frame(labels.slice(1), options)), null);
+  assert.equal(inspectBattleFrame(frame(labels, { lowerShift: 5 })), null);
 });
 
 test('Chinese relic results confirm victory and reward type before exposing Exit', () => {
