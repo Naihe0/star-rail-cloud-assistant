@@ -2,12 +2,12 @@
 import {
   createCuaDriver,
   createWorkflow
-} from "./chunk-OKCBFT7B.mjs";
+} from "./chunk-5NRUTRAZ.mjs";
 import {
   allowBattlePoll,
   classifyGameFrame,
   createFrameReader
-} from "./chunk-Q6PXUPRX.mjs";
+} from "./chunk-OXLA2Q6K.mjs";
 import "./chunk-TXLJWWDA.mjs";
 import "./chunk-TLLVKAEB.mjs";
 import "./chunk-BJT4QYG3.mjs";
@@ -129,7 +129,7 @@ async function runBattleResume(tab, options) {
     getAXState: (request) => tab.getAXState(request)
   }, async () => current, { now, trainingCapture: record });
   let misses = 0, wait = start === options.afterInputAt ? 16 : 0;
-  let lastBattle = !cw && options.verifiedBattleEntry === true ? start : -Infinity;
+  let lastBattle = options.verifiedBattleEntry === true ? start : -Infinity;
   try {
     while (now() < end) {
       signal?.throwIfAborted();
@@ -172,6 +172,9 @@ async function runBattleResume(tab, options) {
             console.warn(error.message);
           }
         }
+        if (cw && view.kind === "planeTransition") return finish("agent", "请核实新位面与节点路线。", "review");
+        if (cw && view.kind === "bossPreview") return finish("agent", "请核实首领预告与敌方词缀。", "review");
+        if (cw && view.choiceKind === "chimera") return finish("agent", "请先选择兽园奇美拉。", "choice");
         if (cw && view.kind === "strategy" && view.choiceKind === "investment") {
           return finish("agent", "已进入投资选择，请核实候选。", "choice");
         }
@@ -199,7 +202,7 @@ async function runBattleResume(tab, options) {
         }
         candidate = void 0;
         if (++misses > 3) {
-          if (!actions.length && !cw && misses <= 8 && now() - lastBattle < 13e3) {
+          if (!actions.length && misses <= (cw ? 16 : 8) && now() - lastBattle < (cw ? 2e4 : 13e3)) {
             stats.transitionPolls = (stats.transitionPolls ?? 0) + 1;
           } else if (actions.length || !allowBattlePoll(frame.rgba, options.predictScreen, stats)) {
             return finish("agent", "尚未确认结算或返回，请检查当前画面。");

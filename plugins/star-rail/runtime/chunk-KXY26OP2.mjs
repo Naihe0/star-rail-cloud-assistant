@@ -2,7 +2,7 @@
 import {
   classifyGameFrame,
   createFrameReader
-} from "./chunk-Q6PXUPRX.mjs";
+} from "./chunk-OXLA2Q6K.mjs";
 
 // automation/screen-scan.mjs
 import { setTimeout as delay } from "node:timers/promises";
@@ -18,6 +18,9 @@ var handoff = {
   activityGuide: "activity",
   weeklyRewards: "weekly",
   interaction: "universe",
+  choice: "choice",
+  bossPreview: "review",
+  planeTransition: "review",
   strategy: "choice",
   field: "field",
   map: "map",

@@ -80,6 +80,43 @@ function relicVictory(view) {
     matches(view, layout.conversion, 0.74, 8, resultOffsets));
 }
 
+// The Beast Garden panel leaves Battle and the bench visible. Match the
+// mint header and green footer in the centered 880 x 495 game area.
+function chimeraPanel({ data, scale, left, top, stride }) {
+  function green(x, y, min) {
+    const i = stride * Math.round(top + y * scale) + 4 * Math.round(left + x * scale);
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    return g > min && g - r > 32 && g > b && b - r > 20;
+  }
+  return [425, 528, 601].filter(x => green(x, 35, 155)).length >= 2 &&
+    [420, 477, 550].some(x => green(x, 215, 85));
+}
+
+// Read-only handoff for the red enemy banner over a blurred board.
+function bossPreview({ data, scale, left, top, stride }) {
+  function patch(x, y, red) {
+    const i = stride * Math.round(top + y * scale) + 4 * Math.round(left + x * scale);
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    return red ? r > 70 && r > 2 * g && r > 1.8 * b : Math.max(r, g, b) < 55 && b > g;
+  }
+  return patch(410, 175, true) && patch(410, 205, true) && patch(410, 218, true) &&
+    patch(70, 180, true) && patch(95, 240, true) && patch(410, 226) && patch(700, 182) &&
+    patch(680, 275) && patch(620, 210);
+}
+
+// Only identify the transition for visual review. Neither the plane badge
+// nor the route below it authorizes a click or proves a victory.
+function currencyPlane({ data, scale, left, top, stride }) {
+  function color(x, y, gold) {
+    const i = stride * Math.round(top + y * scale) + 4 * Math.round(left + x * scale);
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    return gold ? r > 190 && g > 140 && b < 150 && r - b > 75 : b > r + 18 && b > g + 16 && r < 100;
+  }
+  if (![200, 240, 414, 470, 645].every(x => color(x, 291, false) && color(x, 407, false))) return;
+  if (color(414, 188, true) && color(440, 188, true) && color(470, 225, true) && color(645, 225, false)) return 2;
+  if (color(663, 188, true) && color(693, 188, true) && color(645, 225, true) && color(414, 225, false)) return 3;
+}
+
 function goldAutoIndicator({ data, scale, left, top, stride }) {
   let gold = 0;
   for (let y = 16; y < 28; y++) {
@@ -110,12 +147,16 @@ export function inspectBattleFrame(image) {
   }
   if (matches(view, templates.battle, 0.75, 3, currencyOffsets) &&
       (matches(view, templates.bench, 0.73, 3, currencyOffsets) || matches(view, templates.phase, 0.80))) {
+    if (chimeraPanel(view)) return { kind: 'choice', family: 'currency', choiceKind: 'chimera' };
     return { kind: 'preparation', family: 'currency' };
   }
   if (matches(view, templates.coins, 0.76) && matches(view, templates.completed, 0.78) &&
       matches(view, templates.continueChallenge, 0.75, 3, currencyOffsets)) {
     return { kind: 'battleResult', family: 'currency', victory: true };
   }
+  const plane = currencyPlane(view);
+  if (plane) return { kind: 'planeTransition', family: 'currency', plane };
+  if (bossPreview(view)) return { kind: 'bossPreview', family: 'currency' };
   if (relicVictory(view)) {
     return { kind: 'battleResult', family: 'relic', victory: true,
       exit: [Math.round(view.left + 328 * scale), Math.round(view.top + 447 * scale)] };

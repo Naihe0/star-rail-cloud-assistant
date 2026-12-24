@@ -5,7 +5,7 @@ const handoff = {
   training: 'daily', assignments: 'daily', supply: 'daily', itemsObtained: 'receipt',
   battle: 'watchBattle', battleResult: 'result', planarResult: 'result', preparation: 'currency',
   activityGuide: 'activity', weeklyRewards: 'weekly', interaction: 'universe',
-  strategy: 'choice', field: 'field', map: 'map', missions: 'missions', story: 'story', duResult: 'receipt',
+  choice: 'choice', bossPreview: 'review', planeTransition: 'review', strategy: 'choice', field: 'field', map: 'map', missions: 'missions', story: 'story', duResult: 'receipt',
   survivalIndex: 'stage', stageSetup: 'stage', planarSetup: 'stage', party: 'stage',
 };
 

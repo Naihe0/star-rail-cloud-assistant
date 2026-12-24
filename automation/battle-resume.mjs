@@ -86,7 +86,7 @@ export async function runBattleResume(tab, options) {
   let misses = 0, wait = start === options.afterInputAt ? 16 : 0;
   // A stage load or a character cut-in can hide every battle control. Extend
   // observation only, never the validity of a candidate or a previous button.
-  let lastBattle = !cw && options.verifiedBattleEntry === true ? start : -Infinity;
+  let lastBattle = options.verifiedBattleEntry === true ? start : -Infinity;
   try {
     while (now() < end) {
       signal?.throwIfAborted();
@@ -121,6 +121,9 @@ export async function runBattleResume(tab, options) {
               stateKey: JSON.stringify([view.kind, view.stageKind, view.choiceKind]) });
           } catch (error) { console.warn(error.message); }
         }
+        if (cw && view.kind === 'planeTransition') return finish('agent', '请核实新位面与节点路线。', 'review');
+        if (cw && view.kind === 'bossPreview') return finish('agent', '请核实首领预告与敌方词缀。', 'review');
+        if (cw && view.choiceKind === 'chimera') return finish('agent', '请先选择兽园奇美拉。', 'choice');
         if (cw && view.kind === 'strategy' && view.choiceKind === 'investment') {
           return finish('agent', '已进入投资选择，请核实候选。', 'choice');
         }
@@ -151,7 +154,7 @@ export async function runBattleResume(tab, options) {
         }
         candidate = undefined;
         if (++misses > 3) {
-          if (!actions.length && !cw && misses <= 8 && now() - lastBattle < 13_000) {
+          if (!actions.length && misses <= (cw ? 16 : 8) && now() - lastBattle < (cw ? 20_000 : 13_000)) {
             stats.transitionPolls = (stats.transitionPolls ?? 0) + 1;
           } else if (actions.length || !allowBattlePoll(frame.rgba, options.predictScreen, stats)) {
             return finish('agent', '尚未确认结算或返回，请检查当前画面。');

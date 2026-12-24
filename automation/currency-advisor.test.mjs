@@ -118,3 +118,27 @@ test('wrong versions, modes, repeated IDs and malformed data never produce an in
     assert.equal(Object.hasOwn(advice, 'action'), false);
   }
 });
+
+test('4.8 standard investments use verified names and explicit objectives only', () => {
+  const request = { ...scope, version: '4.8', runMode: 'standard', kind: 'investment',
+    candidates: options(['All-Out Arms', 'Renegotiation: Gold', 'Delayed Returns']),
+    state: { investmentGoal: 'delayed-damage' } };
+  assert.deepEqual(adviseGameChoice(request).preferredIds, ['3']);
+  for (const change of [{ version: '4.7' }, { season: 'unknown' }, { state: {} },
+    { candidates: options(['unknown', 'All-Out Arms', 'Delayed Returns']) },
+    { candidates: options(['All-Out Arms', 'All-Out Arms', 'Delayed Returns']) }]) {
+    assert.deepEqual(adviseGameChoice({ ...request, ...change }).preferredIds, []);
+  }
+});
+
+test('standard rank investment offers are identified by name independently of card position', () => {
+  for (const [cards, investmentGoal, preferred] of [
+    [['Complimentary Upgrade', 'Sucker Punch', 'Grassroots Contribution'], 'wave-vulnerability', '2'],
+    [['Role Model: Gold', '4-Cost Promotion', 'Lucky Star Blessing'], 'role-model', '1'],
+  ]) {
+    const advice = adviseCurrency({ ...scope, version: '4.8', runMode: 'standard', kind: 'investment',
+      candidates: options(cards), state: { investmentGoal } });
+    assert.deepEqual(advice.preferredIds, [preferred]);
+    assert.equal(Object.hasOwn(advice, 'action'), false);
+  }
+});

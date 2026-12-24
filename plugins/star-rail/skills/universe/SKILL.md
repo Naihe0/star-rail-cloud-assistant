@@ -5,7 +5,7 @@ description: 星轨助手的差分宇宙、模拟宇宙、货币战争、周奖�
 
 先按[任务登记](../../references/jobs.md)核对任务，绑定排队的 jobId 和 home。差分宇宙用 du，模拟宇宙用 simulated，货币战争用 currency，共享周奖励用 weekly。先取新帧确认 job.bound，再用 job.checkScope(goal)。按[连接与复核](../../references/cloud.md)读取真实标签和界面。分清赛季、模式、存档和本次目标。不要把续档改成重开。
 
-4.7 和 4.8 均传实际游戏版本。4.8 的乐园漫记使用 `version:'4.8'`、`expansion:'arcadian_chronicles'`，仅复用已知路线与祝福的比较规则。货币战争仅在核实 `season:'Voyage Into the Canvas'` 后传入当前版本、赛季和实际模式，战后续接也在 currency 对象中传入这些字段。超频建议沿用 4.7 资料，逐项对照当前说明。陌生效果、换季或末节点交给 Agent 复核。
+4.7 和 4.8 均传实际游戏版本。4.8 的乐园漫记使用 `version:'4.8'`、`expansion:'arcadian_chronicles'`，仅复用已知路线与祝福的比较规则。货币战争仅在核实 `season:'Voyage Into the Canvas'` 后传入当前版本、赛季和实际模式，战后续接也在 currency 对象中传入这些字段。标准升段用 rank 和 standard。核实普通战斗已开始时，战后续接传 verifiedBattleEntry:true。奇美拉、首领预告和位面转换需读新帧复核。标准投资可按当前三张卡及明确目标调用只读建议。超频建议沿用 4.7 资料，逐项对照当前说明。陌生效果、换季或末节点交给 Agent 复核。
 
 差分宇宙连续演算在核实入口后使用 `game.runDuRooms`。仅在进房时就开始运行才标记 fromEntry。按 handoff.kind 与最新画面交接，只有确认进入战斗或读到胜利回执才算接敌。默认 hybrid 只处理已核实的免费分支。未知策略交给 Agent，资源取舍需在授权内。用 stats.fullRooms 核算完整过房数。
 

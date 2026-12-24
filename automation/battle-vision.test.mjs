@@ -88,3 +88,30 @@ test('incomplete inputs, black frames and small crops have no evidence', () => {
     assert.equal(inspectBattleFrame(image), null);
   }
 });
+
+test('the Beast Garden overlay takes precedence over exposed preparation controls', () => {
+  const im = frame(['battle', 'bench'], { pad: 60 });
+  for (const x of [425, 528]) im.data.set([113, 210, 179, 255], (35 * im.width + 60 + x) * 4);
+  assert.equal(inspectBattleFrame(im).kind, 'preparation');
+  im.data.set([74, 129, 111, 255], (215 * im.width + 60 + 477) * 4);
+  assert.deepEqual(inspectBattleFrame(im), { kind: 'choice', family: 'currency', choiceKind: 'chimera' });
+});
+
+test('boss preview needs both the red stripe and the dark enemy panel', () => {
+  const im = frame([]);
+  const put = (x, y, rgb) => im.data.set(rgb, (y * im.width + x) * 4);
+  for (const [x, y] of [[410, 175], [410, 205], [410, 218], [70, 180], [95, 240]]) put(x, y, [144, 22, 41]);
+  assert.equal(inspectBattleFrame(im), null);
+  for (const [x, y] of [[410, 226], [700, 182], [680, 275], [620, 210]]) put(x, y, [24, 22, 32]);
+  assert.deepEqual(inspectBattleFrame(im), { kind: 'bossPreview', family: 'currency' });
+});
+
+test('a plane badge needs the transition background and a dim neighboring plane', () => {
+  const im = frame([]);
+  const put = (x, y, rgb) => im.data.set(rgb, (y * im.width + x) * 4);
+  for (const x of [200, 240, 414, 470, 645]) for (const y of [291, 407]) put(x, y, [42, 32, 76]);
+  for (const [x, y] of [[414, 188], [440, 188], [470, 225]]) put(x, y, [240, 190, 71]);
+  assert.equal(inspectBattleFrame(im), null);
+  put(645, 225, [45, 31, 78]);
+  assert.deepEqual(inspectBattleFrame(im), { kind: 'planeTransition', family: 'currency', plane: 2 });
+});

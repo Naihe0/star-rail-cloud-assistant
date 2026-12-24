@@ -133,13 +133,17 @@ nodeRepl.write(result);
 | story | story | `phase` 区分 `missions`、`trackedMission`、`dialogue`。给出标签、导航状态或选项候选，不执行输入。 |
 | duResult | duResult | 只读核对英文周期演算 13/13 成功报告，`next` 为 `receipt`。保存和返回由 Agent 判断。 |
 | stage | survivalIndex、stageSetup、planarSetup、party | 复核难度、资源、报价和队伍。 |
-| battle | battle、battleResult、planarResult、preparation | 长时间等待用 `watchBattle`。花萼或通用胜利页的类型不能证明已获得某件物品。 |
+| battle | battle、battleResult、planarResult、preparation、choice、bossPreview、planeTransition | 长时间等待用 `watchBattle`。花萼或通用胜利页的类型不能证明已获得某件物品。 |
 | interaction | interaction | 差分宇宙的 F 提示和地标分别读取。移动由房间导航脚本核验。 |
 | strategy | strategy | 已收录的祝福、奇物、路牌和投资卡。保留残缺候选交给 Agent。 |
 
 需要比较三张候选时，把当前已确认的版本、模式和局内状态放入 `strategy`。例如 4.8 版《乐园漫记》可传 `{version:'4.8', family:'divergent', expansion:'arcadian_chronicles', state:{preferredDomain:'wealth'}}`。只在本次明确优先财富域时使用这个偏好。货币战争超频博弈用 `family:'currency'`、`season:'Voyage Into the Canvas'` 和 `runMode:'overclock'`。部分投资只记录了条件和数值，查看 `advice.candidates[].effects`。候选不全、资料缺失时不排行，最终选择仍由 Agent 负责。
 
-货币战争投资页可在 `strategy.state.investmentGoal` 指定本轮目标，例如 `guaranteed-coins`、`experience`、`free-refreshes`、`lucky-strike`、`on-field-eidolons`。立即收益和条件收益分开比较。补给和换人需要从当前画面提供候选。下例比较两种已观察的换人方案。
+标准博弈升段使用 `plan: {kind:'rank', runMode:'standard'}`。确认本场普通节点已开战后，传 `verifiedBattleEntry:true` 给 `runBattleResume`，允许在过场期间多观察，仍需两帧胜利和同一可用按钮。奇美拉、首领预告和位面切换交给 Agent，查看 `view.choiceKind`、`view.kind` 和 `view.plane`。进入整备页后还可能弹出投资或商店，必须在新帧确认所有选择处理完毕。末节点禁用普通续接。
+
+4.8 标准博弈投资可传 `runMode:'standard'`、`kind:'investment'` 和本帧三张卡的完整英文名及独立 id。核实触发条件后按本局目标指定 `state.investmentGoal`。已支持 `wave-vulnerability`、`one-cost-defense`、`encounter-rewards`、`weapon-master`、`later-investment`、`delayed-damage`、`role-model`、`four-cost-upgrade`、`lucky-strike`。只读建议不执行输入。未确认的候选不排名。
+
+货币战争超频博弈投资页可在 `strategy.state.investmentGoal` 指定本轮目标，例如 `guaranteed-coins`、`experience`、`free-refreshes`、`lucky-strike`、`on-field-eidolons`。立即收益和条件收益分开比较。补给和换人需要从当前画面提供候选。下例比较两种已观察的换人方案。
 
 ```js
 const advice = await game.adviseChoice({

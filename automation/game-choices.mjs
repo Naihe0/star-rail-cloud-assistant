@@ -155,7 +155,7 @@ function character(candidate, state) {
 /**
  * adviseGameChoice({family, version, expansion|season, kind, state, candidates})
  * divergent: arcadian_chronicles; kinds route, blessing, character, event, curio.
- * currency: Voyage Into the Canvas, runMode overclock; kinds investment, supply, lineup.
+ * currency: Voyage Into the Canvas, overclock: investment, supply, lineup. Standard 4.8: investment only.
  * Uses observations from this decision only. preferredIds can be empty or tied.
  */
 export function adviseGameChoice(frame = {}) {

@@ -165,6 +165,34 @@ function investmentFacts(id, f) {
       return [`本局场内角色星魂等级提升 ${f.eidolonLevelIncrease} 级。`, { "on-field-eidolons": f.eidolonLevelIncrease }];
   }
 }
+var standardOffers = /* @__PURE__ */ new Map([
+  ["Sucker Punch", ["每波开始对生命上限最高的敌人造成 1000% 基础伤害，并使其受到的伤害提高 30%。", "wave-vulnerability"]],
+  ["Grassroots Contribution", ["每个上阵一费角色提供 6% 速度增幅与 4% 减伤，三星一费角色提供三倍效果。", "one-cost-defense"]],
+  ["Complimentary Upgrade", ["本局遭遇奖励提升一级，四级遭遇也有额外奖励。", "encounter-rewards"]],
+  ["All-Out Arms", ["获得一件武器大师，额外提供 5% 幸运一击率、幸运一击伤害与速度增幅。", "weapon-master"]],
+  ["Renegotiation: Gold", ["获得一个基础武器箱，进入五个新节点后再选一次不可刷新的金色投资。", "later-investment"]],
+  ["Role Model: Gold", ["最高伤害角色场内外强度提高 40%，其余队员提高 10%。", "role-model"]],
+  ["4-Cost Promotion", ["下一名购买的四费角色直接升至二星，另获得 12 枚金币。", "four-cost-upgrade"]],
+  ["Lucky Star Blessing", ["获得一颗幸运星，全队幸运一击率提高 15%，速度增幅提高 5%。", "lucky-strike"]],
+  ["Delayed Returns", ["战斗经过 60 行动值后，全队伤害增幅提高 40%。", "delayed-damage"]]
+]);
+function standardInvestment(options, state) {
+  const candidates = options.map((option) => {
+    const row = result(option.id);
+    const fact = standardOffers.get(option.name);
+    if (!fact) row.missing.push("请核对标准博弈新卡牌。");
+    else {
+      row.reasons.push(fact[0]);
+      row.priority = Number(fact[1] === state.investmentGoal);
+    }
+    return row;
+  });
+  const missing = candidates.flatMap((c) => c.missing);
+  if (options.length !== 3 || !names(options.map((o) => o.name))) missing.push("需要三张不同的投资卡。");
+  const chosen = candidates.filter((c) => c.priority > 0);
+  if (chosen.length !== 1) missing.push("请对照卡面指定本轮目标。");
+  return { candidates, preferredIds: missing.length ? [] : [chosen[0].id], missing };
+}
 function investment(option, state, record) {
   const row = result(option.id);
   const facts = record && investmentFacts(record.id, record.fields);
@@ -240,7 +268,8 @@ function lineup(option, state) {
 function adviseCurrency(frame) {
   const empty = (reason) => ({ candidates: [], preferredIds: [], missing: [reason] });
   const evaluate = (/* @__PURE__ */ new Map([["investment", investment], ["supply", supply], ["lineup", lineup]])).get(frame?.kind);
-  if (!evaluate || frame.family !== "currency" || !supportsCurrencySeason(frame) || frame.runMode !== "overclock") {
+  const standard = frame?.version === "4.8" && frame.runMode === "standard" && frame.kind === "investment";
+  if (!evaluate || frame.family !== "currency" || !supportsCurrencySeason(frame) || !standard && frame.runMode !== "overclock") {
     return empty("当前版本、赛季、玩法模式或选项类型还缺少对应规则。");
   }
   const options = frame.candidates;
@@ -248,6 +277,7 @@ function adviseCurrency(frame) {
     return empty("需要本帧完整候选及互不重复的标识。");
   }
   const state = frame.state ?? {};
+  if (standard) return standardInvestment(options, state);
   const records2 = frame.kind === "lineup" ? [] : options.map((c) => lookup(c.name, frame.kind === "supply" ? "lineup-character" : "investment"));
   const candidates = options.map((c, i) => evaluate(c, state, records2[i]));
   const missing = candidates.flatMap((c) => c.missing.map((m) => `${c.id}：${m}`));

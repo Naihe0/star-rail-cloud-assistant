@@ -5,7 +5,7 @@ import {
 import {
   createCuaDriver,
   createWorkflow
-} from "./chunk-OKCBFT7B.mjs";
+} from "./chunk-5NRUTRAZ.mjs";
 import {
   assignmentCloseAt,
   assignmentItems,
@@ -14,7 +14,7 @@ import {
   createFrameReader,
   matchesAssignmentReceipt,
   recognizeAssignmentPage
-} from "./chunk-Q6PXUPRX.mjs";
+} from "./chunk-OXLA2Q6K.mjs";
 import "./chunk-TXLJWWDA.mjs";
 import "./chunk-TLLVKAEB.mjs";
 import "./chunk-BJT4QYG3.mjs";

@@ -174,3 +174,17 @@ test('an AX failure after the relic Exit still reports the one attempted click',
   assert.deepEqual(r.clicks, [[736, 894]]);
   assert.deepEqual(r.actions, [{ action: 'daily.leaveResult' }]);
 });
+
+test('standard 4.8 battle entry waits through cut-ins without extending input authorization', async () => {
+  const load = Array.from({ length: 10 }, (_, i) => image('unknown', i % 3));
+  const opts = { family: 'currency', verifiedBattleEntry: true, currency: { ...currency, version: '4.8',
+    runMode: 'standard', goal: { kind: 'rank', runMode: 'standard' } } };
+  const r = await replay([...load, node, nextNode, image('preparation')], opts);
+  assert.equal(r.stats.transitionPolls, 7);
+  assert.equal(r.next, 'currency');
+  assert.deepEqual(r.actions, [{ action: 'currency.continueNode' }]);
+  const blocked = await replay([...load, [node, { auth: 'captcha' }]], opts);
+  assert.equal(blocked.mode, 'stop');
+  assert.deepEqual(blocked.clicks, []);
+  assert.equal((await replay([...load, ...load.slice(1)], opts)).stats.observations, 17);
+});
