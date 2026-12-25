@@ -56,4 +56,9 @@ test('Currency Wars rules keep the corresponding mode and mechanic', () => {
   assert.deepEqual(overclock.verified.map(record => record.mode), ['currency_overclock_voyage']);
   const [armor] = contentDetails('scapegoat', {kind: 'plot-armor'});
   assert.equal(armor.verified[0].fields.enemyDifficultyIncrease, 3);
+  const [sunday] = contentDetails('星期日', {family:'currency',kind:'currency-character'});
+  const observed = sunday.verified.find(v => v.mode === 'currency_overclock_voyage');
+  assert.deepEqual(observed.fields.roles,['support']);
+  assert.ok(observed.fields.bondsZh.includes('连击'));
+  assert.ok(observed.fieldSources.roles.some(source => source.includes('gameplay-rules.json#')));
 });

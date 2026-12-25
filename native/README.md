@@ -76,7 +76,7 @@ $rail = '.\native\windows\control.ps1'
 
 ### 可选的 Windows 分身启动服务
 
-v0.9.5 支持当前 Windows 管理员账户、受保护的同账号分身、当前用户自启保护、已选择厂商保护且至少一项须暂停的组合。游戏路径限定在 `%ProgramFiles%\miHoYo Launcher\games\Star Rail Game\StarRail.exe`。只开分身、单独启动游戏、接回控制器和更改系统组件仍使用各自的授权流程。
+v0.9.6 插件继续使用 0.9.5 版启动服务协议。支持当前 Windows 管理员账户、受保护的同账号分身、当前用户自启保护、已选择厂商保护且至少一项须暂停的组合。游戏路径限定在 `%ProgramFiles%\miHoYo Launcher\games\Star Rail Game\StarRail.exe`。只开分身、单独启动游戏、接回控制器和更改系统组件仍使用各自的授权流程。
 
 在插件的 `node cli.mjs suite` 返回目录中运行以下检查。检查会在当前用户的本地缓存编译检查程序，不修改系统服务、计划任务或游戏目录。
 
@@ -89,7 +89,17 @@ v0.9.5 支持当前 Windows 管理员账户、受保护的同账号分身、当�
 
 Windows 要求用户确认安装。安装器将固定程序放入 Program Files，注册手动启动的 `StarRailDesktop` 服务及没有触发器的 `StarRailDesktop-ApprovedLaunch` 操作。服务使用 LocalService，Windows 只向指定本地账户开放请求入口。该操作由管理员和系统维护，服务专属 SID 具有读取和执行权限，使用已登录的安装者身份，无密码、无定时触发器。安装末尾执行空载验证。每次请求只允许固定程序、当前控制台、同一账户和已通过隔离自测的新分身。服务不接收脚本、路径或其他命令。插件不修改 Windows 提权策略。
 
-运行 `& .\native\windows\service.ps1 Verify` 复核。插件返回 `startup.gameLaunch=service` 时，按下一节逐步核对，在 **Connect 和 Play 两步都加上 `-UseService`**。检查失败或超时即停止。游戏程序发生更新后需要重新核验并按需重装服务，不能换用其他路径或跳过验证。服务没有长驻游戏进程，启动请求结束后回到停止状态。
+运行 `& .\native\windows\service.ps1 Verify` 复核。插件返回 `startup.gameLaunch=service` 时，按下一节逐步核对，在 **Connect 和 Play 两步都加上 `-UseService`**。检查失败或超时即停止。服务没有长驻游戏进程，启动请求结束后回到停止状态。
+
+若检查提示 `update-required` 或 Verify 返回 181000，先退出游戏、分身和启动器更新，执行 Preflight。原目录保护完整、用户已选择核验更新时才执行 `& .\native\windows\service.ps1 ReviewUpdate`，由用户处理一次 Windows 提示。该命令检查所有权、签名、文件链接和原目录保护，仅替换本机服务登记的游戏文件清单，复核失败时恢复原清单。随后再用 Verify 和插件 check 确认。不要切换启动方式或跳过验证。
+
+### 货币战争整备
+
+用 `node native/preview.mjs --route` 核对 1280×720 压缩预览、账号、节点和本局策略。确认后用 `node native/run-reviewed.mjs <私有请求.json> --live`。请求包括 `sessionId`、`cycleId`、`reviewId`、`flow:'currency-prep'` 和 `currency`。在 `currency` 中填[连续整备](../automation/README.md#货币战争连续整备)的 plan，省略 before，由程序从这张预览读取，reviewId 只用一次。仅收掉落可加 `collect:true`，核实闭店、可识别的箱子与备战席；出现手选、满席、画面不明或新商店时带回实际状态。已进入战斗或结算页用 `flow:'currency'`。手势只限隔离客户端，换位前另取一帧复核原头像、目标和人数。当前本地入口不能跨进程使用追踪页的快捷装备凭证。
+
+已确定的简中备战席出售、招募、升级和部署可以用同一份 `currency` 请求。每名多余替补用 `{from,name,verified:true}` 指定，二星和待退还装备需按[报价条件](../automation/README.md#货币战争连续整备)声明。先用 `collect:true` 收球再开店。普通关可随开战计划传 `afterBattle:'collect'`。同一货架多次普通购买合并到 `buy`。确认买几笔经验用 `xpBuys`，预计升级加 `levelTo`，只知上限用 `maxXp` 配合 `levelTo`。简中关店时也能买经验，需确认无掉落且余额和单价清楚。同批由脚本一次核对总账。等待整段返回再看结果。若任一回执不符，保留已核验的步骤，从新画面继续剩余计划。 若本轮已确认「成长的烦恼」额外扣 1 金，按[经验预算](../automation/README.md#货币战争连续整备)传 `xpSurcharge:1`，预留实际支出。
+
+连续普通节点在开战计划中传 `afterBattle:'collect'`。结算后脚本只允许收下一轮可见掉落、查看箱子或切换商店。到达手选页、满席或新商店时，用新的预览核实再决策。
 
 用户委托卸载时，先结束本次游戏和分身，检查所有待恢复项，再执行 `& .\native\windows\service.ps1 Remove` 并由用户确认。若权限自安装后又发生变化，会保留记录并提示核实，避免覆盖后续更改。用 `Check` 核对结果为 `absent`。移除 Codex 插件本身不会卸载 Windows 服务。
 
@@ -376,6 +386,10 @@ node native/run-reviewed.mjs .local/native/request.json --live
   "selectedStageId": "approved-cavern"
 }
 ```
+
+### 货币战争战后续接
+
+核实当前局、普通或终关、无待选项和刚取得的压缩预览后，使用 `node native/run-reviewed.mjs <private-review.json> --live`。请求传 `reviewId`、`sessionId`、`cycleId`、`flow: 'currency'` 和[战后续接](../automation/README.md#战后续接)中的 `currency` 对象。普通节点用 `finalNode:false`，终关胜利用 `finalNode:true`。脚本自动保存本机压缩凭证。检查 `actions` 和最新画面，已点击的步骤不要重试。已识别的晋升动画自动等待。中断后依据新页设置 `currency.resumeAt`，失败、选项或页面顺序异常由 Agent 复核。首次在本机用 `openNativeSession` 返回的 `game.currencyIndex` [检查图鉴](../automation/README.md#货币战争图鉴与增量收录)。同一插件目录里的增量事实可跨组件升级复用，回放不写入实机目录。
 
 ### 在宿主内使用
 

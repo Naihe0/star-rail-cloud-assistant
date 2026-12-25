@@ -2,6 +2,10 @@
 
 资料库可离线查询。随项目提供的 2026-12-08 快照包含 48 个目录、5,431 个独立 HoYoWiki 条目、5,425 个双语名称及 1,932 个带结构化详情的条目。版本 4.7 的共享规则覆盖差分宇宙和货币战争。目录采集日期、游戏版本和当前赛季分别核对。[HoYoWiki](https://wiki.hoyolab.com/pc/hsr/home)
 
+4.7「入画奇航」的共享图鉴 `currency_index_voyage` 收录 189 项，包括 60 个角色条目、23 种羁绊、57 件装备、6 种消耗品、21 项投资、6 个投资环境和 16 种主角光环。包含可以查看的预览。`currency_standard_voyage` 与 `currency_overclock_voyage` 分别保存标准和超频博弈的当局规则。按名称、类别、版本和赛季匹配，共享字段由当前模式补充和修正。用户核实的新增公共事实保存到本机插件目录，供后续比较复用。参见[首次检查和增量收录](../README.md#货币战争图鉴与增量收录)。
+
+局内记录涵盖商店角色、羁绊、投资策略、投资环境、装备、主角光环与阵容攻略。商店记录可用于查费用和羁绊，角色职责与站位仅在读到技能页时填写。同名投资和装备通过 `kind` 区分。局内攻略反映一套推荐阵容，每局先查看当前攻略和实际技能。标准博弈的经济与效果独立核实。
+
 ## 从项目根目录查询
 
 | 目标 | 命令 |
@@ -11,6 +15,7 @@
 | 筛选位面饰品 | `node automation/content/query.mjs --search --kind relic-set --field "relicType=Planar Ornaments" --limit 10` |
 | 查看副本掉落条目 ID | `node automation/content/query.mjs --get 585` |
 | 查找可导航的蓝色游乐机 | `node automation/content/query.mjs --get "Play Super Dreamy Slots"` |
+| 查共享图鉴的羁绊 | `node automation/content/query.mjs 少女乐队 currency_index_voyage 4.7` |
 | 核对特定模式的羁绊档位 | `node automation/content/query.mjs Counter currency_overclock_voyage 4.7` |
 | 合并本机截图证据及实际报价 | `node automation/content/query.mjs --local --get "Play Super Dreamy Slots"` |
 

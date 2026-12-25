@@ -216,14 +216,11 @@
       "id": "counter",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "thresholds": [
-          2,
-          4,
-          6
-        ]
+        "thresholds": [2, 4, 6]
       },
       "en": "Counter",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "反击"
     },
     {
       "id": "obstinate",
@@ -259,11 +256,13 @@
       "id": "plot-armor-selection",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "characterSelection": "候选页显示可授予光环的队员，中央框为目标角色，底部 Confirm 确认。"
+        "characterSelection": "候选页显示可授予光环的队员，中央框为目标角色，底部 Confirm 确认。",
+        "refreshGoldPerOption": 1
       },
       "en": "Plot Armor",
       "kind": "mechanic",
-      "zh": "剧情光环"
+      "zh": "主角光环",
+      "aliases": ["剧情光环"]
     },
     {
       "id": "scapegoat",
@@ -324,64 +323,68 @@
       "id": "currency-luocha",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "bonds": [
-          "Heal",
-          "Galactic Voyager"
-        ]
+        "bonds": ["Heal", "Galactic Voyager"],
+        "shopCost": 3,
+        "bondsZh": ["治疗", "星间旅人"]
       },
       "en": "Luocha",
-      "kind": "lineup-character"
+      "kind": "lineup-character",
+      "zh": "罗刹",
+      "wikiId": "4232"
     },
     {
       "id": "currency-trailblazer",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "bonds": [
-          "Energy",
-          "Stellaron Hunters",
-          "Trailblaze Silver Rail"
-        ]
+        "bonds": ["Energy", "Stellaron Hunters", "Trailblaze Silver Rail"],
+        "shopCost": 3,
+        "bondsZh": ["能量", "星核猎手", "开拓银轨"]
       },
       "en": "Trailblazer",
-      "kind": "lineup-character"
+      "kind": "lineup-character",
+      "zh": "开拓者",
+      "wikiId": "4274"
     },
     {
       "id": "currency-evanescia",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "bonds": [
-          "Energy",
-          "Phantasmoon Games"
-        ]
+        "bonds": ["Energy", "Phantasmoon Games"],
+        "shopCost": 2,
+        "bondsZh": ["能量", "幻月游戏"],
+        "positions": ["front", "back"],
+        "roles": ["damage"]
       },
       "en": "Evanescia",
-      "kind": "lineup-character"
+      "kind": "lineup-character",
+      "zh": "绯英",
+      "wikiId": "5228"
     },
     {
       "id": "currency-sparxie",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "bonds": [
-          "Elation",
-          "Girls Band",
-          "Phantasmoon Games"
-        ]
+        "bonds": ["Elation", "Girls Band", "Phantasmoon Games"],
+        "shopCost": 1,
+        "bondsZh": ["欢愉", "少女乐队", "幻月游戏"]
       },
       "en": "Sparxie",
-      "kind": "lineup-character"
+      "kind": "lineup-character",
+      "zh": "火花",
+      "wikiId": "4949"
     },
     {
       "id": "currency-sparkle",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "bonds": [
-          "Elation",
-          "Intertwined Dreamscapes",
-          "Little Giant"
-        ]
+        "bonds": ["Elation", "Intertwined Dreamscapes", "Little Giant"],
+        "shopCost": 2,
+        "bondsZh": ["欢愉", "梦境交织", "小小巨人"]
       },
       "en": "Sparkle",
-      "kind": "lineup-character"
+      "kind": "lineup-character",
+      "zh": "花火",
+      "wikiId": "4251"
     },
     {
       "id": "overclock-final-boss",
@@ -469,7 +472,10 @@
         "durationTurns": 1
       },
       "en": "Hit Where It Hurts: Gold",
-      "kind": "investment"
+      "kind": "investment",
+      "zh": "打人就打脸·金",
+      "aliases": ["打人就打脸•金"],
+      "wikiId": "4578"
     },
     {
       "id": "small-copy-plus",
@@ -498,19 +504,11 @@
       "mode": "currency_overclock_voyage",
       "fields": {
         "sidebarMarks": "1/2/3/4/5/6/7/8",
-        "thresholds": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6,
-          7,
-          8
-        ]
+        "thresholds": [1, 2, 3, 4, 5, 6, 7, 8]
       },
       "en": "Galactic Voyager",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "星间旅人"
     },
     {
       "id": "beast-garden",
@@ -519,31 +517,30 @@
         "sidebarMarks": "1/3"
       },
       "en": "Beast Garden",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "奇兽花园"
     },
     {
       "id": "follow-up-atk",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "sidebarMarks": "1/3"
+        "sidebarMarks": "1/3",
+        "thresholds": [3, 5, 7, 10]
       },
       "en": "Follow-Up ATK",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "追击"
     },
     {
       "id": "aoe-atk",
       "mode": "currency_overclock_voyage",
       "fields": {
         "sidebarMarks": "1/2",
-        "thresholds": [
-          2,
-          4,
-          6,
-          8
-        ]
+        "thresholds": [2, 4, 6, 8]
       },
       "en": "AoE ATK",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "群攻"
     },
     {
       "id": "astropolis-merchant-guild",
@@ -552,7 +549,8 @@
         "sidebarMarks": "1/2"
       },
       "en": "Astropolis Merchant Guild",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "千星商会"
     },
     {
       "id": "break",
@@ -561,25 +559,30 @@
         "sidebarMarks": "1/2"
       },
       "en": "Break",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "击破"
     },
     {
       "id": "xianzhou-fleet",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "sidebarMarks": "1/2"
+        "sidebarMarks": "1/2",
+        "thresholds": [2, 4, 6, 9]
       },
       "en": "Xianzhou Fleet",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "仙舟舰队"
     },
     {
       "id": "little-giant",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "sidebarMarks": "1/2"
+        "sidebarMarks": "1/2",
+        "thresholds": [2, 3, 4, 5, 6]
       },
       "en": "Little Giant",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "小小巨人"
     },
     {
       "id": "defender",
@@ -588,7 +591,8 @@
         "sidebarMarks": "1/2"
       },
       "en": "Defender",
-      "kind": "bond"
+      "kind": "bond",
+      "zh": "守护"
     },
     {
       "id": "weekly-points",
@@ -624,10 +628,1987 @@
       "id": "combo",
       "mode": "currency_overclock_voyage",
       "fields": {
-        "sidebarMarks": "1/2"
+        "sidebarMarks": "1/2",
+        "thresholds": [2, 4, 6, 8],
+        "luckyStrikePercent": [15, 30, 45, 60],
+        "comboRatePercent": [10, 20, 30, 40],
+        "extraTurnTrueDamagePercent": [0, 30, 60, 90],
+        "comboTileBasicAndSkillBonusPercent": 45,
+        "comboTileBonusDoubledForMembers": true
       },
       "en": "Combo",
-      "kind": "bond"
-    }
+      "kind": "bond",
+      "zh": "连击"
+    },
+    {
+      "id": "five-clouds",
+      "mode": "currency_overclock_voyage",
+      "kind": "bond",
+      "en": "High-Cloud Quintet",
+      "zh": "云上五骁",
+      "fields": {
+        "thresholds": [2, 3, 4, 5]
+      }
+    },
+    {
+      "id": "healing",
+      "mode": "currency_overclock_voyage",
+      "kind": "bond",
+      "en": "Heal",
+      "zh": "治疗",
+      "fields": {
+        "thresholds": [2, 4, 6]
+      }
+    },
+    {
+      "id": "trailblaze-rail",
+      "mode": "currency_overclock_voyage",
+      "kind": "bond",
+      "en": "Trailblaze Silver Rail",
+      "zh": "开拓银轨",
+      "fields": {
+        "thresholds": [2, 4, 6, 8, 10]
+      }
+    },
+    {
+      "id": "currency-march-7th",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "March 7th",
+      "zh": "三月七",
+      "wikiId": "4214",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Follow-Up ATK", "Trailblaze Silver Rail"],
+        "bondsZh": ["追击", "开拓银轨"],
+        "positions": ["back"],
+        "roles": ["support", "damage"]
+      }
+    },
+    {
+      "id": "currency-the-herta",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "The Herta",
+      "zh": "大黑塔",
+      "wikiId": "4260",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["AoE ATK", "Galactic Voyager"],
+        "bondsZh": ["群攻", "星间旅人"],
+        "positions": ["front"],
+        "roles": ["damage"]
+      }
+    },
+    {
+      "id": "currency-4243",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Lingsha",
+      "zh": "灵砂",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Heal", "AoE ATK", "Xianzhou Fleet"],
+        "bondsZh": ["治疗", "群攻", "仙舟舰队"]
+      },
+      "wikiId": "4243"
+    },
+    {
+      "id": "currency-4258",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Boothill",
+      "zh": "波提欧",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Break", "Galactic Voyager"],
+        "bondsZh": ["击破", "星间旅人"]
+      },
+      "wikiId": "4258"
+    },
+    {
+      "id": "currency-4255",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Firefly",
+      "zh": "流萤",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["Break", "Stellaron Hunters"],
+        "bondsZh": ["击破", "星核猎手"]
+      },
+      "wikiId": "4255"
+    },
+    {
+      "id": "currency-4265",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Cipher (Currency Wars)",
+      "zh": "赛飞儿",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["AoE ATK", "Beast Garden"],
+        "bondsZh": ["群攻", "奇兽花园"]
+      },
+      "wikiId": "4265"
+    },
+    {
+      "id": "currency-sunday",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Sunday",
+      "zh": "星期日",
+      "wikiId": "4256",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["Combo", "Trailblaze Silver Rail", "Phantasmoon Games"],
+        "bondsZh": ["连击", "开拓银轨", "幻月游戏"],
+        "positions": ["front", "back"],
+        "roles": ["support"],
+        "skill": "福泽恩赐",
+        "buffs": ["speed", "team-crit-damage"]
+      }
+    },
+    {
+      "id": "currency-jingliu",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Jingliu",
+      "zh": "镜流",
+      "wikiId": "4237",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["Combo", "High-Cloud Quintet"],
+        "bondsZh": ["连击", "云上五骁"],
+        "observedPositions": ["back"]
+      }
+    },
+    {
+      "id": "currency-4950",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Yao Guang",
+      "zh": "爻光",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["Elation", "Astropolis Merchant Guild"],
+        "bondsZh": ["欢愉", "千星商会"]
+      },
+      "wikiId": "4950"
+    },
+    {
+      "id": "currency-4239",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Huohuo",
+      "zh": "藿藿",
+      "fields": {
+        "shopCost": 4,
+        "bonds": ["Heal", "Energy", "Little Giant"],
+        "bondsZh": ["治疗", "能量", "小小巨人"]
+      },
+      "wikiId": "4239"
+    },
+    {
+      "id": "currency-black-swan",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Black Swan",
+      "zh": "黑天鹅",
+      "wikiId": "4252",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["DoT", "Intertwined Dreamscapes"],
+        "bondsZh": ["持续伤害", "梦境交织"],
+        "positions": ["back"],
+        "roles": ["damage", "support"]
+      }
+    },
+    {
+      "id": "currency-4242",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Yunli",
+      "zh": "云璃",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["Counter", "Xianzhou Fleet"],
+        "bondsZh": ["反击", "仙舟舰队"]
+      },
+      "wikiId": "4242"
+    },
+    {
+      "id": "currency-guinaifen",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Guinaifen",
+      "zh": "桂乃芬",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["DoT", "Xianzhou Fleet"],
+        "bondsZh": ["持续伤害", "仙舟舰队"],
+        "observedPositions": ["front"]
+      }
+    },
+    {
+      "id": "currency-feixiao",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Feixiao",
+      "zh": "飞霄",
+      "wikiId": "4241",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["Follow-Up ATK", "Xianzhou Fleet"],
+        "bondsZh": ["追击", "仙舟舰队"],
+        "observedPositions": ["front"]
+      }
+    },
+    {
+      "id": "currency-4266",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Castorice (Currency Wars)",
+      "zh": "遐蝶",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["Summon", "Golden Hotel"],
+        "bondsZh": ["召唤", "黄金大饭店"]
+      },
+      "wikiId": "4266"
+    },
+    {
+      "id": "currency-4259",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Rappa",
+      "zh": "乱破",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["Break", "Girls Band"],
+        "bondsZh": ["击破", "少女乐队"]
+      },
+      "wikiId": "4259"
+    },
+    {
+      "id": "currency-4257",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Jade",
+      "zh": "翡翠",
+      "fields": {
+        "shopCost": 5,
+        "bonds": ["Black Market Host", "AoE ATK", "Astropolis Merchant Guild"],
+        "bondsZh": ["黑市主持人", "群攻", "千星商会"]
+      },
+      "wikiId": "4257"
+    },
+    {
+      "id": "currency-bailu",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Bailu",
+      "zh": "白露",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["Heal", "Combo", "High-Cloud Quintet"],
+        "bondsZh": ["治疗", "连击", "云上五骁"],
+        "observedPositions": ["back"]
+      }
+    },
+    {
+      "id": "currency-robin",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Robin",
+      "zh": "知更鸟",
+      "wikiId": "4254",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["Follow-Up ATK", "Girls Band"],
+        "bondsZh": ["追击", "少女乐队"],
+        "positions": ["front"],
+        "roles": ["support"]
+      }
+    },
+    {
+      "id": "currency-4226",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Natasha",
+      "zh": "娜塔莎",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["Heal", "DoT", "Galactic Voyager"],
+        "bondsZh": ["治疗", "持续伤害", "星间旅人"]
+      },
+      "wikiId": "4226"
+    },
+    {
+      "id": "currency-serval",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Serval",
+      "zh": "希露瓦",
+      "fields": {
+        "shopCost": 4,
+        "bonds": ["DoT", "Girls Band"],
+        "bondsZh": ["持续伤害", "少女乐队"]
+      }
+    },
+    {
+      "id": "currency-4240",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Jiaoqiu",
+      "zh": "椒丘",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["DoT", "Xianzhou Fleet"],
+        "bondsZh": ["持续伤害", "仙舟舰队"]
+      },
+      "wikiId": "4240"
+    },
+    {
+      "id": "currency-4233",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Jing Yuan",
+      "zh": "景元",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Summon", "High-Cloud Quintet"],
+        "bondsZh": ["召唤", "云上五骁"]
+      },
+      "wikiId": "4233"
+    },
+    {
+      "id": "currency-anaxa",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Anaxa",
+      "zh": "那刻夏",
+      "wikiId": "4264",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Combo", "Beast Garden"],
+        "bondsZh": ["连击", "奇兽花园"],
+        "observedPositions": ["front"],
+        "guideRole": "damage"
+      }
+    },
+    {
+      "id": "currency-pearl",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Pearl",
+      "zh": "真珠",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Defender", "Astropolis Merchant Guild", "Phantasmoon Games"],
+        "bondsZh": ["守护", "千星商会", "幻月游戏"],
+        "positions": ["back"],
+        "roles": ["sustain", "support"]
+      }
+    },
+    {
+      "id": "currency-5191",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "The Dahlia",
+      "zh": "大丽花",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["Break", "Intertwined Dreamscapes"],
+        "bondsZh": ["击破", "梦境交织"]
+      },
+      "wikiId": "5191"
+    },
+    {
+      "id": "currency-aventurine",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Aventurine",
+      "zh": "砂金",
+      "wikiId": "4249",
+      "fields": {
+        "shopCost": 4,
+        "bonds": ["Defender", "Follow-Up ATK", "Galactic Voyager"],
+        "bondsZh": ["守护", "追击", "星间旅人"],
+        "observedPositions": ["back"]
+      }
+    },
+    {
+      "id": "currency-4267",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Phainon (Currency Wars)",
+      "zh": "白厄",
+      "fields": {
+        "shopCost": 5,
+        "bonds": ["Flame-Chaser", "Golden Hotel"],
+        "bondsZh": ["盗火行者", "黄金大饭店"]
+      },
+      "wikiId": "4267"
+    },
+    {
+      "id": "currency-4271",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Evernight (Currency Wars)",
+      "zh": "长夜月",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Summon", "Intertwined Dreamscapes", "Beast Garden"],
+        "bondsZh": ["召唤", "梦境交织", "奇兽花园"]
+      },
+      "wikiId": "4271"
+    },
+    {
+      "id": "currency-4238",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Dan Heng • Imbibitor Lunae",
+      "zh": "丹恒·饮月",
+      "aliases": ["丹恒•饮月"],
+      "fields": {
+        "shopCost": 5,
+        "bonds": ["Twin Dragon Roar", "High-Cloud Quintet", "Trailblaze Silver Rail"],
+        "bondsZh": ["双龙吟", "云上五骁", "开拓银轨"]
+      },
+      "wikiId": "4238"
+    },
+    {
+      "id": "currency-tribbie",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Tribbie",
+      "zh": "缇宝",
+      "wikiId": "4262",
+      "fields": {
+        "shopCost": 4,
+        "bonds": ["Follow-Up ATK", "Little Giant"],
+        "bondsZh": ["追击", "小小巨人"],
+        "observedPositions": ["front"]
+      }
+    },
+    {
+      "id": "currency-4235",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Fu Xuan",
+      "zh": "符玄",
+      "fields": {
+        "shopCost": 3,
+        "bonds": ["Defender", "Counter", "Little Giant"],
+        "bondsZh": ["守护", "反击", "小小巨人"]
+      },
+      "wikiId": "4235"
+    },
+    {
+      "id": "currency-4269",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Hysilens (Currency Wars)",
+      "zh": "海瑟音",
+      "fields": {
+        "shopCost": 2,
+        "bonds": ["DoT", "Beast Garden"],
+        "bondsZh": ["持续伤害", "奇兽花园"]
+      },
+      "wikiId": "4269"
+    },
+    {
+      "id": "currency-4245",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Fugue",
+      "zh": "忘归人",
+      "fields": {
+        "shopCost": 1,
+        "bonds": ["Break", "Galactic Voyager"],
+        "bondsZh": ["击破", "星间旅人"]
+      },
+      "wikiId": "4245"
+    },
+    {
+      "id": "currency-clara",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Clara",
+      "zh": "克拉拉",
+      "fields": {
+        "shopCost": 5,
+        "bonds": ["Mechanic", "Counter", "Galactic Voyager"],
+        "bondsZh": ["机心巧匠", "反击", "星间旅人"]
+      }
+    },
+    {
+      "id": "currency-hanya",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Hanya",
+      "zh": "寒鸦",
+      "fields": {
+        "shopCost": 4,
+        "bonds": ["Combo", "Xianzhou Fleet"],
+        "bondsZh": ["连击", "仙舟舰队"],
+        "observedPositions": ["back"]
+      }
+    },
+    {
+      "id": "currency-4234",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-character",
+      "en": "Blade",
+      "zh": "刃",
+      "fields": {
+        "shopCost": 4,
+        "bonds": ["Counter", "High-Cloud Quintet"],
+        "bondsZh": ["反击", "云上五骁"]
+      },
+      "wikiId": "4234"
+    },
+    {
+      "id": "4448",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "Fixed Investment+",
+      "zh": "固定理财+",
+      "fields": {
+        "immediateExperience": 6,
+        "freeRefreshesGranted": 3,
+        "repeatAtPlaneStart": true
+      }
+    },
+    {
+      "id": "4553",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "Cost Control",
+      "zh": "成本控制",
+      "fields": {
+        "goldCoinsGained": 8,
+        "immediateHp": 15,
+        "maxHpIncrease": 15,
+        "remainingActionValuePerHp": 10,
+        "maxHpRegainedPerBattle": 8
+      }
+    },
+    {
+      "id": "4472",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "Peace Pistol Blessing",
+      "zh": "和平手枪祝福",
+      "fields": {
+        "grantItem": "和平手枪",
+        "quantity": 1,
+        "teamOffFieldStrengthPercent": 30,
+        "teamInitialEnergy": 15
+      }
+    },
+    {
+      "id": "4558",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "IPC Restock: Gold",
+      "zh": "公司军火更新·金",
+      "aliases": ["公司军火更新•金"],
+      "fields": {
+        "randomBasicEquipment": 2,
+        "rerollUnequippedOnNodeEntry": true,
+        "maintainQuality": true
+      }
+    },
+    {
+      "id": "combo-emblem-offer",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "Combo Emblem Offer",
+      "zh": "连击星徽",
+      "fields": {
+        "grantItem": "连击星徽",
+        "grantsBond": "Combo",
+        "grantCharacter": "那刻夏",
+        "quantity": 1
+      }
+    },
+    {
+      "id": "4525",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "Recruitment Funds",
+      "zh": "招聘资金",
+      "fields": {
+        "contracts": 2,
+        "contractCostTier": 3,
+        "goldCoinsGained": 4
+      }
+    },
+    {
+      "id": "4540",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "Role Model: Silver",
+      "zh": "榜样的力量·银",
+      "aliases": ["榜样的力量•银"],
+      "fields": {
+        "roleModelOnOffFieldStrengthPercent": 25
+      }
+    },
+    {
+      "id": "deposit-returns",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment",
+      "en": "Deposit Returns",
+      "zh": "存款回报",
+      "fields": {
+        "freeRefreshesIfNoSpendOnPreviousNode": 2
+      }
+    },
+    {
+      "id": "4653",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment-environment",
+      "en": "Privileged Class",
+      "zh": "特权阶级",
+      "fields": {
+        "plane": 2,
+        "item": "特权武装箱",
+        "quantity": 1
+      }
+    },
+    {
+      "id": "4956",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment-environment",
+      "en": "Success Experience",
+      "zh": "成功经验",
+      "fields": {
+        "levelRequired": 8,
+        "followingNodes": 3,
+        "experiencePerNode": 12
+      }
+    },
+    {
+      "id": "combo-index",
+      "mode": "currency_overclock_voyage",
+      "kind": "investment-environment",
+      "en": "Combo Index Funds",
+      "zh": "连击概念股",
+      "fields": {
+        "bond": "Combo",
+        "startingCharacters": true,
+        "startingBasicEquipment": true,
+        "increasedBondRate": true
+      }
+    },
+    {
+      "id": "high-frequency-chainsaw",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "High-Frequency Chainsaw",
+      "zh": "高周波电锯",
+      "fields": {
+        "purpose": "damage",
+        "positions": ["front"],
+        "onFieldStrengthPercent": 30,
+        "luckyStrikeRatePercent": 30,
+        "onFieldLuckyStrikeDamagePercent": 10
+      }
+    },
+    {
+      "id": "rail-launcher",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "Electromagnetic Launcher",
+      "zh": "电磁弹射器",
+      "fields": {
+        "positions": ["front", "back"],
+        "purpose": "tempo",
+        "onFieldStrengthPercent": 30,
+        "offFieldStrengthPercent": 30,
+        "speedPercent": 20,
+        "entryActionAdvancePercent": 100
+      }
+    },
+    {
+      "id": "combo-emblem",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "Combo Emblem",
+      "zh": "连击星徽",
+      "fields": {
+        "purpose": "damage",
+        "grantsBond": "Combo",
+        "onFieldStrengthPercent": 20,
+        "baseComboRatePercent": 20,
+        "comboTurnDamagePercent": 50
+      }
+    },
+    {
+      "id": "speed-propeller",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "Lightspeed Propeller",
+      "zh": "光速螺旋桨",
+      "fields": {
+        "purpose": "damage",
+        "positions": ["front", "back"],
+        "speedPercent": 10,
+        "breakEfficiencyPercent": 25,
+        "speedStep": 10,
+        "onFieldPercentPerStep": 2,
+        "offFieldPercentPerStep": 1
+      }
+    },
+    {
+      "id": "firestorm-privilege",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "Firestorm Surge: Privileged",
+      "zh": "火力风暴潮·特权",
+      "fields": {
+        "purpose": "damage",
+        "positions": ["front", "back"],
+        "onFieldStrengthPercent": 50,
+        "offFieldStrengthPercent": 50,
+        "speedPercent": 20,
+        "perAttackStackStrengthPercent": 12
+      }
+    },
+    {
+      "id": "field-evolution",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "Battlefield Evolution Manual",
+      "zh": "战场进化手册",
+      "fields": {
+        "purpose": "damage",
+        "positions": ["front", "back"],
+        "onFieldStrengthPercent": 20,
+        "offFieldStrengthPercent": 20,
+        "initialEnergy": 20,
+        "speedPercent": 7,
+        "damagePercent": 7,
+        "bonusMultiplierByStars": [1, 3, 6]
+      }
+    },
+    {
+      "id": "4286",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "Batch Produced Armor",
+      "zh": "量产型装甲",
+      "fields": {
+        "damageReductionPercent": 5,
+        "quality": "basic"
+      }
+    },
+    {
+      "id": "4287",
+      "mode": "currency_overclock_voyage",
+      "kind": "currency-equipment",
+      "en": "Aether Drill",
+      "zh": "以太钻头",
+      "fields": {
+        "breakEfficiencyPercent": 10,
+        "quality": "basic"
+      }
+    },
+    {
+      "id": "lucky-one",
+      "mode": "currency_overclock_voyage",
+      "kind": "plot-armor",
+      "en": "The Lucky One",
+      "zh": "天选幸运儿",
+      "fields": {
+        "purpose": "damage",
+        "luckyStrikeRatePercent": 45
+      }
+    },
+    {
+      "id": "turbo",
+      "mode": "currency_overclock_voyage",
+      "kind": "plot-armor",
+      "en": "Turbo Boost",
+      "zh": "涡轮增压",
+      "fields": {
+        "purpose": "damage",
+        "speedPercent": 20,
+        "speedStep": 100,
+        "strengthPercentPerStep": 6
+      }
+    },
+    {
+      "id": "basic-elite",
+      "mode": "currency_overclock_voyage",
+      "kind": "plot-armor",
+      "en": "Basic ATK Elite",
+      "zh": "普攻精英",
+      "fields": {
+        "purpose": "damage",
+        "damagePercent": 30,
+        "basicAttackDamagePercent": 50
+      }
+    },
+    {
+      "id": "break-specialist",
+      "mode": "currency_overclock_voyage",
+      "kind": "plot-armor",
+      "en": "Weakness Break Specialist",
+      "zh": "伤痕击破者",
+      "fields": {
+        "purpose": "damage",
+        "breakEfficiencyPercent": 40,
+        "breakDamagePercentPerTrigger": 4,
+        "maxStacks": 20
+      }
+    },
+    {
+      "id": "seclusion",
+      "mode": "currency_overclock_voyage",
+      "kind": "plot-armor",
+      "en": "Seclusion",
+      "zh": "闭关",
+      "fields": {
+        "leavesField": true,
+        "canBeSoldDuringAbsence": false,
+        "onReturnStars": 3,
+        "delayVariesWithCost": true,
+        "excludesSpecialStars": true
+      }
+    },
+    {
+      "id": "guide-combo-anaxa",
+      "mode": "currency_overclock_voyage",
+      "kind": "lineup-guide",
+      "en": "Anaxa and Hanya",
+      "zh": "那刻夏与寒鸦连击阵容",
+      "fields": {
+        "sourceType": "in-game-guide",
+        "targetBonds": {
+          "连击": 6,
+          "仙舟舰队": 2
+        },
+        "core": ["那刻夏", "寒鸦"],
+        "front": ["那刻夏", "星期日", "缇宝", "灵砂"],
+        "back": ["寒鸦", "刻律德菈", "白露", "镜流", "刃"],
+        "rollLevel": 6,
+        "guideEquipment": {
+          "那刻夏": ["火力风暴潮", "反螺旋舞步"]
+        },
+        "canReplaceWithEmblem": "镜流",
+        "substitutionCondition": "有合适的星徽或命定主角时才考虑替换镜流"
+      }
+    },
+    {
+      "id": "4544",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Bursting Ore: Gold",
+      "zh": "爆晶矿·金",
+      "fields": {
+        "trigger": "kill",
+        "lootOreChancePercent": 30
+      }
+    },
+    {
+      "id": "4554",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Top 500",
+      "zh": "五百强",
+      "fields": {
+        "trigger": "first-strength-in-battle",
+        "positions": ["front", "back"],
+        "strengthRequired": 500,
+        "conditionalCoins": 30,
+        "immediateItems": ["折叠小刀", "和平手枪"]
+      }
+    },
+    {
+      "id": "standard-talent-pack",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Talent Package",
+      "zh": "人才大礼包",
+      "fields": {
+        "characterValue": 12,
+        "guaranteedCharacterCost": 3,
+        "guaranteedCharacterCount": 1
+      }
+    },
+    {
+      "id": "4654",
+      "mode": "currency_standard_voyage",
+      "kind": "investment-environment",
+      "en": "Print More Money",
+      "zh": "增发货币",
+      "fields": {
+        "startOfPlaneCoins": [6, 8, 12]
+      }
+    },
+    {
+      "id": "4673",
+      "mode": "currency_standard_voyage",
+      "kind": "investment-environment",
+      "en": "Joint Decision",
+      "zh": "联席决策",
+      "fields": {
+        "extraOfferNode": "2-6",
+        "pick": 1,
+        "options": 3
+      }
+    },
+    {
+      "id": "4666",
+      "mode": "currency_standard_voyage",
+      "kind": "investment-environment",
+      "en": "3-Star Peppy",
+      "zh": "三星佩佩",
+      "fields": {
+        "grantCharacter": "佩佩",
+        "randomEmblems": 3
+      }
+    },
+    {
+      "id": "std-guide-herta-hanya",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-guide",
+      "en": "The Herta and Hanya",
+      "zh": "大黑塔与寒鸦连击阵容",
+      "fields": {
+        "sourceType": "in-game-guide",
+        "targetBonds": {
+          "连击": 4,
+          "仙舟舰队": 2,
+          "群攻": 2,
+          "小小巨人": 2
+        },
+        "core": ["大黑塔", "寒鸦"],
+        "front": ["大黑塔", "那刻夏", "缇宝", "灵砂"],
+        "back": ["寒鸦", "刻律德菈", "白露", "刃"],
+        "rollLevel": 7,
+        "mechanism": "寒鸦在后台高速行动为大黑塔充能"
+      }
+    },
+    {
+      "id": "std-commodity-shortage",
+      "mode": "currency_standard_voyage",
+      "kind": "mechanic",
+      "en": "Supply Shortage",
+      "zh": "供不应求",
+      "fields": {
+        "soldOutChancePercent": 10,
+        "soldOutTakesSlot": true
+      }
+    },
+    {
+      "id": "std-bond-heal",
+      "mode": "currency_standard_voyage",
+      "kind": "bond",
+      "en": "Healing",
+      "zh": "治疗",
+      "fields": {
+        "thresholds": [2, 4, 6],
+        "teamDamageReductionPercent": 12,
+        "healingStrengthAtTwoPercent": 20
+      }
+    },
+    {
+      "id": "std-bond-combo",
+      "mode": "currency_standard_voyage",
+      "kind": "bond",
+      "en": "Combo",
+      "zh": "连击",
+      "fields": {
+        "thresholds": [2, 4, 6, 8],
+        "luckyStrikePercent": [15, 30, 45, 60],
+        "comboRatePercent": [10, 20, 30, 40],
+        "extraTurnTrueDamagePercent": [0, 30, 60, 90],
+        "atTwo": {
+          "comboTileBasicAndSkillBonusPercent": 15,
+          "comboTileBonusDoubledForMembers": true
+        },
+        "backTileUnlockTier": 4
+      }
+    },
+    {
+      "id": "4284",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Lucky Star",
+      "zh": "幸运星",
+      "fields": {
+        "luckyStrikePercent": 5,
+        "combineWith": {
+          "折叠小刀": "高周波电锯",
+          "和平手枪": "反卫星狙击枪"
+        }
+      }
+    },
+    {
+      "id": "std-saw",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "High-Frequency Chainsaw",
+      "zh": "高周波电锯",
+      "fields": {
+        "positions": ["front"],
+        "purpose": "damage",
+        "onFieldStrengthPercent": 30,
+        "luckyStrikePercent": 30,
+        "luckyStrikeDamageOnBattleStartPercent": 10,
+        "components": ["幸运星", "折叠小刀"]
+      }
+    },
+    {
+      "id": "std-sniper",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Anti-satellite Sniper Rifle",
+      "zh": "反卫星狙击枪",
+      "fields": {
+        "positions": ["back"],
+        "purpose": "damage",
+        "offFieldStrengthPercent": 30,
+        "luckyStrikePercent": 30,
+        "luckyStrikeDamageOnBattleStartPercent": 10,
+        "components": ["幸运星", "和平手枪"]
+      }
+    },
+    {
+      "id": "std-4260",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "The Herta",
+      "zh": "大黑塔",
+      "wikiId": "4260",
+      "fields": {
+        "shopCost": 2,
+        "bondsZh": ["星间旅人", "群攻"],
+        "positions": ["front"],
+        "roles": ["damage"],
+        "recommended": ["高周波电锯", "火力风暴潮"],
+        "guideItems": ["火力风暴潮", "反螺旋舞步", "冷笑话引擎"]
+      }
+    },
+    {
+      "id": "std-4256",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Sunday",
+      "zh": "星期日",
+      "wikiId": "4256",
+      "fields": {
+        "shopCost": 2,
+        "bondsZh": ["幻月游戏", "开拓银轨", "连击"],
+        "positions": ["front", "back"],
+        "roles": ["support"],
+        "skill": "福泽恩赐",
+        "actionAdvance": true,
+        "targetsAlly": true
+      }
+    },
+    {
+      "id": "std-4270",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Cerydra",
+      "zh": "刻律德菈",
+      "wikiId": "4270",
+      "fields": {
+        "shopCost": 1,
+        "bondsZh": ["小小巨人", "连击"],
+        "positions": ["back"],
+        "roles": ["support"],
+        "copiesSkill": true,
+        "baseComboPercent": 20
+      }
+    },
+    {
+      "id": "std-4243",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Lingsha",
+      "zh": "灵砂",
+      "wikiId": "4243",
+      "fields": {
+        "shopCost": 1,
+        "bondsZh": ["治疗", "群攻", "仙舟舰队"]
+      }
+    },
+    {
+      "id": "std-5228",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Evanescia",
+      "zh": "绯英",
+      "wikiId": "5228",
+      "fields": {
+        "shopCost": 2,
+        "bondsZh": ["幻月游戏", "能量"],
+        "positions": ["front", "back"],
+        "roles": ["damage"]
+      }
+    },
+    {
+      "id": "std-4264",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Anaxa",
+      "zh": "那刻夏",
+      "wikiId": "4264",
+      "fields": {
+        "shopCost": 1,
+        "bondsZh": ["连击", "奇兽花园"]
+      }
+    },
+    {
+      "id": "std-free-upgrade",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Free Upgrade",
+      "zh": "免费升舱",
+      "fields": {
+        "encounterRewardLevelBonus": 1,
+        "extraAtLevel": 4
+      }
+    },
+    {
+      "id": "4520",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Breed War With War",
+      "zh": "以战养战",
+      "wikiId": "4520",
+      "fields": {
+        "afterEncounterItem": "简易武装箱",
+        "boxesPerEncounter": 1,
+        "immediateCoins": 6
+      }
+    },
+    {
+      "id": "std-tier-three",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "3-Cost Reinforcements",
+      "zh": "三费援军",
+      "fields": {
+        "guaranteedCharacterCost": 3,
+        "guaranteedCharacterCount": 4,
+        "characterValue": 12
+      }
+    },
+    {
+      "id": "4648",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Good Fortune Token: Silver",
+      "zh": "好运令牌·银",
+      "wikiId": "4648",
+      "fields": {
+        "nodesUntilReward": 6,
+        "delayedItem": "好运令牌"
+      }
+    },
+    {
+      "id": "4529",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Health Recharge",
+      "zh": "健康充值",
+      "wikiId": "4529",
+      "fields": {
+        "immediateHp": 30,
+        "maxHpIncrease": 30
+      }
+    },
+    {
+      "id": "std-team-hope",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Team's Hope",
+      "zh": "全队的希望",
+      "fields": {
+        "frontSlot": 1,
+        "damageBonusPercent": 15,
+        "hpBonusPercent": 15
+      }
+    },
+    {
+      "id": "std-hanya",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Hanya",
+      "zh": "寒鸦",
+      "fields": {
+        "shopCost": 4,
+        "bondsZh": ["连击", "仙舟舰队"],
+        "roles": ["support"],
+        "positions": ["back"],
+        "baseComboChancePercent": 15,
+        "skill": "业报判罚",
+        "recommended": ["反重力皮靴"],
+        "guideCopies": 3
+      }
+    },
+    {
+      "id": "4289",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Anti-Grav Boots",
+      "zh": "反重力皮靴",
+      "wikiId": "4289",
+      "fields": {
+        "purpose": "tempo",
+        "speedBonusPercent": 25,
+        "stackableSpeedBonusOnTurnStartPercent": 12,
+        "components": ["轮滑鞋", "轮滑鞋"]
+      }
+    },
+    {
+      "id": "std-victory-flag",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Victory Banner",
+      "zh": "胜利之旗",
+      "fields": {
+        "purpose": "tempo",
+        "luckyStrikePercent": 10,
+        "breakEfficiencyPercent": 25,
+        "teamLuckyStrikePercent": 12,
+        "controlResists": 4,
+        "stackable": true,
+        "components": ["以太钻头", "幸运星"]
+      }
+    },
+    {
+      "id": "std-bailu",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Bailu",
+      "zh": "白露",
+      "fields": {
+        "shopCost": 2,
+        "bondsZh": ["治疗", "连击", "云上五骁"],
+        "positions": ["back"],
+        "roles": ["sustain"],
+        "skill": "生生不息",
+        "baseComboChancePercent": 15
+      }
+    },
+    {
+      "id": "std-4262",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Tribbie",
+      "zh": "缇宝",
+      "wikiId": "4262",
+      "fields": {
+        "shopCost": 4,
+        "bondsZh": ["追击", "小小巨人"],
+        "positions": ["front", "back"],
+        "roles": ["support", "damage"],
+        "skill": "缇宝的火箭仓库",
+        "teamLuckyStrikeDamage": true,
+        "followUpAfterTeamAttacks": true,
+        "eidolon1": {
+          "trigger": "结界持续期间，我方攻击敌人",
+          "effect": "对结界造成附加伤害的目标追加基于本次攻击总伤害的真实伤害",
+          "trueDamagePercent": 24
+        }
+      }
+    },
+    {
+      "id": "std-projector",
+      "mode": "currency_standard_voyage",
+      "kind": "consumable",
+      "en": "Staff Projector",
+      "zh": "员工投影仪",
+      "wikiId": "4279",
+      "fields": {
+        "maxTargetCost": 3,
+        "createsStars": 1,
+        "createsCount": 1,
+        "destination": "bench"
+      }
+    },
+    {
+      "id": "std-engine",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Cold Joke Engine",
+      "zh": "冷笑话引擎",
+      "fields": {
+        "purpose": "damage",
+        "initialEnergy": 60,
+        "luckyStrikePercent": 10,
+        "luckyStrikePerUltimatePercent": 10,
+        "stackLimit": 5,
+        "afterLimitLuckyStrikeDamagePercent": 8,
+        "components": ["光能电池", "幸运星"]
+      }
+    },
+    {
+      "id": "std-twist",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Anti-Spiral Dance",
+      "zh": "反螺旋舞步",
+      "fields": {
+        "purpose": "damage",
+        "speedBonusPercent": 10,
+        "damageBonusPercent": 15,
+        "hpBonusPercent": 10,
+        "stackableBasicOrSkillDamageBonusPercent": 5,
+        "components": ["生命之花", "轮滑鞋"]
+      }
+    },
+    {
+      "id": "4290",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Firestorm Surge",
+      "zh": "火力风暴潮",
+      "wikiId": "4290",
+      "fields": {
+        "purpose": "damage",
+        "positions": ["front", "back"],
+        "onFieldStrengthPercent": 25,
+        "offFieldStrengthPercent": 25,
+        "speedPercent": 10,
+        "strengthPerAttackPercent": 6,
+        "stackable": true,
+        "components": ["轮滑鞋", "折叠小刀"]
+      }
+    },
+    {
+      "id": "std-golden-bag",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Golden Trash Bag",
+      "zh": "金垃圾袋",
+      "fields": {
+        "positions": ["front", "back"],
+        "onFieldStrengthPercent": 30,
+        "offFieldStrengthPercent": 30,
+        "luckyStrikePercent": 30,
+        "luckyStrikeDamagePercent": 30,
+        "speedPercent": 30,
+        "damageBonusPercent": 30
+      }
+    },
+    {
+      "id": "std-launcher",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Electromagnetic Launcher",
+      "zh": "电磁弹射器",
+      "fields": {
+        "purpose": "tempo",
+        "positions": ["front", "back"],
+        "onFieldStrengthPercent": 30,
+        "offFieldStrengthPercent": 30,
+        "speedPercent": 20,
+        "entryActionAdvancePercent": 100,
+        "components": ["和平手枪", "轮滑鞋"]
+      }
+    },
+    {
+      "id": "std-sail",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Energy Sail",
+      "zh": "蓄能帆",
+      "fields": {
+        "purpose": "tempo",
+        "positions": ["front", "back"],
+        "onFieldStrengthPercent": 30,
+        "offFieldStrengthPercent": 30,
+        "initialEnergy": 20,
+        "fixedEnergyPerActionValue": 2,
+        "unique": true,
+        "components": ["光能电池", "和平手枪"]
+      }
+    },
+    {
+      "id": "std-chip",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Pain Blocking Chip",
+      "zh": "痛觉阻断芯片",
+      "fields": {
+        "healingPercent": 20,
+        "shieldPercent": 20,
+        "hpBonusPercent": 10,
+        "trigger": "治疗或施加护盾",
+        "allyDamageReductionPercent": 15,
+        "durationTurns": 2,
+        "components": ["量产型装甲", "生命之花"]
+      }
+    },
+    {
+      "id": "std-material",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Material Decomposer",
+      "zh": "物质分解液",
+      "fields": {
+        "purpose": "damage",
+        "speedPercent": 15,
+        "breakEfficiencyPercent": 25,
+        "hpBonusPercent": 10,
+        "trigger": "每回合首次攻击",
+        "randomTargetMaxHpTrueDamagePercent": 3,
+        "components": ["以太钻头", "生命之花"]
+      }
+    },
+    {
+      "id": "std-bomb",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Planet Buster",
+      "zh": "行星钻地弹",
+      "fields": {
+        "initialEnergy": 15,
+        "breakEfficiencyPercent": 25,
+        "appliesStatus": "脆弱",
+        "damageTakenPercent": 35,
+        "durationTurns": 2,
+        "components": ["光能电池", "以太钻头"]
+      }
+    },
+    {
+      "id": "std-vulnerable",
+      "mode": "currency_standard_voyage",
+      "kind": "plot-armor",
+      "en": "Vulnerability Hunter",
+      "zh": "脆弱杀手",
+      "fields": {
+        "appliesStatus": "脆弱",
+        "damageTakenPercent": 40,
+        "teamDamageCondition": "虚弱",
+        "teamDamageBonusPercent": 20
+      }
+    },
+    {
+      "id": "std-inspirer",
+      "mode": "currency_standard_voyage",
+      "kind": "plot-armor",
+      "en": "Motivator",
+      "zh": "心灵激励师",
+      "fields": {
+        "purpose": "tempo",
+        "speedPercent": 20,
+        "teamDamageBonusPerActionPercent": 3,
+        "stackLimit": 99,
+        "enemyDifficultyIncrease": 3
+      }
+    },
+    {
+      "id": "std-dry",
+      "mode": "currency_standard_voyage",
+      "kind": "plot-armor",
+      "en": "Dry Sea Walker",
+      "zh": "枯海行者",
+      "fields": {
+        "preventsEnergyRecovery": true,
+        "strengthPercent": 70,
+        "damageBonusPercent": 35,
+        "enemyDifficultyIncrease": 3
+      }
+    },
+    {
+      "id": "4445",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Star Shifting",
+      "zh": "星变",
+      "wikiId": "4445",
+      "fields": {
+        "trigger": "战斗开始",
+        "randomCharacters": 1,
+        "targetCost": 1,
+        "stars": 3
+      }
+    },
+    {
+      "id": "4641",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Shining Red Gem",
+      "zh": "红钻闪耀",
+      "wikiId": "4641",
+      "fields": {
+        "immediateItem": "红钻",
+        "nodesUntilReward": 3,
+        "delayedItem": "简易武装箱"
+      }
+    },
+    {
+      "id": "4626",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Expert Recruitment+",
+      "zh": "专家招募+",
+      "wikiId": "4626",
+      "fields": {
+        "quantity": 2,
+        "item": "5费聘用书",
+        "goldCoinsGained": 12
+      }
+    },
+    {
+      "id": "std-summon-emblem",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Summon Emblem",
+      "zh": "召唤星徽",
+      "fields": {
+        "grantItem": "召唤星徽",
+        "grantCharacter": "景元"
+      }
+    },
+    {
+      "id": "4546",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "4-Cost Promotion",
+      "zh": "四费晋升",
+      "wikiId": "4546",
+      "fields": {
+        "nextPurchaseCost": 4,
+        "purchasedStars": 2,
+        "immediateCoins": 12
+      }
+    },
+    {
+      "id": "4441",
+      "mode": "currency_standard_voyage",
+      "kind": "investment",
+      "en": "Procurement Officer: Gold",
+      "zh": "采购专员·金",
+      "wikiId": "4441",
+      "fields": {
+        "refreshInterval": 7,
+        "sameCostOffers": 5,
+        "costSource": "备战席最左侧角色"
+      }
+    },
+    {
+      "id": "std-4261",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Aglaea",
+      "zh": "阿格莱雅",
+      "wikiId": "4261",
+      "fields": {
+        "shopCost": 5,
+        "positions": ["front"],
+        "roles": ["damage"],
+        "bondsZh": ["连击", "奇兽花园"],
+        "baseComboChancePercent": 25
+      }
+    },
+    {
+      "id": "std-wrench",
+      "mode": "currency_standard_voyage",
+      "kind": "consumable",
+      "en": "Precision Disassembly Wrench",
+      "zh": "精密拆装扳手",
+      "wikiId": "4276",
+      "fields": {
+        "effect": "取下目标身上的所有装备",
+        "unlimited": true,
+        "extraCopyCoins": 1
+      }
+    },
+    {
+      "id": "std-bond-garden",
+      "mode": "currency_standard_voyage",
+      "kind": "bond",
+      "en": "Beast Garden",
+      "zh": "奇兽花园",
+      "fields": {
+        "thresholds": [3, 5, 7, 10],
+        "freeSummonOnTier": true
+      }
+    },
+    {
+      "id": "std-star-change",
+      "mode": "currency_standard_voyage",
+      "kind": "mechanic",
+      "en": "Swapping Copies",
+      "zh": "同名换人",
+      "fields": {
+        "observed": "四费晋升获得二星同名卡后，原一星角色仍在场上。换人后主角光环继承，装备留在原卡，可通过精密拆装扳手取下。"
+      }
+    },
+    {
+      "id": "std-decapitation",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Decapitation",
+      "zh": "斩首行动",
+      "fields": {
+        "positions": ["front", "back"],
+        "purpose": "damage",
+        "onFieldStrengthPercent": 20,
+        "offFieldStrengthPercent": 20,
+        "speedBonusPercent": 10,
+        "breakEfficiencyPercent": 25,
+        "damageBonusPercent": 30,
+        "additionalDamagePercent": 30,
+        "additionalDamageNodes": ["遭遇", "首领"],
+        "components": ["以太钻头", "和平手枪"]
+      }
+    },
+    {
+      "id": "std-mapping",
+      "mode": "currency_standard_voyage",
+      "kind": "mechanic",
+      "en": "Character Mapping",
+      "zh": "角色养成映射",
+      "fields": {
+        "sourceLabels": ["试用", "查看映射", "查看养成"],
+        "appliesTo": "局内角色详情",
+        "note": "按局内标记核对试用和映射。可切换查看原养成与映射后的行迹。角色星魂与对局购买的星级分开记录。"
+      }
+    },
+    {
+      "id": "std-4268",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Hyacine",
+      "zh": "风堇",
+      "wikiId": "4268",
+      "fields": {
+        "shopCost": 4,
+        "positions": ["front", "back"],
+        "bondsZh": ["治疗", "召唤", "奇兽花园"],
+        "roles": ["sustain", "damage"],
+        "eidolon2": {
+          "trigger": "我方目标生命值降低",
+          "speedPercent": 30,
+          "durationTurns": 2
+        }
+      }
+    },
+    {
+      "id": "std-4273",
+      "mode": "currency_standard_voyage",
+      "kind": "lineup-character",
+      "en": "Cyrene",
+      "zh": "昔涟",
+      "wikiId": "4273",
+      "fields": {
+        "shopCost": 4,
+        "bondsZh": ["黄金大饭店", "召唤"],
+        "roles": ["support"],
+        "positions": ["front"],
+        "eidolon6": {
+          "firstUltimateTeamAdvancePercent": 100,
+          "initialDefenseReductionPercent": 20,
+          "subsequentTeamAdvancePercent": 24,
+          "trigger": "昔涟首次施放终结技时全队行动提前，后续效果按德谬歌的指定忆灵技触发次数判断"
+        }
+      }
+    },
+    {
+      "id": "std-bond-fleet",
+      "mode": "currency_standard_voyage",
+      "kind": "bond",
+      "en": "Xianzhou Fleet",
+      "zh": "仙舟舰队",
+      "fields": {
+        "thresholds": [2, 4, 6, 9],
+        "equipmentMilestones": [0, 12, 24, 36, 66],
+        "damageBonusPerItemPercent": 4,
+        "convertedBasicItemCountAtTwo": 1
+      }
+    },
+    {
+      "id": "std-bond-aoe",
+      "mode": "currency_standard_voyage",
+      "kind": "bond",
+      "en": "Area Attack",
+      "zh": "群攻",
+      "fields": {
+        "thresholds": [2, 4, 6, 8],
+        "atTwo": {
+          "damageBonusPercent": 15,
+          "transferPercent": 15,
+          "transferExcludesTrueDamage": true
+        },
+        "soulTarget": "场上生命上限最高的敌人"
+      }
+    },
+    {
+      "id": "std-chimera-oats",
+      "mode": "currency_standard_voyage",
+      "kind": "mechanic",
+      "en": "Oatmeal",
+      "zh": "燕麦粥",
+      "fields": {
+        "kind": "奇美拉",
+        "sourceBond": "奇兽花园",
+        "teamSpeedBonusPercent": 10,
+        "partner": "阿格莱雅",
+        "partnerSpeedBonusPercent": 30,
+        "partnerBasicSwordCharge": 15
+      }
+    },
+    {
+      "id": "std-injector",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Confidence Injector",
+      "zh": "信心注入器",
+      "fields": {
+        "purpose": "support",
+        "requiresAllyTarget": true,
+        "onFieldStrengthPercent": 30,
+        "damageReductionPercent": 10,
+        "allyOnFieldStrengthPercent": 30,
+        "allyDamageReductionPercent": 10,
+        "durationTurns": 2,
+        "trigger": "装备者对我方目标施放技能时，增益施加给该目标"
+      }
+    },
+    {
+      "id": "std-railgun",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Orbital Cannon",
+      "zh": "天基轨道炮",
+      "fields": {
+        "purpose": "damage",
+        "positions": ["back"],
+        "offFieldStrengthPercent": 60,
+        "damagePercentOfOriginal": 115,
+        "components": ["和平手枪", "和平手枪"]
+      }
+    },
+    {
+      "id": "std-heat",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Absolute Heat",
+      "zh": "绝对热量",
+      "fields": {
+        "purpose": "sustain",
+        "initialEnergy": 20,
+        "hpBonusPercent": 15,
+        "teamActionHealingPercentOfWearerHp": 12,
+        "energyAfterUltimate": 10,
+        "unique": true,
+        "trigger": "我方小队行动时按装备者生命上限回复生命，装备者施放终结技后回复能量"
+      }
+    },
+    {
+      "id": "std-plate",
+      "mode": "currency_standard_voyage",
+      "kind": "currency-equipment",
+      "en": "Sturdy Armor",
+      "zh": "很硬的甲",
+      "fields": {
+        "purpose": "defense",
+        "damageReductionPercent": 20,
+        "teamDamageReductionPercent": 18,
+        "components": ["量产型装甲", "量产型装甲"]
+      }
+    },
+    {"id":"bank-u-00","mode":"currency_index_voyage","kind":"lineup-character","zh":"卡芙卡","en":"Kafka","wikiId":"4217","fields":{"shopCost":5,"positions":["front"],"roles":["damage","support"],"bondsZh":["星核猎手","持续伤害"]}},
+    {"id":"bank-u-01","mode":"currency_index_voyage","kind":"lineup-character","zh":"雪衣","fields":{"shopCost":5,"positions":["front"],"roles":["damage","support"],"bondsZh":["仙舟舰队","击破"]}},
+    {"id":"bank-u-02","mode":"currency_index_voyage","kind":"lineup-character","zh":"阿格莱雅","en":"Aglaea","wikiId":"4261","fields":{"shopCost":5,"positions":["front"],"roles":["damage"],"bondsZh":["奇兽花园","连击"]}},
+    {"id":"bank-u-03","mode":"currency_index_voyage","kind":"lineup-character","zh":"不死途","fields":{"shopCost":5,"positions":["back"],"roles":["damage"],"bondsZh":["幻月游戏","追击","巡海游侠"]}},
+    {"id":"bank-u-04","mode":"currency_index_voyage","kind":"lineup-character","zh":"寒鸦","en":"Hanya","fields":{"shopCost":4,"positions":["back"],"roles":["support"],"bondsZh":["仙舟舰队","连击"]}},
+    {"id":"bank-u-05","mode":"currency_index_voyage","kind":"lineup-character","zh":"藿藿","en":"Huohuo","wikiId":"4239","fields":{"shopCost":4,"positions":["back"],"roles":["sustain","support"],"bondsZh":["小小巨人","能量","治疗"]}},
+    {"id":"bank-u-06","mode":"currency_index_voyage","kind":"lineup-character","zh":"砂金","en":"Aventurine","wikiId":"4249","fields":{"shopCost":4,"positions":["front","back"],"roles":["sustain","damage"],"bondsZh":["星间旅人","追击","守护"]}},
+    {"id":"bank-u-07","mode":"currency_index_voyage","kind":"lineup-character","zh":"黄泉","en":"Acheron","wikiId":"4253","fields":{"shopCost":4,"positions":["front"],"roles":["damage"],"bondsZh":["梦境交织","群攻"]}},
+    {"id":"bank-u-08","mode":"currency_index_voyage","kind":"lineup-character","zh":"缇宝","en":"Tribbie","wikiId":"4262","fields":{"shopCost":4,"positions":["front","back"],"roles":["support","damage"],"bondsZh":["小小巨人","追击"]}},
+    {"id":"bank-u-09","mode":"currency_index_voyage","kind":"lineup-character","zh":"风堇","en":"Hyacine (Currency Wars)","wikiId":"4268","fields":{"shopCost":4,"positions":["front","back"],"roles":["sustain","damage"],"bondsZh":["奇兽花园","召唤","治疗"]}},
+    {"id":"bank-u-10","mode":"currency_index_voyage","kind":"lineup-character","zh":"罗刹","en":"Luocha","wikiId":"4232","fields":{"shopCost":3,"positions":["front","back"],"roles":["sustain","support"],"bondsZh":["星间旅人","治疗"]}},
+    {"id":"bank-u-11","mode":"currency_index_voyage","kind":"lineup-character","zh":"符玄","en":"Fu Xuan","wikiId":"4235","fields":{"shopCost":3,"positions":["back"],"roles":["sustain","support"],"bondsZh":["小小巨人","反击","守护"]}},
+    {"id":"bank-u-12","mode":"currency_index_voyage","kind":"lineup-character","zh":"镜流","en":"Jingliu","wikiId":"4237","fields":{"shopCost":3,"positions":["front","back"],"roles":["damage"],"bondsZh":["云上五骁","连击"]}},
+    {"id":"bank-u-13","mode":"currency_index_voyage","kind":"lineup-character","zh":"飞霄","en":"Feixiao","wikiId":"4241","fields":{"shopCost":3,"positions":["front"],"roles":["damage"],"bondsZh":["仙舟舰队","追击"]}},
+    {"id":"bank-u-14","mode":"currency_index_voyage","kind":"lineup-character","zh":"赛飞儿","en":"Cipher (Currency Wars)","wikiId":"4265","fields":{"shopCost":3,"positions":["back"],"roles":["support"],"bondsZh":["奇兽花园","群攻"]}},
+    {"id":"bank-u-15","mode":"currency_index_voyage","kind":"lineup-character","zh":"爻光","en":"Yao Guang","wikiId":"4950","fields":{"shopCost":3,"positions":["back"],"roles":["support"],"bondsZh":["千星商会","欢愉"]}},
+    {"id":"bank-u-16","mode":"currency_index_voyage","kind":"lineup-character","zh":"银狼LV.999","en":"Silver Wolf LV.999","wikiId":"5229","fields":{"shopCost":3,"positions":["front"],"roles":["damage"],"bondsZh":["幻月游戏","星核猎手","欢愉"]}},
+    {"id":"bank-u-17","mode":"currency_index_voyage","kind":"lineup-character","zh":"开拓者","en":"Trailblazer (Currency Wars)","wikiId":"4274","fields":{"shopCost":3,"positions":["front","back"],"roles":["support"],"bondsZh":["开拓银轨","星核猎手","能量"]}},
+    {"id":"bank-u-18","mode":"currency_index_voyage","kind":"lineup-character","zh":"白露","en":"Bailu","fields":{"shopCost":2,"positions":["back"],"roles":["sustain"],"bondsZh":["云上五骁","连击","治疗"]}},
+    {"id":"bank-u-19","mode":"currency_index_voyage","kind":"lineup-character","zh":"云璃","en":"Yunli","wikiId":"4242","fields":{"shopCost":2,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["仙舟舰队","反击"]}},
+    {"id":"bank-u-20","mode":"currency_index_voyage","kind":"lineup-character","zh":"花火","en":"Sparkle","wikiId":"4251","fields":{"shopCost":2,"positions":["front"],"roles":["support"],"bondsZh":["小小巨人","梦境交织","欢愉"]}},
+    {"id":"bank-u-21","mode":"currency_index_voyage","kind":"lineup-character","zh":"知更鸟","en":"Robin","wikiId":"4254","fields":{"shopCost":2,"positions":["front"],"roles":["support"],"bondsZh":["少女乐队","追击"]}},
+    {"id":"bank-u-22","mode":"currency_index_voyage","kind":"lineup-character","zh":"流萤","en":"Firefly","wikiId":"4255","fields":{"shopCost":2,"positions":["front"],"roles":["damage"],"bondsZh":["星核猎手","击破"]}},
+    {"id":"bank-u-23","mode":"currency_index_voyage","kind":"lineup-character","zh":"星期日","en":"Sunday","wikiId":"4256","fields":{"shopCost":2,"positions":["front","back"],"roles":["support"],"bondsZh":["幻月游戏","开拓银轨","连击"],"targetsAlly":true}},
+    {"id":"bank-u-24","mode":"currency_index_voyage","kind":"lineup-character","zh":"大黑塔","en":"The Herta","wikiId":"4260","fields":{"shopCost":2,"positions":["front"],"roles":["damage"],"bondsZh":["星间旅人","群攻"]}},
+    {"id":"bank-u-25","mode":"currency_index_voyage","kind":"lineup-character","zh":"绯英","en":"Evanescia","wikiId":"5228","fields":{"shopCost":2,"positions":["front","back"],"roles":["damage"],"bondsZh":["幻月游戏","能量"]}},
+    {"id":"bank-u-26","mode":"currency_index_voyage","kind":"lineup-character","zh":"知更鸟·晴歌","fields":{"shopCost":2,"positions":["front","back"],"roles":["support"],"bondsZh":["千星商会","召唤","能量"]}},
+    {"id":"bank-u-27","mode":"currency_index_voyage","kind":"lineup-character","zh":"瓦尔特","en":"Welt","wikiId":"4216","fields":{"shopCost":1,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["开拓银轨","群攻"]}},
+    {"id":"bank-u-28","mode":"currency_index_voyage","kind":"lineup-character","zh":"托帕&账账","en":"Topaz & Numby","wikiId":"4229","fields":{"shopCost":1,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["千星商会","追击"]}},
+    {"id":"bank-u-29","mode":"currency_index_voyage","kind":"lineup-character","zh":"桂乃芬","en":"Guinaifen","fields":{"shopCost":1,"positions":["front","back"],"roles":["support","damage"],"bondsZh":["仙舟舰队","持续伤害"]}},
+    {"id":"bank-u-30","mode":"currency_index_voyage","kind":"lineup-character","zh":"灵砂","en":"Lingsha","wikiId":"4243","fields":{"shopCost":1,"positions":["front"],"roles":["sustain","support"],"bondsZh":["仙舟舰队","群攻","治疗"]}},
+    {"id":"bank-u-31","mode":"currency_index_voyage","kind":"lineup-character","zh":"三月七","en":"March 7th","wikiId":"4214","fields":{"shopCost":1,"positions":["back"],"roles":["support","damage"],"bondsZh":["开拓银轨","追击"]}},
+    {"id":"bank-u-32","mode":"currency_index_voyage","kind":"lineup-character","zh":"忘归人","en":"Fugue","wikiId":"4245","fields":{"shopCost":1,"positions":["front","back"],"roles":["support"],"bondsZh":["星间旅人","击破"]}},
+    {"id":"bank-u-33","mode":"currency_index_voyage","kind":"lineup-character","zh":"黑天鹅","en":"Black Swan","wikiId":"4252","fields":{"shopCost":1,"positions":["back"],"roles":["damage","support"],"bondsZh":["梦境交织","持续伤害"]}},
+    {"id":"bank-u-34","mode":"currency_index_voyage","kind":"lineup-character","zh":"波提欧","en":"Boothill","wikiId":"4258","fields":{"shopCost":1,"positions":["front"],"roles":["damage"],"bondsZh":["星间旅人","击破"]}},
+    {"id":"bank-u-35","mode":"currency_index_voyage","kind":"lineup-character","zh":"那刻夏","en":"Anaxa (Currency Wars)","wikiId":"4264","fields":{"shopCost":1,"positions":["front"],"roles":["damage"],"bondsZh":["奇兽花园","连击"]}},
+    {"id":"bank-u-36","mode":"currency_index_voyage","kind":"lineup-character","zh":"刻律德菈","en":"Cerydra (Currency Wars)","wikiId":"4270","fields":{"shopCost":1,"positions":["back"],"roles":["support"],"bondsZh":["小小巨人","连击"]}},
+    {"id":"bank-u-37","mode":"currency_index_voyage","kind":"lineup-character","zh":"长夜月","en":"Evernight (Currency Wars)","wikiId":"4271","fields":{"shopCost":1,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["奇兽花园","梦境交织","召唤"]}},
+    {"id":"bank-u-38","mode":"currency_index_voyage","kind":"lineup-character","zh":"火花","en":"Sparxie","wikiId":"4949","fields":{"shopCost":1,"positions":["front","back"],"roles":["damage"],"bondsZh":["幻月游戏","少女乐队","欢愉"]}},
+    {"id":"bank-u-39","mode":"currency_index_voyage","kind":"lineup-character","zh":"真珠","en":"Pearl","aliases":["珍珠"],"fields":{"shopCost":1,"positions":["back"],"roles":["sustain","support"],"bondsZh":["幻月游戏","千星商会","守护"]}},
+    {"id":"bank-u-40","mode":"currency_index_voyage","kind":"lineup-character","zh":"星神★阿哈","fields":{"costForms":[4,5,7],"positions":["front"],"roles":["support"],"bondsZh":["欢愉","幻乐之主"]}},
+    {"id":"bank-u-41","mode":"currency_index_voyage","kind":"lineup-character","zh":"克拉拉","en":"Clara","fields":{"shopCost":5,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["星间旅人","反击","机心巧匠"]}},
+    {"id":"bank-u-42","mode":"currency_index_voyage","kind":"lineup-character","zh":"丹恒·饮月","en":"Dan Heng • Imbibitor Lunae","wikiId":"4238","fields":{"shopCost":5,"positions":["front"],"roles":["damage"],"bondsZh":["开拓银轨","云上五骁","双龙吟"]}},
+    {"id":"bank-u-43","mode":"currency_index_voyage","kind":"lineup-character","zh":"翡翠","en":"Jade","wikiId":"4257","fields":{"shopCost":5,"positions":["back"],"roles":["damage","support"],"bondsZh":["千星商会","群攻","黑市主理人"]}},
+    {"id":"bank-u-44","mode":"currency_index_voyage","kind":"lineup-character","zh":"白厄","en":"Phainon (Currency Wars)","wikiId":"4267","fields":{"shopCost":5,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["黄金大饭店","盗火行者"]}},
+    {"id":"bank-u-45","mode":"currency_index_voyage","kind":"lineup-character","zh":"帕姆王","fields":{"shopCost":5,"positions":["back"],"roles":["support"],"bondsZh":["开拓银轨"]}},
+    {"id":"bank-u-46","mode":"currency_index_voyage","kind":"lineup-character","zh":"希露瓦","en":"Serval","fields":{"shopCost":4,"positions":["front"],"roles":["damage"],"bondsZh":["少女乐队","持续伤害"]}},
+    {"id":"bank-u-47","mode":"currency_index_voyage","kind":"lineup-character","zh":"刃","en":"Blade","wikiId":"4234","fields":{"shopCost":4,"positions":["front","back"],"roles":["damage"],"bondsZh":["云上五骁","反击"]}},
+    {"id":"bank-u-48","mode":"currency_index_voyage","kind":"lineup-character","zh":"昔涟","en":"Cyrene (Currency Wars)","wikiId":"4273","fields":{"shopCost":4,"positions":["front"],"roles":["support"],"bondsZh":["黄金大饭店","召唤"]}},
+    {"id":"bank-u-49","mode":"currency_index_voyage","kind":"lineup-character","zh":"千冶·刃","fields":{"shopCost":4,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["幻月游戏","星核猎手","群攻"]}},
+    {"id":"bank-u-50","mode":"currency_index_voyage","kind":"lineup-character","zh":"姬子·启行","fields":{"shopCost":4,"positions":["front"],"roles":["damage"],"bondsZh":["开拓银轨","能量"]}},
+    {"id":"bank-u-51","mode":"currency_index_voyage","kind":"lineup-character","zh":"砂金·戏浪","fields":{"shopCost":4,"positions":["front"],"roles":["damage"],"bondsZh":["千星商会","欢愉"]}},
+    {"id":"bank-u-52","mode":"currency_index_voyage","kind":"lineup-character","zh":"椒丘","en":"Jiaoqiu","wikiId":"4240","fields":{"shopCost":3,"positions":["front"],"roles":["support","damage"],"bondsZh":["仙舟舰队","持续伤害"]}},
+    {"id":"bank-u-53","mode":"currency_index_voyage","kind":"lineup-character","zh":"乱破","en":"Rappa","wikiId":"4259","fields":{"shopCost":3,"positions":["back"],"roles":["damage"],"bondsZh":["少女乐队","击破"]}},
+    {"id":"bank-u-54","mode":"currency_index_voyage","kind":"lineup-character","zh":"大丽花","en":"The Dahlia","wikiId":"5191","fields":{"shopCost":3,"positions":["front","back"],"roles":["support"],"bondsZh":["梦境交织","击破"]}},
+    {"id":"bank-u-55","mode":"currency_index_voyage","kind":"lineup-character","zh":"遐蝶","en":"Castorice (Currency Wars)","wikiId":"4266","fields":{"shopCost":3,"positions":["front","back"],"roles":["damage"],"bondsZh":["黄金大饭店","召唤"]}},
+    {"id":"bank-u-56","mode":"currency_index_voyage","kind":"lineup-character","zh":"娜塔莎","en":"Natasha","wikiId":"4226","fields":{"shopCost":2,"positions":["back"],"roles":["sustain","damage"],"bondsZh":["星间旅人","持续伤害","治疗"]}},
+    {"id":"bank-u-57","mode":"currency_index_voyage","kind":"lineup-character","zh":"万敌","en":"Mydei","wikiId":"4263","fields":{"shopCost":2,"positions":["front","back"],"roles":["damage","support"],"bondsZh":["奇兽花园","黄金大饭店","反击"]}},
+    {"id":"bank-u-58","mode":"currency_index_voyage","kind":"lineup-character","zh":"海瑟音","en":"Hysilens (Currency Wars)","wikiId":"4269","fields":{"shopCost":2,"positions":["front","back"],"roles":["damage"],"bondsZh":["奇兽花园","持续伤害"]}},
+    {"id":"bank-u-59","mode":"currency_index_voyage","kind":"lineup-character","zh":"景元","en":"Jing Yuan","wikiId":"4233","fields":{"shopCost":1,"positions":["front","back"],"roles":["damage"],"bondsZh":["云上五骁","召唤"]}},
+    {"id":"bank-b-00","mode":"currency_index_voyage","kind":"bond","zh":"幻月游戏","fields":{"thresholds":[3,5,7,9],"type":"阵营"}},
+    {"id":"bank-b-01","mode":"currency_index_voyage","kind":"bond","zh":"奇兽花园","en":"Beast Garden","fields":{"thresholds":[3,5,7,10],"type":"阵营"}},
+    {"id":"bank-b-02","mode":"currency_index_voyage","kind":"bond","zh":"仙舟舰队","en":"Xianzhou Fleet","fields":{"thresholds":[2,4,6,9],"type":"阵营"}},
+    {"id":"bank-b-03","mode":"currency_index_voyage","kind":"bond","zh":"开拓银轨","en":"Trailblaze Silver Rail","fields":{"thresholds":[2,4,6,8,10],"type":"阵营"}},
+    {"id":"bank-b-04","mode":"currency_index_voyage","kind":"bond","zh":"千星商会","en":"Astropolis Merchant Guild","fields":{"thresholds":[2],"type":"阵营"}},
+    {"id":"bank-b-05","mode":"currency_index_voyage","kind":"bond","zh":"云上五骁","en":"High-Cloud Quintet","fields":{"thresholds":[2,3,4,5],"type":"阵营"}},
+    {"id":"bank-b-06","mode":"currency_index_voyage","kind":"bond","zh":"星核猎手","en":"Stellaron Hunters","wikiId":"4090","fields":{"thresholds":[2,3,5,7],"type":"阵营"}},
+    {"id":"bank-b-07","mode":"currency_index_voyage","kind":"bond","zh":"黄金大饭店","fields":{"thresholds":[2,3,4],"type":"阵营"}},
+    {"id":"bank-b-08","mode":"currency_index_voyage","kind":"bond","zh":"梦境交织","fields":{"thresholds":[2,3,4,5],"type":"阵营"}},
+    {"id":"bank-b-09","mode":"currency_index_voyage","kind":"bond","zh":"星间旅人","en":"Galactic Voyager","wikiId":"4094","fields":{"thresholds":[1,2,3,4,5,6,7,8],"type":"阵营"}},
+    {"id":"bank-b-10","mode":"currency_index_voyage","kind":"bond","zh":"小小巨人","en":"Little Giant","fields":{"thresholds":[2,3,4,5,6],"type":"阵营"}},
+    {"id":"bank-b-11","mode":"currency_index_voyage","kind":"bond","zh":"少女乐队","fields":{"thresholds":[1,4],"type":"阵营","exactCounts":true}},
+    {"id":"bank-b-12","mode":"currency_index_voyage","kind":"bond","zh":"连击","en":"Combo","fields":{"thresholds":[2,4,6,8],"type":"流派"}},
+    {"id":"bank-b-13","mode":"currency_index_voyage","kind":"bond","zh":"追击","en":"Follow-Up ATK","wikiId":"4101","fields":{"thresholds":[3,5,7,10],"type":"流派"}},
+    {"id":"bank-b-14","mode":"currency_index_voyage","kind":"bond","zh":"持续伤害","en":"DoT","wikiId":"4108","fields":{"thresholds":[3,5,7,9],"type":"流派"}},
+    {"id":"bank-b-15","mode":"currency_index_voyage","kind":"bond","zh":"群攻","en":"AoE ATK","wikiId":"4103","fields":{"thresholds":[2,4,6,8],"type":"流派"}},
+    {"id":"bank-b-16","mode":"currency_index_voyage","kind":"bond","zh":"击破","en":"Break","wikiId":"4102","fields":{"thresholds":[2,4,6,8],"type":"流派"}},
+    {"id":"bank-b-17","mode":"currency_index_voyage","kind":"bond","zh":"欢愉","en":"Elation","wikiId":"5230","fields":{"thresholds":[3,5,6,8],"type":"流派"}},
+    {"id":"bank-b-18","mode":"currency_index_voyage","kind":"bond","zh":"反击","en":"Counter","fields":{"thresholds":[2,4,6],"type":"流派"}},
+    {"id":"bank-b-19","mode":"currency_index_voyage","kind":"bond","zh":"召唤","fields":{"thresholds":[2,4,6,8],"type":"流派"}},
+    {"id":"bank-b-20","mode":"currency_index_voyage","kind":"bond","zh":"能量","en":"Energy","wikiId":"4104","fields":{"thresholds":[2,4,6],"type":"流派"}},
+    {"id":"bank-b-21","mode":"currency_index_voyage","kind":"bond","zh":"治疗","en":"Heal","wikiId":"4105","fields":{"thresholds":[2,4,6],"type":"流派"}},
+    {"id":"bank-b-22","mode":"currency_index_voyage","kind":"bond","zh":"守护","en":"Defender","fields":{"thresholds":[2,3],"type":"流派"}},
+    {"id":"bank-g-00","mode":"currency_index_voyage","kind":"currency-equipment","zh":"轮滑鞋","en":"Roller Skates","wikiId":"4281","fields":{"speedPercent":5}},
+    {"id":"bank-g-01","mode":"currency_index_voyage","kind":"currency-equipment","zh":"折叠小刀","en":"Folding Knife","wikiId":"4282","fields":{"onFieldStrengthPercent":10,"positions":["front"]}},
+    {"id":"bank-g-02","mode":"currency_index_voyage","kind":"currency-equipment","zh":"和平手枪","en":"Peace Pistol","wikiId":"4283","fields":{"offFieldStrengthPercent":10,"positions":["back"]}},
+    {"id":"bank-g-03","mode":"currency_index_voyage","kind":"currency-equipment","zh":"幸运星","en":"Lucky Star","wikiId":"4284","fields":{"luckyStrikePercent":5}},
+    {"id":"bank-g-04","mode":"currency_index_voyage","kind":"currency-equipment","zh":"生命之花","en":"Flower of Life","wikiId":"4285","fields":{"hpBonusPercent":5}},
+    {"id":"bank-g-05","mode":"currency_index_voyage","kind":"currency-equipment","zh":"量产型装甲","en":"Batch Produced Armor","wikiId":"4286","fields":{"damageReductionPercent":5}},
+    {"id":"bank-g-06","mode":"currency_index_voyage","kind":"currency-equipment","zh":"以太钻头","en":"Aether Drill","wikiId":"4287","fields":{"breakEfficiencyPercent":10}},
+    {"id":"bank-g-07","mode":"currency_index_voyage","kind":"currency-equipment","zh":"光能电池","en":"Photon Cell","wikiId":"4288","fields":{"initialEnergy":15}},
+    {"id":"bank-g-08","mode":"currency_index_voyage","kind":"currency-equipment","zh":"光速螺旋桨","en":"Lightspeed Propeller","fields":{"purpose":"damage","speedPercent":10,"breakEfficiencyPercent":25,"frontPerTenSpeedPercent":2,"backPerTenSpeedPercent":1}},
+    {"id":"bank-g-09","mode":"currency_index_voyage","kind":"currency-equipment","zh":"武器大师","fields":{"teamStrengthPercent":25,"strengthPercent":20}},
+    {"id":"bank-g-10","mode":"currency_index_voyage","kind":"currency-equipment","zh":"高周波电锯","en":"High-Frequency Chainsaw","fields":{"purpose":"damage","positions":["front"],"onFieldStrengthPercent":30,"luckyStrikePercent":30,"luckyStrikeDamageOnBattleStartPercent":10}},
+    {"id":"bank-g-11","mode":"currency_index_voyage","kind":"currency-equipment","zh":"信心注入器","en":"Confidence Injector","fields":{"purpose":"support","requiresAllyTarget":true,"allyOnFieldStrengthPercent":30,"allyDamageReductionPercent":10,"durationTurns":2}},
+    {"id":"bank-g-12","mode":"currency_index_voyage","kind":"currency-equipment","zh":"反卫星狙击枪","en":"Anti-satellite Sniper Rifle","fields":{"purpose":"damage","positions":["back"],"offFieldStrengthPercent":30,"luckyStrikePercent":30,"luckyStrikeDamageOnBattleStartPercent":10}},
+    {"id":"bank-g-13","mode":"currency_index_voyage","kind":"currency-equipment","zh":"掩体生成枪","fields":{"purpose":"sustain","teamShieldPercentOfWearerHp":30,"durationTurns":2,"trigger":"回合开始"}},
+    {"id":"bank-g-14","mode":"currency_index_voyage","kind":"currency-equipment","zh":"蓄能帆","en":"Energy Sail","fields":{"purpose":"tempo","initialEnergy":20,"fixedEnergyPerActionValue":2,"unique":true}},
+    {"id":"bank-g-15","mode":"currency_index_voyage","kind":"currency-equipment","zh":"胜利之旗","en":"Victory Banner","fields":{"teamLuckyStrikePercent":12,"controlResists":4,"stackable":true}},
+    {"id":"bank-g-16","mode":"currency_index_voyage","kind":"currency-equipment","zh":"生命之环","fields":{"purpose":"sustain","healingPercent":20,"teamMaxHpBonusPercent":15}},
+    {"id":"bank-g-17","mode":"currency_index_voyage","kind":"currency-equipment","zh":"痛觉阻断芯片","en":"Pain Blocking Chip","fields":{"purpose":"sustain","healingPercent":20,"shieldPercent":20,"trigger":"治疗或护盾","allyDamageReductionPercent":15,"durationTurns":2}},
+    {"id":"bank-g-18","mode":"currency_index_voyage","kind":"currency-equipment","zh":"物质分解液","en":"Material Decomposer","fields":{"purpose":"damage","trigger":"每回合首次攻击","randomTargetMaxHpTrueDamagePercent":3}},
+    {"id":"bank-g-19","mode":"currency_index_voyage","kind":"currency-equipment","zh":"很硬的甲","en":"Sturdy Armor","fields":{"purpose":"defense","teamDamageReductionPercent":18,"damageReductionPercent":20}},
+    {"id":"bank-g-20","mode":"currency_index_voyage","kind":"currency-equipment","zh":"永动机","fields":{"initialUltimate":true,"ultimateInterval":3,"excludeGrantedUltimates":true}},
+    {"id":"bank-g-21","mode":"currency_index_voyage","kind":"currency-equipment","zh":"反重力皮靴","en":"Anti-Grav Boots","wikiId":"4289","fields":{"purpose":"tempo","speedPercent":25,"speedPerTurnPercent":12}},
+    {"id":"bank-g-22","mode":"currency_index_voyage","kind":"currency-equipment","zh":"火力风暴潮","en":"Firestorm Surge","wikiId":"4290","fields":{"purpose":"damage","positions":["front","back"],"strengthPercent":25,"speedPercent":10,"strengthPerAttackPercent":6}},
+    {"id":"bank-g-23","mode":"currency_index_voyage","kind":"currency-equipment","zh":"电磁弹射器","en":"Electromagnetic Launcher","fields":{"purpose":"tempo","speedPercent":20,"entryActionAdvancePercent":100}},
+    {"id":"bank-g-24","mode":"currency_index_voyage","kind":"currency-equipment","zh":"反螺旋舞步","en":"Anti-Spiral Dance","fields":{"purpose":"damage","damageBonusPercent":15,"stackableBasicOrSkillDamageBonusPercent":5}},
+    {"id":"bank-g-25","mode":"currency_index_voyage","kind":"currency-equipment","zh":"流星飞翼","fields":{"purpose":"tempo","teamSpeedPercent":15,"skillPointsAfterUltimate":1}},
+    {"id":"bank-g-26","mode":"currency_index_voyage","kind":"currency-equipment","zh":"星航履","fields":{"purpose":"tempo","speedPercent":60,"initialEnergy":30,"energyPerTurnPercent":10,"unique":true}},
+    {"id":"bank-g-27","mode":"currency_index_voyage","kind":"currency-equipment","zh":"碎星斩舰刀","fields":{"purpose":"damage","positions":["front"],"onFieldStrengthPercent":60,"damagePercentOfOriginal":115}},
+    {"id":"bank-g-28","mode":"currency_index_voyage","kind":"currency-equipment","zh":"动能激发剑","fields":{"purpose":"damage","skillPointsPerTurn":2,"damagePerSkillPointPercent":2}},
+    {"id":"bank-g-29","mode":"currency_index_voyage","kind":"currency-equipment","zh":"战场进化手册","en":"Battlefield Evolution Manual","fields":{"purpose":"damage","speedAndDamageByStarsPercent":[7,21,42]}},
+    {"id":"bank-g-30","mode":"currency_index_voyage","kind":"currency-equipment","zh":"天基轨道炮","en":"Orbital Cannon","fields":{"purpose":"damage","positions":["back"],"offFieldStrengthPercent":60,"damagePercentOfOriginal":115}},
+    {"id":"bank-g-31","mode":"currency_index_voyage","kind":"currency-equipment","zh":"未唱名面具","fields":{"unique":true,"remembranceStrengthPercent":80,"elationPercent":60,"elationDamagePercent":40,"otherDamageReductionPercent":35}},
+    {"id":"bank-g-32","mode":"currency_index_voyage","kind":"currency-equipment","zh":"斩首行动","en":"Decapitation","fields":{"purpose":"damage","damageBonusPercent":30,"additionalDamagePercent":30,"additionalDamageNodes":["遭遇","首领"]}},
+    {"id":"bank-g-33","mode":"currency_index_voyage","kind":"currency-equipment","zh":"冷笑话引擎","en":"Cold Joke Engine","fields":{"purpose":"damage","initialEnergy":60,"luckyStrikePercent":10,"luckyStrikePerUltimatePercent":10,"stackLimit":5,"afterLimitLuckyStrikeDamagePercent":8}},
+    {"id":"bank-g-34","mode":"currency_index_voyage","kind":"currency-equipment","zh":"绝对热量","en":"Absolute Heat","fields":{"purpose":"sustain","teamActionHealingPercentOfWearerHp":12,"energyAfterUltimate":10,"unique":true}},
+    {"id":"bank-g-35","mode":"currency_index_voyage","kind":"currency-equipment","zh":"光速螺旋桨·特权","fields":{"purpose":"damage","speedPercent":20,"breakEfficiencyPercent":50,"frontPerTenSpeedPercent":4,"backPerTenSpeedPercent":2}},
+    {"id":"bank-g-36","mode":"currency_index_voyage","kind":"currency-equipment","zh":"反重力皮靴·特权","fields":{"purpose":"tempo","speedPercent":50,"speedPerTurnPercent":24}},
+    {"id":"bank-g-37","mode":"currency_index_voyage","kind":"currency-equipment","zh":"火力风暴潮·特权","en":"Firestorm Surge: Privileged","fields":{"purpose":"damage","strengthPercent":50,"speedPercent":20,"strengthPerAttackPercent":12}},
+    {"id":"bank-g-38","mode":"currency_index_voyage","kind":"currency-equipment","zh":"追击星徽","en":"Follow-Up ATK Emblem","wikiId":"4379","fields":{"bond":"追击","additionalDamagePercentOfAtk":100,"advanceAfterKillPercent":50}},
+    {"id":"bank-g-39","mode":"currency_index_voyage","kind":"currency-equipment","zh":"群攻星徽","en":"AoE Emblem","wikiId":"4381","fields":{"bond":"群攻","strengthPerTargetPercent":2,"stackLimit":50}},
+    {"id":"bank-g-40","mode":"currency_index_voyage","kind":"currency-equipment","zh":"连击星徽","en":"Combo Emblem","fields":{"bond":"连击","comboRatePercent":20,"comboTurnDamagePercent":50}},
+    {"id":"bank-g-41","mode":"currency_index_voyage","kind":"currency-equipment","zh":"守护星徽","fields":{"bond":"守护","shieldPercentOfDefense":200}},
+    {"id":"bank-g-42","mode":"currency_index_voyage","kind":"currency-equipment","zh":"红钻","en":"Red Gem","wikiId":"4367","fields":{"crafts":"阵营星徽"}},
+    {"id":"bank-g-43","mode":"currency_index_voyage","kind":"currency-equipment","zh":"蓝钻","en":"Blue Gem","wikiId":"4368","fields":{"crafts":"流派星徽"}},
+    {"id":"bank-g-44","mode":"currency_index_voyage","kind":"currency-equipment","zh":"财富宝钻","en":"Wealth Gem","wikiId":"4369","fields":{"teamCapacity":1,"coinsPerThreePreparations":1}},
+    {"id":"bank-g-45","mode":"currency_index_voyage","kind":"currency-equipment","zh":"金垃圾袋","en":"Golden Trash Bag","fields":{"strengthPercent":30,"luckyStrikePercent":30,"luckyStrikeDamagePercent":30,"speedPercent":30,"damageBonusPercent":30}},
+    {"id":"bank-g-46","mode":"currency_index_voyage","kind":"currency-equipment","zh":"数据拷贝仪LV.1","fields":{"battlesPerCopy":3,"copyOnRecruitPercent":30,"createsStars":1}},
+    {"id":"bank-g-47","mode":"currency_index_voyage","kind":"currency-equipment","zh":"病毒防火墙LV.1","fields":{"appliesStatus":"脆弱","damageTakenPercent":35}},
+    {"id":"bank-g-48","mode":"currency_index_voyage","kind":"currency-equipment","zh":"病毒防火墙LV.2","fields":{"appliesStatus":"超级脆弱","damageTakenPercent":50}},
+    {"id":"bank-g-49","mode":"currency_index_voyage","kind":"currency-equipment","zh":"翻飞之币","fields":{"owner":"赛飞儿","chargePerKill":1,"chargePerCoinAtBoss":15}},
+    {"id":"bank-g-50","mode":"currency_index_voyage","kind":"consumable","zh":"精密拆装扳手","en":"Precision Disassembly Wrench","wikiId":"4276","fields":{"removesAllEquipment":true,"unlimited":true,"extraCopyCoins":1}},
+    {"id":"bank-g-51","mode":"currency_index_voyage","kind":"consumable","zh":"冶金炉","en":"Smelting Furnace","wikiId":"4277","fields":{"rerollsSameType":true,"consumable":true}},
+    {"id":"bank-g-52","mode":"currency_index_voyage","kind":"consumable","zh":"员工投影仪","en":"Staff Projector","wikiId":"4279","fields":{"maxTargetCost":3,"createsStars":1,"createsCount":1,"destination":"bench"}},
+    {"id":"bank-g-53","mode":"currency_index_voyage","kind":"consumable","zh":"好运令牌","fields":{"recommendedOptions":4,"take":1}},
+    {"id":"bank-g-54","mode":"currency_index_voyage","kind":"consumable","zh":"实习生投影仪","fields":{"createsStars":1,"createsCount":1,"destination":"bench"}},
+    {"id":"bank-g-55","mode":"currency_index_voyage","kind":"consumable","zh":"幻月·主角光环","fields":{"plotArmorPicks":1}},
+    {"id":"bank-g-56","mode":"currency_index_voyage","kind":"currency-equipment","zh":"追逐星辰","fields":{"appliesStatus":"脆弱","damageTakenPercent":35,"durationTurns":2}},
+    {"id":"bank-g-57","mode":"currency_index_voyage","kind":"currency-equipment","zh":"随便骰子","fields":{"emptySlotsNeeded":2,"randomEquipmentPerNode":2}},
+    {"id":"bank-g-58","mode":"currency_index_voyage","kind":"currency-equipment","zh":"热血沸腾拳","fields":{"hpThreshold":5000,"luckyStrikeCapPercent":60}},
+    {"id":"bank-g-59","mode":"currency_index_voyage","kind":"currency-equipment","zh":"闪光手榴弹","fields":{"appliesStatus":"虚弱","enemyDamageReductionPercent":20}},
+    {"id":"bank-g-60","mode":"currency_index_voyage","kind":"currency-equipment","zh":"光能盾牌","fields":{"purpose":"sustain","belowHpPercent":50,"shieldPercentOfDefense":300,"maxTriggers":5,"durationTurns":2}},
+    {"id":"bank-g-61","mode":"currency_index_voyage","kind":"currency-equipment","zh":"虫洞掘进钻头","fields":{"breakEfficiencyPercent":50,"breakEffectPercent":250}},
+    {"id":"bank-g-62","mode":"currency_index_voyage","kind":"currency-equipment","zh":"行星钻地弹","en":"Planet Buster","fields":{"appliesStatus":"脆弱","damageTakenPercent":35,"durationTurns":2}},
+    {"id":"bank-i-00","mode":"currency_index_voyage","kind":"investment","zh":"节假日礼盒","en":"Holiday Giftbox","wikiId":"4594","fields":{"planes":[3],"randomPrize":true}},
+    {"id":"bank-i-01","mode":"currency_index_voyage","kind":"investment","zh":"采购专员·彩","en":"Procurement Officer: Prismatic","wikiId":"4640","fields":{"planes":[3],"refreshInterval":5,"sameCostOffers":5,"costSource":"备战席最左侧角色"}},
+    {"id":"bank-i-02","mode":"currency_index_voyage","kind":"investment","zh":"财富就是力量","en":"Wealth Is Power","wikiId":"4511","fields":{"planes":[2,3],"grantItem":"财富宝钻","itemExtraStrengthPercent":30,"itemExtraSpeedPercent":20}},
+    {"id":"bank-i-03","mode":"currency_index_voyage","kind":"investment","zh":"攻防一体","en":"Integrated Combat","wikiId":"4610","fields":{"planes":[2,3],"teamDamageReductionPercent":33,"damageBonusEqualsReduction":true}},
+    {"id":"bank-i-04","mode":"currency_index_voyage","kind":"investment","zh":"市场活力","en":"Market Vitality","wikiId":"4437","fields":{"planes":[1],"shopTwoStarCosts":[1,2],"chanceIncreasesWithLevel":true}},
+    {"id":"bank-i-05","mode":"currency_index_voyage","kind":"investment","zh":"彩虹期货+","en":"Prismatic Futures+","wikiId":"4625","fields":{"planes":[2],"nodesUntilReward":4,"prismaticChoices":3,"canRefresh":false}},
+    {"id":"bank-i-06","mode":"currency_index_voyage","kind":"investment","zh":"长期主义","en":"Longtermism","wikiId":"4442","fields":{"planes":[2],"immediateCoins":7,"coinsPerNewNode":7,"rewardNodes":3}},
+    {"id":"bank-i-07","mode":"currency_index_voyage","kind":"investment","zh":"爆晶矿·金","en":"Bursting Ore: Gold","wikiId":"4544","fields":{"planes":[1],"trigger":"kill","lootOreChancePercent":30}},
+    {"id":"bank-i-08","mode":"currency_index_voyage","kind":"investment","zh":"四费晋升","en":"4-Cost Promotion","wikiId":"4546","fields":{"planes":[3],"immediateCoins":12,"nextPurchaseCost":4,"purchasedStars":2}},
+    {"id":"bank-i-09","mode":"currency_index_voyage","kind":"investment","zh":"双星馈赠","fields":{"planes":[1,2,3],"randomEmblems":2}},
+    {"id":"bank-i-10","mode":"currency_index_voyage","kind":"investment","zh":"人才大礼包","en":"Talent Package","fields":{"planes":[1],"characterValue":12,"guaranteedCharacterCount":1,"guaranteedCharacterCost":3}},
+    {"id":"bank-i-11","mode":"currency_index_voyage","kind":"investment","zh":"连击星徽","en":"Combo Emblem Offer","fields":{"planes":[1,2,3],"grantCharacter":"那刻夏","grantItem":"连击星徽","grantsBond":"Combo","quantity":1}},
+    {"id":"bank-i-12","mode":"currency_index_voyage","kind":"investment","zh":"和平手枪祝福","en":"Peace Pistol Blessing","wikiId":"4472","fields":{"planes":[1,2,3],"grantItem":"和平手枪","teamOffFieldStrengthPercent":30,"teamInitialEnergy":15}},
+    {"id":"bank-i-13","mode":"currency_index_voyage","kind":"investment","zh":"榜样的力量·金","en":"Role Model: Gold","wikiId":"4576","fields":{"planes":[2,3],"roleModelOnOffFieldStrengthPercent":40,"otherMembersOnOffFieldStrengthPercent":10}},
+    {"id":"bank-i-14","mode":"currency_index_voyage","kind":"investment","zh":"打人就打脸·金","en":"Hit Where It Hurts: Gold","wikiId":"4578","fields":{"planes":[1,2,3],"allyLuckyStrikeRateIncreasePercent":10,"appliesStatus":"脆弱","targetDamageTakenIncreasePercent":30,"durationTurns":1}},
+    {"id":"bank-i-15","mode":"currency_index_voyage","kind":"investment","zh":"星魂升华","en":"Eidolon Ascension","wikiId":"4651","fields":{"planes":[1,2,3],"eidolonLevelIncrease":1,"positions":["front"]}},
+    {"id":"bank-i-16","mode":"currency_index_voyage","kind":"investment","zh":"全队的希望","en":"Team's Hope","fields":{"planes":[2,3],"frontSlot":1,"damageBonusPercent":15,"hpBonusPercent":15}},
+    {"id":"bank-i-17","mode":"currency_index_voyage","kind":"investment","zh":"成长的快乐","fields":{"planes":[1],"immediateExperience":4,"levelRequiredForDiscount":8,"purchaseExperienceGoldDiscount":1}},
+    {"id":"bank-i-18","mode":"currency_index_voyage","kind":"investment","zh":"正能量","en":"Positive Energy","wikiId":"4429","fields":{"planes":[1,2,3],"teamEnergyPercentOnEntry":20}},
+    {"id":"bank-i-19","mode":"currency_index_voyage","kind":"investment","zh":"榜样的力量·银","en":"Role Model: Silver","wikiId":"4540","fields":{"planes":[1,2,3],"roleModelOnOffFieldStrengthPercent":25}},
+    {"id":"bank-i-20","mode":"currency_index_voyage","kind":"investment","zh":"幸运喷雾","en":"Lucky Spray","wikiId":"4988","fields":{"planes":[2,3],"luckyStrikeDamagePercent":25}},
+    {"id":"bank-e-00","mode":"currency_index_voyage","kind":"investment-environment","zh":"火药味","en":"Scent of Gunpowder","wikiId":"4652","fields":{"boxesAtStart":2,"item":"简易武装箱"}},
+    {"id":"bank-e-01","mode":"currency_index_voyage","kind":"investment-environment","zh":"增发货币","en":"Print More Money","wikiId":"4654","fields":{"oreCoinsByPlane":[6,8,12]}},
+    {"id":"bank-e-02","mode":"currency_index_voyage","kind":"investment-environment","zh":"刷刷刷","fields":{"freeRefreshesByPlane":[2,3,4]}},
+    {"id":"bank-e-03","mode":"currency_index_voyage","kind":"investment-environment","zh":"追击概念股","en":"Follow-Up ATK Index Funds","wikiId":"4681","fields":{"startingBond":"追击","increasesOfferChance":true,"startingBasicEquipment":true}},
+    {"id":"bank-e-04","mode":"currency_index_voyage","kind":"investment-environment","zh":"连击概念股","en":"Combo Index Funds","fields":{"startingBond":"连击","increasesOfferChance":true,"startingBasicEquipment":true}},
+    {"id":"bank-e-05","mode":"currency_index_voyage","kind":"investment-environment","zh":"反击概念股","fields":{"startingBond":"反击","increasesOfferChance":true,"startingBasicEquipment":true}},
+    {"id":"bank-p-00","mode":"currency_index_voyage","kind":"plot-armor","zh":"双数跃迁","fields":{"fromStars":2,"temporaryStars":3,"rerollAtStars":3}},
+    {"id":"bank-p-01","mode":"currency_index_voyage","kind":"plot-armor","zh":"社交达人","fields":{"refreshInterval":2,"otherBondMemberOffers":1}},
+    {"id":"bank-p-02","mode":"currency_index_voyage","kind":"plot-armor","zh":"狂热连胜","fields":{"trigger":"完美通关","strengthPerStackPercent":25,"speedPerStackPercent":5,"otherwiseHalve":true}},
+    {"id":"bank-p-03","mode":"currency_index_voyage","kind":"plot-armor","zh":"邀请函","fields":{"randomMatchingEmblem":1}},
+    {"id":"bank-p-04","mode":"currency_index_voyage","kind":"plot-armor","zh":"脆弱杀手","en":"Vulnerability Hunter","fields":{"appliesStatus":"脆弱","damageTakenPercent":40,"teamDamageCondition":"虚弱","teamDamageBonusPercent":20}},
+    {"id":"bank-p-05","mode":"currency_index_voyage","kind":"plot-armor","zh":"终结火铳","fields":{"trigger":"施放终结技","initialShots":5,"additionalShotsPerUltimate":1,"fireDamageAtkPercent":500}},
+    {"id":"bank-p-06","mode":"currency_index_voyage","kind":"plot-armor","zh":"毒药专家","fields":{"appliesStatus":"解构","extraTrueDamagePercent":32,"requiresDebuff":true}},
+    {"id":"bank-p-07","mode":"currency_index_voyage","kind":"plot-armor","zh":"天选幸运儿","en":"The Lucky One","fields":{"purpose":"damage","luckyStrikePercent":45}},
+    {"id":"bank-p-08","mode":"currency_index_voyage","kind":"plot-armor","zh":"涡轮增压","en":"Turbo Boost","fields":{"speedPercent":20,"strengthPerHundredSpeedPercent":6}},
+    {"id":"bank-p-09","mode":"currency_index_voyage","kind":"plot-armor","zh":"天才医师","fields":{"purpose":"sustain","healingPercent":40,"shieldPercent":40,"teamMaxHpBonusPercent":20}},
+    {"id":"bank-p-10","mode":"currency_index_voyage","kind":"plot-armor","zh":"速度专家","fields":{"purpose":"tempo","speedPercent":20,"extraPercentOfSpeedBonus":40}},
+    {"id":"bank-p-11","mode":"currency_index_voyage","kind":"plot-armor","zh":"薪火相传","fields":{"nonTrueDamageFixed":1,"strengthForSlotOnePerGoldPercent":10}},
+    {"id":"bank-p-12","mode":"currency_index_voyage","kind":"plot-armor","zh":"星狩誓言","fields":{"thresholds":[1,2],"rowSpeedDamagePercent":5,"allyStarFactors":[2,4,8]}},
+    {"id":"bank-p-13","mode":"currency_index_voyage","kind":"plot-armor","zh":"心灵激励师","en":"Motivator","fields":{"purpose":"tempo","speedPercent":20,"teamDamageBonusPerActionPercent":3,"stackLimit":99}},
+    {"id":"bank-p-14","mode":"currency_index_voyage","kind":"plot-armor","zh":"四维狂潮","fields":{"targetCost":4,"thresholds":[1,2],"grantAtTwoPerNode":"四费聘用书"}},
+    {"id":"bank-p-15","mode":"currency_index_voyage","kind":"plot-armor","zh":"幸运勇者","fields":{"purpose":"damage","luckyStrikePercent":20,"damageBonusFromLuckyRate":true}}
   ]
 }

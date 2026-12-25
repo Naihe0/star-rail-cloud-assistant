@@ -22,7 +22,7 @@ test('only a verified, owner-bound service can replace an ordinary combined laun
   assert.equal(launch(),'service')
   assert.equal(launch({},'once'),'service')
   assert.equal(launch({service:'absent'}),'combined')
-  for(const service of ['other-user','incomplete','selection-changed','changed','incompatible','unavailable','',true,null])
+  for(const service of ['other-user','incomplete','selection-changed','changed','incompatible','update-required','unavailable','',true,null])
     assert.equal(launch({service}),'blocked')
   for(const flag of ['game','bound','worker','hostBusy','userPending','steamPending','vendorPending','markers','vendorRunning'])
     assert.equal(launch({[flag]:true}),'blocked',flag)
@@ -30,6 +30,22 @@ test('only a verified, owner-bound service can replace an ordinary combined laun
   assert.equal(launch({},'off'),'blocked')
   assert.equal(launch({vendor:{...idle.vendor,WouldPause:0,Disabled:2}}),'blocked')
   assert.equal(launch({inventory:{...idle.inventory,Unknown:1}}),'blocked')
+})
+
+test('a changed client is blocked before login and only explicit maintenance can replace its inventory',async()=>{
+  const report=startupReport({...idle,service:'update-required'},true,'batch').startup
+  assert.equal(report.service,'update-required')
+  assert.equal(report.gameLaunch,'blocked')
+  const [ps,setup,ctl]=await Promise.all(['service.ps1','service/Setup.cs','control.ps1'].map(read))
+  const review=setup.slice(setup.indexOf('static void ReviewUpdate()'),setup.indexOf('static void Remove()'))
+  assert.match(ps,/game-catalog\.txt[\s\S]*return 'update-required'/)
+  assert.match(ps,/Mode -in 'Verify','ReviewUpdate'[\s\S]*'ready','update-required'/)
+  assert.match(ps,/SessionMarkersPending[\s\S]*-Verb RunAs/)
+  assert.doesNotMatch(ctl,/ReviewUpdate/i)
+  assert.match(review,/ReadOwner\(\)==RailInstall.Current[\s\S]*ServiceControllerStatus.Stopped/)
+  assert.match(review,/GameTrust.Inventory\(true,true,true\)[\s\S]*RequireIdle\(\)[\s\S]*changed-during-review/)
+  assert.match(review,/File.Replace\(temp,GameTrust.Catalog,backup\)[\s\S]*GameTrust.Verify\(true\)[\s\S]*File.Replace\(backup,GameTrust.Catalog,null\)/)
+  assert.doesNotMatch(review,/Registration\.|GameFolders\.(Protect|Restore)\(|SetAccessControl\(|Process.Start\(/)
 })
 
 test('broker has a single installed action, no generic input, triggers or automatic fallback',async()=>{

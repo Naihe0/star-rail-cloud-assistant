@@ -52,12 +52,13 @@ function matchPatch(layout, patch, x, y, width, height, tolerance, minContrast, 
   return best;
 }
 
-function findPanel(image) {
+function findPanel(image, allowReview) {
   const { width, height, data } = image;
   const gameWidth = Math.min(width, height * 16 / 9);
   const minWidth = Math.max(380, Math.floor(0.56 * gameWidth));
   const maxWidth = Math.ceil(0.89 * gameWidth);
   let bestLayout = null, bestScore = 0, checkOnly = null, checkScore = 1.58;
+  const delayed = allowReview ? new Map() : null;
   for (let y = Math.floor(height * 0.13); y < height * 0.44; y++) {
     if (bestLayout && y > bestLayout.top + 12 * bestLayout.scale) break;
     let start = 0;
@@ -70,6 +71,9 @@ function findPanel(image) {
         if (y >= 42 * scale && y + 75 * scale < height &&
             data[at] < 90 && data[at + 1] < 90) {
           const layout = { image, left: start, top: y, scale };
+          if (delayed && delayed.size < 12 && !delayed.has(start + '/' + length)) {
+            delayed.set(start + '/' + length, layout);
+          }
           const tab = matchPatch(layout, shapes.tab, 199, 110, 27, 27, 35, 54, 0);
           if (tab > 0.78) {
             const neighbor = matchPatch(layout, shapes.neighbor, 265, 109, 31, 30, 37, 32, 0);
@@ -86,7 +90,23 @@ function findPanel(image) {
       start = x + 1;
     }
   }
-  return bestLayout ?? checkOnly;
+  if (bestLayout || checkOnly || !delayed) return bestLayout ?? checkOnly;
+  // A glowing gift can interrupt the first rows of the light strip. Try
+  // the same two tab anchors just above its first full row for scans only.
+  for (const candidate of delayed.values()) {
+    for (let dy = 1; dy <= Math.ceil(10 * candidate.scale); dy++) {
+      const layout = { ...candidate, top: candidate.top - dy };
+      if (layout.top < 42 * layout.scale) break;
+      const tab = matchPatch(layout, shapes.tab, 199, 110, 27, 27, 35, 54, 0);
+      if (tab <= .82) continue;
+      const neighbor = matchPatch(layout, shapes.neighbor, 265, 109, 31, 30, 37, 32, 0);
+      if (neighbor > .75 && tab + neighbor > checkScore) {
+        checkOnly = { ...layout, checkOnly: true, displaced: true };
+        checkScore = tab + neighbor;
+      }
+    }
+  }
+  return checkOnly;
 }
 
 function tierIcon(layout, cx, checkOnly = false) {
@@ -102,7 +122,7 @@ function tierIcon(layout, cx, checkOnly = false) {
     }
   }
   // Chroma bleed around gold ticks on a Retina stream can look like a
-  // small red badge. This second pass can only confirm a *finished* page.
+  // small red badge. This second pass can only confirm a checkmark.
   if (checkOnly) {
     const score = patch => matchPatch(layout, patch, cx - 15, 166, 31, 31, 30, 14);
     return gold >= 95 && redBadge <= 12 && score(shapes.claimed) >= 0.86 &&
@@ -194,17 +214,25 @@ function readActivity(layout) {
   return candidates.length >= 2 && new Set(candidates).size === 1 ? candidates[0] : null;
 }
 
-export function recognizeTrainingPage(image, { readCards = false } = {}) {
+export function recognizeTrainingPage(image, { readCards = false, allowReview = false } = {}) {
   if (!image || !Number.isSafeInteger(image.width) || !Number.isSafeInteger(image.height) ||
       image.width < 380 || image.height < 220 || image.data?.length !== image.width * image.height * 4) return null;
-  const layout = findPanel(image);
+  const layout = findPanel(image, allowReview);
   if (!layout) return null;
   const activity = readActivity(layout);
   if (activity === null) return null;
   const tiers = tierCenters.map(cx => tierIcon(layout, cx)), targets = [];
   if (layout.checkOnly || tiers.includes(null)) {
-    if (activity !== 500 || !tierCenters.every(cx => tierIcon(layout, cx, true))) return null;
-    const result = { training: { activity, tiers: Array(5).fill('claimed') }, targets: [] };
+    const checks = tierCenters.map(cx => tierIcon(layout, cx, true));
+    const complete = activity === 500 && checks.every(Boolean) && !layout.displaced;
+    if (!complete && (!allowReview || !checks.some(Boolean))) return null;
+    // Only the read-only scanner may combine strong checkmarks with gifts
+    // or locked tiers. Never create a click target or infer a task card.
+    const states = tiers.map((state, i) => checks[i] ? 'claimed' : state);
+    if (states.some((state, i) => !state || (state === 'claimed' && !checks[i]) ||
+        (state === 'locked') !== ((i + 1) * 100 > activity))) return null;
+    const result = { training: { activity, tiers: states }, targets: [] };
+    if (!complete) result.readOnly = true;
     if (readCards) result.cardRead = { cards: [], targets: [], complete: false };
     return result;
   }

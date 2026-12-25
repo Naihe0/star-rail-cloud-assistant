@@ -1,4 +1,4 @@
-// One explicit interactive elevation for install/removal. Protected binaries
+// One explicit interactive elevation for install, game review or removal. Protected binaries
 // are embedded in this installer, never loaded from a caller-provided path.
 using System;
 using System.IO;
@@ -119,6 +119,51 @@ internal static class Setup {
             throw;
         }
     }
+    // Explicit interactive maintenance only. No path, digest or bytes are
+    // supplied by the caller. Do not reinstall the broker or touch the ACLs.
+    static void ReviewUpdate() {
+        step=40;
+        GameTrust.RequireProtected(new DirectoryInfo(RailInstall.Home));
+        GameTrust.RequireProtected(new DirectoryInfo(RailInstall.State));
+        GameTrust.RequireProtected(new FileInfo(GameTrust.Catalog));
+        using(var catalog=File.OpenRead(GameTrust.Catalog))GameTrust.Single(catalog);
+        RailInstall.Check(RailInstall.ReadOwner()==RailInstall.Current && !File.Exists(Probe) &&
+            File.ReadAllText(Verified)==RailInstall.Current,"different-installation-owner");
+        using(var service=new ServiceController(RailInstall.ServiceName))
+            RailInstall.Check(service.Status==ServiceControllerStatus.Stopped,"service-still-active");
+        GameFolders.CanRestore();
+        step=41;
+        string previous=RailInstall.Hash(GameTrust.Catalog);
+        var next=GameTrust.Inventory(true,true,true);
+        if(File.ReadAllLines(GameTrust.Catalog).SequenceEqual(next))return;
+        step=42;
+        string temp=Path.Combine(RailInstall.Home,"review-"+Guid.NewGuid().ToString("N"));
+        string backup=temp+".previous";
+        using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+        using(var writer=new StreamWriter(stream))foreach(string line in next)writer.WriteLine(line);
+        try {
+            GameTrust.RequireProtected(new FileInfo(temp));
+            RailInstall.RequireIdle();
+            RailInstall.Check(RailInstall.Hash(GameTrust.Catalog)==previous &&
+                File.ReadAllLines(temp).SequenceEqual(next),"changed-during-review");
+            File.Replace(temp,GameTrust.Catalog,backup);
+            try {
+                step=43;
+                GameTrust.RequireProtected(new FileInfo(GameTrust.Catalog));
+                GameTrust.Verify(true);
+                RailInstall.RequireIdle();
+            } catch {
+                step=44;
+                File.Replace(backup,GameTrust.Catalog,null);
+                RailInstall.Check(RailInstall.Hash(GameTrust.Catalog)==previous,"restoration-needs-review");
+                step=43;
+                throw;
+            }
+            File.Delete(backup);
+        } finally {
+            if(File.Exists(temp))File.Delete(temp);
+        }
+    }
     static void Remove() {
         step=20;
         GameTrust.RequireProtected(new DirectoryInfo(RailInstall.Home));
@@ -134,7 +179,7 @@ internal static class Setup {
     }
     static int Main(string[] args) {
         step=1;
-        if(args.Length!=1 || !new[]{"install","install-protect-original","remove","verify","preflight"}.Contains(args[0]))return 2;
+        if(args.Length!=1 || !new[]{"install","install-protect-original","remove","verify","preflight","reviewupdate"}.Contains(args[0]))return 2;
         try {
             if(!Environment.UserInteractive || Process.GetCurrentProcess().SessionId!=RailInstall.ConsoleSession())return 3;
             if(args[0]=="preflight") {
@@ -151,7 +196,8 @@ internal static class Setup {
                 RailInstall.Check(new StreamReader(stream).ReadToEnd()==RailInstall.Current,"wrong-consenting-user");
             RailInstall.RequireIdle();
             Isolation.CheckParent();
-            if(args[0]=="remove")Remove();
+            if(args[0]=="reviewupdate")ReviewUpdate();
+            else if(args[0]=="remove")Remove();
             else {
                 ProfileGuard.RequireTrialProfile();
                 Install(args[0]=="install-protect-original");

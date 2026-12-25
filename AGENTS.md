@@ -21,10 +21,12 @@
 | --- | --- |
 | 每日、派遣、开拓力 | 免费补给、实训与派遣优先调用 [`game.runDailyClaims`](automation/README.md#连续领奖与战斗观察)。用 `onReceipt` 保存回执。其余操作由 `daily` 按授权关卡、次数、队伍和当次报价推进。 |
 | 差分／模拟宇宙 | `universe`。先分清续档、周积分或饰品提取。授权连续演算时优先调用 [`game.runDuRooms`](automation/README.md#连续演算)，单个目标可用 `driveUniverseRoom`，普通战斗域可用 `runCombatEncounter`。 |
-| 货币战争 | `currency`。核对赛季、模式与存档。开战、推进和免费领奖调用脚本。投资页用 `game.scan`，已知补给和换人方案用 `game.adviseChoice`，最后由 Agent 判断。 |
+| 货币战争 | `currency`。核对赛季、模式、最高职级与存档。首轮按[图鉴流程](automation/README.md#货币战争图鉴与增量收录)核对「数据银行」，以后只补新条目。每局查看「攻略大全」的运营思路、站位和适配装备。按实际职责、战报和羁绊选人。投资页用 `game.scan`，策略比较用 `game.adviseChoice`。常规整备一次给出出售、购买、目标等级、部署和开战计划，交给 [连续整备](automation/README.md#货币战争连续整备) 分批执行并核对结果。等待整段返回，仅在新选择、异常或完成时读图。普通胜利用 `game.runBattleResume`，终关用 `game.runCurrencyResults` 逐页留凭证。本机可用 `flow:'currency'`。 |
 | 限时活动与冒险 | 依目标、剩余时间和已开放内容选关。用 `game.scan({ sessionId, cycleId, observe, scope: 'story' })` 辨认任务页、蓝色导航提示和对话候选。本地简中蓝标优先用[连续寻路](native/TRAVEL.md)。剧情归属、跳过、主线范围和资源取舍由 Agent 核实。 |
 
 本地分身已就绪且获准移动时，先查本机开关。Lumine 2 开启时优先用[静默整段寻路](native/TRAVEL.md#静默整段寻路)的 `openTravelAgent`。关闭时用 `flow: 'travel'` 或 `node native/travel-console.mjs --live today`。按[操作说明](native/TRAVEL.md)绑定会话，用 `node native/preview.mjs --route` 复核压缩首屏。只在每段开始和交接时看图。连续移动不按 F。核对交互对象后，已验证的免费操作可用 `createTaskSteps`，对话自动播放期间用 `watchDialogue`。已有确认结果的动作不要重发。断线后先核对任务是否回滚，登录异常立即停止。浏览器和常规寻路都不启动 Lumine 2。
+
+货币战争先收球再购物。用 `collect:true` 或普通节点 `afterBattle:'collect'` 收店、取球、处理箱子、重新开店。满席先腾位，遇到手选奖励先选择。按新棋盘一次规划卖出、购买、刷新预算、升级、上阵、装备和开战。优先用[连续整备](automation/README.md#货币战争连续整备)执行确定动作。单人招募升级部署可直接传 `order`。已知多笔购买合并到 `buy`，确定经验购买次数用 `xpBuys`，只知上限才用 `maxXp`。同批中途不让 Agent 读图。按当局投资计算利息和余款。首领前复核遗漏，终关考虑全部可用预算。受托观察或优化时主动查同一意图的多次接手、无效输入、跳过检查和长等待。分别记录整备与战斗耗时，核实首次中断原因，回放修复后在下一次适用局面验证。含 Agent 补位的步骤单列。
 
 同一段任务复用工作流。每次 `action` 后读取新画面。获准退出遗器、饰品、花萼结算或继续货币战争普通节点时，优先用 [`game.runBattleResume`](automation/README.md#战后续接)。只看战斗用 `game.watchBattle`。差分宇宙连跑由 `runDuRooms` 自行等战斗、核验终点，结算页保留存档选择。只有从进房起全程运行才传 `fromEntry: true`，严格连跑数读 `stats.fullRooms.length`。
 
@@ -57,6 +59,8 @@ Windows 设备如果另选[华硕降噪与技嘉内存保护](native/README.md#�
 分身收尾按[注销后核对自启动](native/README.md#注销后核对自启动)执行。确认 `End` 返回本次 `end-verified`，再查 `Privacy` 全部待恢复状态。分身存续时保留 `SessionMarkersPending`。已注销但仍有记录时用 `RestoreSessionMarkers` 核对，禁止直接清理会话目录或重放主桌面启动命令。主桌面下次登录后从 `ConsoleStartup` 判断是否枚举了常规启动项。
 
 启用[主桌面实时预览](native/README.md#主桌面实时预览)后，`Connect` 和 `Reconnect` 自动开窗。先读 `startup.livePreview`，不要再开第二个寻路预览。手动关窗时保留分身和游戏，用户需要重开时使用安装版 `desktop preview-open`。修改设备偏好用 `desktop preview-on` 或 `desktop preview-off`。预览与输入授权分开。
+
+云游戏受托战斗一入场就按[入战检查](automation/README.md#入战检查)核实二倍速和自动战斗。组件有 `ensureBattleControls` 时，优先在战后流程传入 `verifiedBattleEntry:true` 和本场固定的 `battleId`，无需等战斗结束再调。终结技、剧情锁定、已开启或状态不明时不点。重接先核对 `stats.settings.actions` 和结算动作，避免重复。仅委托观察时不操作开关。
 
 ## 记录与复用
 

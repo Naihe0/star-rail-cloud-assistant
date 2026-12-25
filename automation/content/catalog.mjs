@@ -3,11 +3,11 @@ import observed from './local-records.mjs';
 
 // The tab-bound JS host supports local modules but not JSON import attributes.
 const wiki = JSON.parse(readFileSync(new URL('./wiki.json', import.meta.url), 'utf8'));
-const normalize = text => String(text ?? '').normalize('NFKC').replaceAll('’', "'").trim().toLowerCase();
+const normalize = text => String(text ?? '').normalize('NFKC').replaceAll('’', "'").replaceAll('•', '·').trim().toLowerCase();
 const wikiById = new Map(wiki.entries.map(row => [row.id, row]));
 const localKey = (mode, id) => `${mode}/${id}`;
 const localById = new Map();
-for (const row of observed.records.filter(row => row.en)) {
+for (const row of observed.records.filter(row => row.en || row.zh)) {
   const key = localKey(row.mode, row.id);
   const earlier = localById.get(key);
   localById.set(key, { ...earlier, ...row, aliases: [...new Set([...(earlier?.aliases ?? []), ...(row.aliases ?? [])])] });
@@ -19,9 +19,11 @@ const wikiUrl = id => `https://wiki.hoyolab.com/pc/hsr/entry/${id}?lang=en-us`;
 export function lookupContent(name, { mode, version, kind } = {}) {
   if (version !== observed.version || version !== wiki.gameVersion || !modes.has(mode) || !normalize(name)) return null;
   const matchesName = row => row && (!kind || kind === row.kind) &&
-    [row.id, row.en, row.zh, ...(row.aliases ?? [])].some(value => value && normalize(value) === normalize(name));
+    [row.id, row.wikiId, row.en, row.zh, ...(row.aliases ?? [])].some(value => value && normalize(value) === normalize(name));
   const observations = observed.records.filter(row => row.mode === mode &&
     matchesName(wikiById.get(row.id) ?? localById.get(localKey(mode, row.id))));
+  // An offer and the item it awards can have exactly the same visible name.
+  if (new Set(observations.map(row => row.id)).size > 1) return null;
   const official = observations.length ? wikiById.get(observations[0].id) : wiki.entries.find(matchesName);
   if (!observations.length) {
     if (!official || mode.startsWith('currency_')) return null;
@@ -49,6 +51,6 @@ export function lookupContent(name, { mode, version, kind } = {}) {
       fieldSources[key] = [...new Set([...(sameValue ? fieldSources[key] : []), ...sources])];
     }
   }
-  return { id: record.id, kind: record.kind, en: record.en, zh: record.zh ?? null, aliases: record.aliases ?? [], version, mode,
+  return { id: record.id, kind: record.kind, en: record.en ?? record.zh, zh: record.zh ?? null, aliases: record.aliases ?? [], version, mode,
     wikiSource, wikiAsOf: official ? wiki.asOf : null, captures: [...captures], fields, fieldSources, differences };
 }

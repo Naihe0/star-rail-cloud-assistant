@@ -84,28 +84,32 @@ def collect(data: Path, image: Path, session: str, source: str = "manual") -> di
         pixels.info.clear()
         encoded = io.BytesIO()
         pixels.save(encoded, "JPEG", quality=90, subsampling=0, optimize=True)
-    payload = encoded.getvalue()
-    sample_id = hashlib.sha256(payload).hexdigest()
-    dest = image_path(data, sample_id)
     with closing(database(data, create=True)) as db, db:
         db.execute("BEGIN IMMEDIATE")
-        found = db.execute("SELECT 1 FROM samples WHERE id=?", (sample_id,)).fetchone()
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        if not dest.is_file():
-            tmp = None
-            try:
-                with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as temporary:
-                    tmp = Path(temporary.name)
-                    temporary.write(payload)
-                os.replace(tmp, dest)
-            finally:
-                if tmp:
-                    tmp.unlink(missing_ok=True)
-        elif hashlib.sha256(dest.read_bytes()).hexdigest() != sample_id:
-            raise ValueError(f"Stored image checksum mismatch: {sample_id}")
-        db.execute("INSERT OR IGNORE INTO samples VALUES(?,?,?)", (sample_id, *pixels.size))
-        db.execute("INSERT OR IGNORE INTO sightings VALUES(?,?,?)", (sample_id, session, source))
-    return {"id": sample_id, "width": pixels.width, "height": pixels.height,
+        return _store_jpeg(db, data, encoded.getvalue(), pixels.size, session, source)
+
+
+def _store_jpeg(db, data, payload, size, session, source):
+    """Store a validated canonical JPEG inside the caller's transaction."""
+    sample_id = hashlib.sha256(payload).hexdigest()
+    dest = image_path(data, sample_id)
+    found = db.execute("SELECT 1 FROM samples WHERE id=?", (sample_id,)).fetchone()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if not dest.is_file():
+        tmp = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=dest.parent, delete=False) as temporary:
+                tmp = Path(temporary.name)
+                temporary.write(payload)
+            os.replace(tmp, dest)
+        finally:
+            if tmp:
+                tmp.unlink(missing_ok=True)
+    elif hashlib.sha256(dest.read_bytes()).hexdigest() != sample_id:
+        raise ValueError(f"Stored image checksum mismatch: {sample_id}")
+    db.execute("INSERT OR IGNORE INTO samples VALUES(?,?,?)", (sample_id, *size))
+    db.execute("INSERT OR IGNORE INTO sightings VALUES(?,?,?)", (sample_id, session, source))
+    return {"id": sample_id, "width": size[0], "height": size[1],
             "path": str(dest.resolve()), "new": not bool(found)}
 
 

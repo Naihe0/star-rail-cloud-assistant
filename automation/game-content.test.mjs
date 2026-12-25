@@ -14,6 +14,17 @@ import { adviseGameChoice } from './game-choices.mjs';
 const du = { mode: 'arcadian_chronicles', version: '4.7' };
 const cw = { ...du, mode: 'currency_overclock_voyage' };
 
+test('a Currency Wars investment and its similarly named item keep independent effects', () => {
+  assert.equal(lookupContent('连击星徽', cw), null);
+  const offer = lookupContent('连击星徽', { ...cw, kind:'investment' });
+  const gear = lookupContent('连击星徽', { ...cw, kind:'currency-equipment' });
+  assert.equal(offer.fields.grantCharacter, '那刻夏');
+  assert.equal(gear.fields.grantCharacter, undefined);
+  assert.equal(gear.fields.comboTurnDamagePercent, 50);
+  assert.equal(lookupContent('打人就打脸•金', cw).id, lookupContent('打人就打脸·金', cw).id);
+  assert.equal(lookupContent('连击星徽', { ...du, kind:'investment' }), null);
+});
+
 test('wiki entry IDs connect Chinese and English without merging alternate characters or modes', () => {
   const wolf = lookupContent('银狼LV.999', du);
   assert.equal(wolf.id, '4997');

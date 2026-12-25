@@ -76,7 +76,7 @@ export function startupReport(status,enabled,mode='off'){
   return {protected:guard,pending,bound,worker,game,
     startup:{enabled,busy,userPending,steamPending,markers,issue,gameLaunch,readOnly:true,
       ...('livePreview' in status?{livePreview}:{}),
-      ...('service' in status?{service:['absent','ready','incomplete','incompatible','changed','other-user','selection-changed'].includes(service)?service:'unavailable'}:{}),
+      ...('service' in status?{service:['absent','ready','incomplete','incompatible','changed','other-user','selection-changed','update-required'].includes(service)?service:'unavailable'}:{}),
       ...('vendor' in status||vendorPending||vendorRunning||mode!=='off'?{vendor}:{}),
       ...(valid?{run:v.Run,folder:v.StartupFolder,packages:v.StartupTask,disabled:v.Disabled,
         managed:v.Managed,unknown:v.Unknown,wouldPause:v.WouldPause}:{})}}

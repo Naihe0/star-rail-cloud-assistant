@@ -4,7 +4,7 @@ import wiki from './wiki.json' with { type: 'json' };
 import observations from './local-records.mjs';
 import { lookupContent } from './catalog.mjs';
 
-const fold = value => String(value ?? '').normalize('NFKC').toLowerCase().trim();
+const fold = value => String(value ?? '').normalize('NFKC').replaceAll('•', '·').toLowerCase().trim();
 const relicTypes = new Map([['位面饰品', 'planar ornaments'], ['隧洞遗器', 'cavern relics']]);
 const curated = new Set(wiki.entries.map(row => String(row.id)));
 const official = [index, extra];
@@ -14,7 +14,7 @@ const wikiCount = records.length;
 const added = new Set();
 for (const row of observations.records) {
   const key = `${row.mode}/${row.id}`;
-  if (!row.en || officialIds.has(row.id) || added.has(key)) continue;
+  if ((!row.en && !row.zh) || officialIds.has(row.id) || added.has(key)) continue;
   added.add(key);
   const local = lookupContent(row.id, { mode: row.mode, version: observations.version });
   records.push({ id: row.id, en: local.en, zh: local.zh, kind: local.kind,
@@ -85,7 +85,7 @@ export function contentDetails(name, filter = {}) {
     (!filter.kind || row.kind === filter.kind) && [row.id,row.en,row.zh, ...(row.aliases ?? [])].some(v => v && fold(v) === query))
     .map(row => {
       const id = String(row.id);
-      const modes = new Set(observations.records.filter(x => x.id === id).map(x => x.mode));
+      const modes = new Set(observations.records.filter(x => x.id === id || x.wikiId === id).map(x => x.mode));
       if (curated.has(id)) modes.add('arcadian_chronicles');
       const verified = Array.from(modes, mode => lookupContent(id, { mode, version: observations.version })).filter(Boolean);
       return { ...brief(row), asOf: row.asOf, menuId: row.menuId ?? null, listed: row.listed ?? [],

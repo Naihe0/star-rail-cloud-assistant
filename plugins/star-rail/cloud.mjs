@@ -1,6 +1,6 @@
 // Import this file in the same JS environment as the bound Chrome tab.
 import { openGameSession, decodeTrainingJpeg, resizeViewport, compressViewport } from './runtime/engine.mjs'
-import { getPreferences, version } from './lib/settings.mjs'
+import { dataHome, getPreferences, version } from './lib/settings.mjs'
 import { stageBatch } from './lib/stage.mjs'
 import { jobDriver } from './lib/jobs.mjs'
 import { modelOptions } from './lib/models.mjs'
@@ -20,6 +20,7 @@ export async function connect(tab,{verify,home,captureTraining,captureSession,jo
   if(!tab || typeof tab.click!=='function'||typeof tab.getAXState!=='function'||typeof verify!=='function') {
     throw Error('请提供当前的游戏标签页与逐帧核验函数。')
   }
+  home ??= dataHome()
   const settings=await getPreferences(home)
   const driver=jobId===undefined?undefined:jobDriver(jobId,home)
   const intentGoal=(await driver?.status())?.goal
@@ -32,7 +33,9 @@ export async function connect(tab,{verify,home,captureTraining,captureSession,jo
     }
   }
   const bound={
-    async click(point){await allow();return tab.click(point)},
+    async click(point,options){await allow();return options?tab.click(point,options):tab.click(point)},
+    ...(typeof tab.drag==='function'?{async drag(a,b){await allow();return tab.drag(a,b)}}:{}),
+    ...(typeof tab.move==='function'?{async move(point){await allow();return tab.move(point)}}:{}),
     async pressKey(...args){await allow();return tab.pressKey(...args)},
     getAXState:opts=>tab.getAXState(opts),
     async getAXStateAndScreenshot(opts) {
@@ -42,7 +45,7 @@ export async function connect(tab,{verify,home,captureTraining,captureSession,jo
       return {state,screenshot}
     }
   }
-  const engine=await openGameSession(bound,{profileFile:settings.file,captureTraining,captureSession,...await modelOptions(home,trainingHome)})
+  const engine=await openGameSession(bound,{profileFile:settings.file,storageHome:home,captureTraining,captureSession,...await modelOptions(home,trainingHome)})
   const inspect=async (state,capturedAt)=>{
     if(typeof state==='string') {
       if(/异地登录|其他设备登录|logged in (?:on|from) another device/i.test(state))return {auth:'remoteLogin'}
@@ -87,11 +90,32 @@ export async function connect(tab,{verify,home,captureTraining,captureSession,jo
     return {review:b.review,submit:input=>within('stage',()=>b.submit(input))}
   }
   const game=driver?Object.freeze({
-    scan:options=>report(engine.scan({...options,observe})),
+    async scan(options) {
+      if(options?.strategy?.family==='currency' && intentGoal!=='currency') throw Error('wrong-play-mode')
+      return report(engine.scan({...options,observe}))
+    },
     inspect:engine.inspect,inspectUiObjects:engine.inspectUiObjects,prepareUiDetector:engine.prepareUiDetector,
     get modelUsage(){return engine.modelUsage},
     get duModel(){return engine.duModel},prepareDuDetector:engine.prepareDuDetector,
     inspectDuObjects:engine.inspectDuObjects,adviseChoice:engine.adviseChoice,
+    ...(intentGoal==='currency'?{
+      ...(typeof engine.checkCurrencyPlacement==='function'?{checkCurrencyPlacement:engine.checkCurrencyPlacement}:{}),
+      ...(typeof engine.currencyRun==='function'?{currencyRun:options=>within('currency',async()=>{
+        await driver.guard('currency')
+        return engine.currencyRun(options)
+      })}:{}),
+      ...(typeof engine.runCurrencyPreparation==='function'?{
+        runCurrencyPreparation:options=>within('currency',async()=>{
+          await driver.guard('currency')
+          return report(engine.runCurrencyPreparation({...options,observe}))
+        })
+      }:{}),
+      inspectCurrencyRoster:engine.inspectCurrencyRoster,
+      currencyIndex:options=>within('currency',async()=>{
+        await driver.guard('currency')
+        return engine.currencyIndex(options)
+      }),
+    }:{}),
     ...(intentGoal==='du'?{runDuRooms:options=>within('du',async()=>{
       await driver.guard('du')
       const result=await engine.runDuRooms({...options,observe})
@@ -109,6 +133,16 @@ export async function connect(tab,{verify,home,captureTraining,captureSession,jo
     }}:{}),
     get uiModel(){return engine.uiModel},get screenModel(){return engine.screenModel},
     watchBattle:options=>engine.watchBattle({...options,observe}),
+    ...(intentGoal!=='inspect' && typeof engine.ensureBattleControls==='function'?{
+      ensureBattleControls(options) {
+        const scope=['daily','stage'].includes(intentGoal)?'stage':intentGoal
+        return within(scope,async()=>{
+          const job=await driver.guard(scope)
+          if(scope==='stage'&&job.pending.kind!==options.family)throw Error('wrong-battle-family')
+          return report(engine.ensureBattleControls({...options,observe}))
+        })
+      },
+    }:{}),
     runDailyClaims:options=>within('claims',async()=>{
       const result=await engine.runDailyClaims({...options,observe,onReceipt:async(r,jpeg)=>{
         await driver.receipt(r)
@@ -119,6 +153,10 @@ export async function connect(tab,{verify,home,captureTraining,captureSession,jo
         await driver.progress({activity,claimedTiers:tiers.filter(s=>s==='claimed').length})
       }
       return result
+    }),
+    runCurrencyResults:options=>within('currency',async()=>{
+      await driver.guard('currency')
+      return report(engine.runCurrencyResults({...options,observe}))
     }),
     runBattleResume:options=>options.family==='currency'?within('currency',async()=>{
       await driver.guard('currency')

@@ -38,6 +38,48 @@ function stamp(image, key, offset = 0) {
 const scope = { family: 'currency', season: 'Voyage Into the Canvas', runMode: 'overclock',
   version: '4.7', state: { investmentGoal: 'damage' } };
 
+test('standard cards need agreement between their title and effect, including similar emblems', () => {
+  const names = ['爆晶矿·金','五百强','人才大礼包','免费升舱','以战养战','三费援军',
+    '好运令牌·银','健康充值','全队的希望','星变','红钻闪耀','专家招募+','召唤星徽','四费晋升','采购专员·金'];
+  function page(labels, conflict = false) {
+    const image = frame();
+    stamp(image, 'investmentZh');
+    stamp(image, 'guideZh');
+    for (const [i,name] of labels.entries()) {
+      const x = 211 + 229 * i;
+      const detail = (conflict && !i ? '连击星徽' : name) + '-detail';
+      stamp(image,name,x - 83 - strategyTemplates[name].box[0]);
+      stamp(image,detail,x - 75 - strategyTemplates[detail].box[0]);
+    }
+    return inspectStrategyFrame(image);
+  }
+  for (let i = 0; i < names.length; i+=3) {
+    const cards = [names[i+2],names[i],names[i+1]];
+    assert.deepEqual(page(cards).candidates.map(c => c.name),cards);
+  }
+  const mixed = page(['召唤星徽','四费晋升','采购专员·金'],true);
+  assert.equal(mixed.complete,false);
+  assert.equal(mixed.candidates[0].name,undefined);
+});
+
+test('standard offers follow the card text and keep conditional coins separate', () => {
+  const image = frame();
+  stamp(image, 'investmentZh');
+  stamp(image, 'guideZh');
+  for (const [name,dx] of [['爆晶矿·金',229],['五百强',229],['人才大礼包',-458]]) {
+    stamp(image, name, dx);
+    stamp(image, name+'-detail', dx);
+  }
+  const view = inspectStrategyFrame(image);
+  assert.deepEqual(view.candidates.map(o=>o.name), ['人才大礼包','爆晶矿·金','五百强']);
+  const pick = investmentGoal => compareStrategyFrame(view, {...scope,runMode:'standard',state:{investmentGoal}});
+  assert.deepEqual(pick('loot-per-kill').preferredIds,['middle']);
+  assert.deepEqual(pick('basic-equipment').preferredIds,['right']);
+  assert.deepEqual(pick('recruit-value').preferredIds,['left']);
+  assert.deepEqual(pick('guaranteed-coins').preferredIds,[]);
+  assert.deepEqual(compareStrategyFrame(view, {...scope,state:{investmentGoal:'loot-per-kill'}}).preferredIds,[]);
+});
+
 test('isolated labels and unrelated pages do not establish a strategy page', () => {
   assert.equal(inspectStrategyFrame(null), null);
   const image = frame();

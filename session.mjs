@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { createWorkflow } from './automation/workflow.mjs';
 import { createCuaDriver } from './automation/cua-driver.mjs';
 import { createTabObserver } from './automation/tab-observer.mjs';
@@ -87,7 +88,7 @@ function localDetector(enabled, family, home, config) {
 // tab is a caller-bound game tab. The observer supplies the account alias and
 // cycle it actually verified; the workflow independently matches them to intent.
 export async function openGameSession(tab, { profileFile, captureTraining, captureSession, trainingHome, screenAssist, screenModelFile,
-  duObjectAssist, duModelFile, uiObjectAssist, uiModelFile } = {}) {
+  duObjectAssist, duModelFile, uiObjectAssist, uiModelFile, currencyIndexFile, storageHome } = {}) {
   const profile = await readProfile(profileFile);
   if (captureTraining !== undefined) {
     if (typeof captureTraining !== 'boolean') throw new TypeError('captureTraining 应为布尔值。');
@@ -147,7 +148,8 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
       // An externally issued shortcut invalidates old frames across workflows too.
       afterInputAt = Math.max(afterInputAt, options.afterInputAt);
     }
-    return { ...options, predictScreen: assist(options), record, afterInputAt };
+    return { ...options, predictScreen: assist(options), record, afterInputAt,
+      currencyIndex:currencyIndexFile===false ? undefined : currencyIndex };
   }
   const inputTab = {
     async pressKey(...args) {
@@ -158,15 +160,20 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
         afterInputAt = Date.now();
       }
     },
-    async click(point) {
+    async click(point, options) {
       if (stopped) throw new Error(stopped.reason);
       try {
-        return await tab.click(point);
+        return await (options ? tab.click(point,options) : tab.click(point));
       } finally {
         // A failed acknowledgement can still mean the click reached the game.
         afterInputAt = Date.now();
       }
     },
+    ...Object.fromEntries(['drag','move'].filter(k=>typeof tab[k]==='function').map(k=>[k,async (...args)=>{
+      if (stopped) throw new Error(stopped.reason);
+      try { return await tab[k](...args); }
+      finally { afterInputAt=Date.now(); }
+    }])),
     getAXState: options => tab.getAXState(options),
   };
 
@@ -188,7 +195,39 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
       busy = false;
     }
   }
+  const indexes=new Map();
+  let runMemory;
+  async function currencyRun(request) {
+    if (!runMemory) {
+      const {createCurrencyMemory}=await import('./automation/currency-memory.mjs');
+      const module=await import('./automation/currency-index.mjs');
+      const folder=currencyIndexFile===false ? null :
+        dirname(currencyIndexFile ?? module.currencyIndexFile(profileFile ?? local,storageHome));
+      runMemory??=createCurrencyMemory(folder);
+    }
+    return runMemory(request);
+  }
+  async function currencyIndex(request) {
+    const module = await import('./automation/currency-index.mjs');
+    if (!module.supportsCurrencyIndex(request)) throw Error('unverified-currency-season');
+    const version=request.version;
+    if (!indexes.has(version)) {
+      const file=currencyIndexFile===false ? null :
+        currencyIndexFile ?? module.currencyIndexFile(profileFile ?? local,storageHome,version);
+      indexes.set(version,module.createCurrencyIndex(file,version));
+    }
+    return indexes.get(version)(request);
+  }
+  async function currencyContext(scope) {
+    const { supportsCurrencyIndex } = await import('./automation/currency-index.mjs');
+    if (supportsCurrencyIndex(scope)) {
+      // Keep observations usable when a local journal needs repair. Never
+      // replace an unreadable file or use it to break a scoring tie.
+      return currencyIndex({version:scope.version,season:scope.season,op:'context'}).catch(()=>null);
+    }
+  }
   const game = {
+    currencyIndex, currencyRun,
     profile, record, screenModel: Object.freeze(model),
     get modelUsage() { return {screen:{calls:screenCalls,status:model.status},du:du.usage(),ui:ui.usage()}; },
     prepareDuDetector, closeDuDetector,
@@ -218,7 +257,31 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
       const { inspectGameFrame } = await import('./automation/observe-game.mjs');
       return inspectGameFrame(jpeg, { ...options, predictScreen: assist(options) });
     },
+    async checkCurrencyPlacement(options) {
+      const {checkCurrencyPlacement} = await import('./automation/currency-roles.mjs');
+      return checkCurrencyPlacement(options);
+    },
+    async inspectCurrencyRoster(roster, options) {
+      const { inspectCurrencyRoster } = await import('./automation/currency-advisor.mjs');
+      return inspectCurrencyRoster(roster, options);
+    },
     async adviseChoice(frame) {
+      if (frame?.family === 'currency') {
+        const { adviseCurrency } = await import('./automation/currency-advisor.mjs');
+        const extra = await currencyContext(frame);
+        const advice = adviseCurrency(frame, extra ?? []);
+        if (extra && currencyIndexFile!==false && frame.observed===true) {
+          const { reviewedCurrencyOptions } = await import('./automation/currency-index.mjs');
+          const seen=reviewedCurrencyOptions(frame);
+          if(seen.length){
+            const {version,season}=frame;
+            const indexStatus=await currencyIndex({version,season,op:'observe',seen})
+              .catch(()=>({readOnly:true,next:'review-storage'}));
+            return {...advice,indexStatus};
+          }
+        }
+        return extra === null ? { ...advice, indexStatus:{readOnly:true,next:'review-storage'} } : advice;
+      }
       const { adviseGameChoice } = await import('./automation/game-choices.mjs');
       return adviseGameChoice(frame);
     },
@@ -226,7 +289,14 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
       return runExclusive(async () => {
         const { scanScreen } = await import('./automation/screen-scan.mjs');
         const inspectUi = useUi && options.uiObjectAssist !== false ? inspectUiObjects : undefined;
-        const result = await scanScreen({ ...readerOptions(options), inspectUi });
+        const strategy = options.strategy;
+        const extra = strategy?.family === 'currency' ? await currencyContext(strategy) : undefined;
+        const onCurrencyView = extra && (async view => {
+          const { currencySightings } = await import('./automation/currency-index.mjs');
+          return currencyIndex({op:'observe', version:strategy.version, season:strategy.season, seen:currencySightings(view)});
+        });
+        const result = await scanScreen({ ...readerOptions(options), inspectUi, onCurrencyView, indexEntries:extra ?? [] });
+        if (extra === null && result.mode !== 'stop') result.indexStatus = {readOnly:true,next:'review-storage'};
         if (inspectUi && (result.mode === 'stop' || result.stats?.ui?.errors)) await ui.close();
         return result;
       });
@@ -249,10 +319,28 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
         return runDailyClaims(inputTab, readerOptions(options));
       });
     },
+    ensureBattleControls(options) {
+      return runExclusive(async () => {
+        const { ensureBattleControls } = await import('./automation/battle-setup.mjs');
+        return ensureBattleControls(inputTab, readerOptions(options));
+      });
+    },
     runBattleResume(options) {
       return runExclusive(async () => {
         const { runBattleResume } = await import('./automation/battle-resume.mjs');
         return runBattleResume(inputTab, readerOptions(options));
+      });
+    },
+    runCurrencyPreparation(options) {
+      return runExclusive(async () => {
+        const { runCurrencyPreparation } = await import('./automation/currency-run.mjs');
+        return runCurrencyPreparation(inputTab, readerOptions({...options,readRun:currencyRun}));
+      });
+    },
+    runCurrencyResults(options) {
+      return runExclusive(async () => {
+        const { runCurrencyResults } = await import('./automation/battle-resume.mjs');
+        return runCurrencyResults(inputTab, readerOptions(options));
       });
     },
     watchBattle(options) {
@@ -280,6 +368,18 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
           const observed = await driver.observe();
           const decision = decide(observed);
           if (decision.mode === 'action') await driver.execute(decision, observed);
+          if (flow === 'currency' && sequence === 1 && plan.runMode &&
+              decision.mode !== 'stop' && frame?.observation?.screenVerified === true &&
+              frame.observation.auth === 'ready' && frame.observation.blocker === 'none' &&
+              frame.observation.sessionId === sessionId && frame.observation.cycleId === cycleId) {
+            const { supportsCurrencyIndex } = await import('./automation/currency-index.mjs');
+            if (supportsCurrencyIndex(frame)) {
+              // A metadata failure must never replay an input.
+              const indexStatus = await currencyIndex({version:frame.version, season:frame.season})
+                .catch(() => ({readOnly:true,next:'review-storage'}));
+              return {...decision,indexStatus};
+            }
+          }
           return observed.screen === 'daily.training'
             ? { ...decision, training: observed.daily?.training, cards: observed.daily?.cards,
                 cardsComplete: observed.daily?.cardsComplete } : decision;

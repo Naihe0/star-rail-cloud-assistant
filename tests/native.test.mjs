@@ -4,6 +4,31 @@ import { createChildAdapter, disconnectChild, openNativeSession, readNativeFeatu
 import { createStageOperator, stageConflict } from '../native/stage.mjs';
 import { createReviewVerifier, matchesDetails, matchesPreview } from '../native/review.mjs';
 import { compressViewport, createTabObserver } from '../automation/tab-observer.mjs';
+import { captureCurrencyEntry } from '../native/currency-prep.mjs';
+
+test('currency load only renews expired capture requests on the active verified client',async()=>{
+  const run=async({age=2550,entry=true,status='active',error='frame-changed',until=14000,failures=1}={})=>{
+    let at=0,reads=0,checks=0;
+    const expired=[];
+    const request=captureCurrencyEntry({
+      capture:async options=>{
+        assert.equal(options.preferredWidth,1280);
+        if(++reads>failures)return {fresh:true};
+        at+=age;
+        throw Error(error);
+      },entry:()=>entry,now:()=>at,until,expired,
+      tab:{getAXState(){checks++;return {status};}}
+    });
+    const seen=await request.catch(e=>e.message);
+    return [reads,checks,expired.length,seen];
+  };
+  assert.deepEqual(await run({failures:2}),[3,2,2,{fresh:true}]);
+  assert.deepEqual(await run({failures:3}),[3,2,2,'frame-changed']);
+  for(const args of [{age:20},{entry:false},{until:2000}])
+    assert.deepEqual(await run(args),[1,0,0,'frame-changed']);
+  assert.deepEqual(await run({status:'unfocused'}),[1,1,0,'frame-changed']);
+  assert.deepEqual(await run({error:'wrong-native-window'}),[1,0,0,'wrong-native-window']);
+});
 
 const binding = { parent: 7, session: 9, pid: 42, epoch: '134123456789012345', replay: true };
 const ready = { auth: 'ready', sessionId: 'test', cycleId: 'cycle', blocker: 'none', screenVerified: true };

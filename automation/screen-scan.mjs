@@ -1,9 +1,14 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { classifyGameFrame, createFrameReader } from './observe-game.mjs';
+import { isCurrencyOutcome } from './currency.mjs';
 
 const handoff = {
   training: 'daily', assignments: 'daily', supply: 'daily', itemsObtained: 'receipt',
   battle: 'watchBattle', battleResult: 'result', planarResult: 'result', preparation: 'currency',
+  currencyGuide: 'currency', currencyResult: 'result', currencyHub: 'currency', currencyBattle: 'watchBattle',
+  currencyTracking: 'currency',
+  currencyUnit:'currency', currencyGear:'currency', currencyBox:'choice',
+  currencyNotice: 'currency', currencyIndex: 'currency',
   activityGuide: 'activity', weeklyRewards: 'weekly', interaction: 'universe',
   choice: 'choice', bossPreview: 'review', planeTransition: 'review', strategy: 'choice', field: 'field', map: 'map', missions: 'missions', story: 'story', duResult: 'receipt',
   survivalIndex: 'stage', stageSetup: 'stage', planarSetup: 'stage', party: 'stage',
@@ -16,6 +21,7 @@ async function sampleKey(view) {
     view.readyCount, view.activity, view.tiers, view.choiceKind, view.prompt, view.jade,
     view.story?.phase, view.missionTab ?? view.story?.missionTab, view.navigation ?? view.story?.navigation,
     view.optionsVisible, view.skipCandidate,
+    view.shop?.offers?.map(o => [o.id, o.name, o.cost]), view.shop?.soldOut, view.shop?.freeRefresh,
     view.targets?.map(t => t.kind), view.cards?.map(c => [c.id, c.status]),
     view.candidates?.map(c => c.name), view.rows?.map(r => [r.name, r.status, r.current]), signals]);
 }
@@ -41,6 +47,13 @@ export function reviewRegions(view, image) {
   }
   if (image && view.kind === 'weeklyRewards' && view.unclaimedJade === null) {
     return [crop(47, 260, 1040, 190)];
+  }
+  if (image && view.kind === 'preparation' && view.shop?.unresolved?.length) {
+    return view.shop.unresolved.filter(id => /^s[1-5]$/.test(id))
+      .map(id => crop(213 + 156.7 * (Number(id[1]) - 1), 101, 146, 95));
+  }
+  if (view.kind === 'currencyIndex' && view.category !== 'overview' && !view.name) {
+    return [view.category === 'bond' ? crop(260,68,832,512) : crop(808,63,303,494)];
   }
   if (view.kind === 'activityGuide') {
     const regions = view.rows.filter(row => row.status === 'unknown' || row.total === null).map(({ region: [left, top, width, height] }) =>
@@ -89,7 +102,9 @@ async function enrichReview(frame, view, options, stats, matched) {
 function missingDetail(view) {
   if (view.kind === 'activityGuide') return view.hasUnknown;
   if (view.kind === 'weeklyRewards') return view.unclaimedJade === null;
+  if (view.kind === 'currencyIndex') return view.category !== 'overview' && !view.name;
   if (view.kind === 'strategy') return !view.complete;
+  if (view.kind === 'preparation' && view.shop) return !view.shop.complete;
   return false;
 }
 
@@ -135,9 +150,10 @@ export async function scanScreen(options) {
   const read = createFrameReader(options);
   const stats = { observations: 0, repeats: 0, skipped: 0, reviews: 0, reviewBytes: 0 };
   let view = { kind: 'unknown' }, current;
-  let recheckKind;
+  let recheckKind, interruptedBy;
   const preferSmall = options.scope === 'activity' || wanted.includes('activityGuide');
-  const widths = preferSmall ? [1120, 1200] : [1200, 1120];
+  const index = wanted.includes('currencyIndex') || options.strategy?.family === 'currency' && options.strategy.kind === 'index';
+  const widths = index ? [1280,1200] : preferSmall ? [1120, 1200] : [1200, 1120];
   try {
     for (let i = 0; i < maxFrames; i++) {
       signal?.throwIfAborted();
@@ -152,6 +168,15 @@ export async function scanScreen(options) {
       }
       current = frame;
       view = await classifyGameFrame(frame.rgba, options, stats);
+      // A battle observer may be looking for a choice when the final boss
+      // ends the run. Surface the result now, without claiming the requested
+      // page matched. After a click the previous page may linger on screen.
+      if (options.scope === 'battle' && isCurrencyOutcome(view) &&
+          wanted.length && !wanted.includes(view.kind) &&
+          (afterInputAt === undefined || frame.observation.capturedAt - afterInputAt >= 1500)) {
+        interruptedBy=view.kind;
+        break;
+      }
       if (view.kind !== 'unknown' && (!wanted.length || wanted.includes(view.kind))) {
         if (!missingDetail(view) || recheckKind === view.kind || i + 1 === maxFrames) break;
         recheckKind = view.kind;
@@ -184,8 +209,16 @@ export async function scanScreen(options) {
       stats.reviews = 1;
       stats.reviewBytes = jpeg.byteLength;
     }
-    return { mode: 'agent', next: matched && !partial ? handoff[view.kind] : 'review', matched, view, stats,
+    let indexStatus;
+    if (matched && !covered && !view.assist && current.observation.screenVerified === true &&
+        options.onCurrencyView && (view.family === 'currency' || view.kind === 'currencyHub' ||
+          view.kind === 'strategy' && view.choiceKind === 'investment')) {
+      indexStatus = await options.onCurrencyView(view).catch(()=>({readOnly:true,next:'review-storage'}));
+    }
+    return { mode: 'agent', ...(indexStatus ? {indexStatus} : {}), ...(interruptedBy ? {interruptedBy} : {}),
+      next: (matched || interruptedBy) && !partial ? handoff[view.kind] : 'review', matched, view, stats,
       reason: covered ? '检测到可能遮挡当前页面的弹窗，请核对内容。' :
+        interruptedBy ? '货币战争已出现战果，停止等待原目标页并核对本场结果。' :
         !matched ? '未确认目标界面，请核对最新压缩截图。' : view.assist
         ? '模型提示后，规则已在同一帧确认页面。仅供定位，操作前重新读取原画面。' : partial
         ? '已识别页面，仍需复核缺失的细节或本局条件。' : '已识别当前界面，请按任务范围续接。' };

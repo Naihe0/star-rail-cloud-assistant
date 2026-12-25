@@ -1,10 +1,13 @@
 // A short, explicitly reviewed segment. Capture, recognition and the daily
 // planner must still agree on the fresh frame before every action.
 import { createHash, randomBytes } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { decodeTrainingJpeg } from '../automation/decode-jpeg.mjs';
 import { resizeViewport } from '../automation/tab-observer.mjs';
 import { classifyGameFrame } from '../automation/observe-game.mjs';
+import { validCurrencyResultScope } from '../automation/currency.mjs';
+import { createNativePreparation } from './currency-prep.mjs';
 import { createStageOperator } from './stage.mjs';
 import { openNativeSession, readNativeFeatures } from './client.mjs';
 import { liveNavigation } from './lumine-toggle.mjs';
@@ -82,6 +85,20 @@ function accepts(view, request, first) {
     case 'resume':
       return (view.kind === 'battleResult' && view.victory === true && view.family === request.family) ||
         (!first && view.kind === 'stageSetup' && view.stageKind === request.family);
+    case 'currency':
+      if (view.kind==='currencyNotice' && view.phase==='outcome-animation' && view.readOnly)
+        return request.currency.resumeAt===undefined;
+      if (view.kind === 'currencyBattle' || (view.kind === 'battle' && view.autoBattle)) {
+        return request.currency.resumeAt === undefined;
+      }
+      if (request.currency.finalNode) {
+        return (view.kind === 'currencyResult' && (!first || view.phase === (request.currency.resumeAt ?? 'victory'))) ||
+          (!first && (view.kind === 'currencyHub' || request.currency.runMode === 'standard' &&
+            view.kind === 'currencyNotice' && view.phase === 'promotion'));
+      }
+      return (view.kind === 'battleResult' && view.victory === true && view.family === 'currency') ||
+        (!first && (['preparation','currencyNotice'].includes(view.kind) && view.family === 'currency' ||
+          view.kind === 'strategy' && view.choiceKind === 'investment'));
   }
   return false;
 }
@@ -99,12 +116,14 @@ function travelScope(request) {
 export function createReviewVerifier(metadata, reference, request, now = Date.now) {
   const { sessionId, cycleId, reviewId, flow } = request;
   if (!readable(sessionId) || !readable(cycleId) || !/^[a-f0-9]{24}$/.test(reviewId) ||
-      metadata.reviewId !== reviewId || !['stage','claims','resume','scan','travel'].includes(flow) ||
+      metadata.reviewId !== reviewId || !['stage','claims','resume','scan','travel','currency','currency-prep'].includes(flow) ||
       !Number.isSafeInteger(metadata.capturedAt) || metadata.jpegWidth !== reference.width ||
       metadata.jpegHeight !== reference.height) throw Error('invalid-native-review');
   if (flow === 'resume' && (!['relic','calyx'].includes(request.family) || !readable(request.selectedStageId))) {
     throw Error('expected-approved-relic-or-calyx');
   }
+  if (flow === 'currency' && !validCurrencyResultScope(request.currency)) throw Error('invalid-currency-review');
+  if (flow === 'currency-prep') return createNativePreparation(metadata,reference,request,matchesPreview,now);
   if (flow === 'travel') {
     if ((request.fromTravel !== undefined || metadata.travelScope !== undefined) &&
         metadata.travelScope !== travelScope(request)) {
@@ -132,6 +151,9 @@ export function createReviewVerifier(metadata, reference, request, now = Date.no
     if (readOnly) return {sessionId,cycleId,auth:'ready',blocker:'none',screenVerified:true,readOnly:true};
     const scope = flow === 'claims' ? 'daily' : flow === 'stage' ? 'stage' : 'battle';
     let view = await classifyGameFrame(image, { scope });
+    if (flow === 'currency' && !first && view.kind === 'unknown') {
+      view = await classifyGameFrame(image, { scope: 'strategy' });
+    }
     if (flow === 'resume' && !first && view.kind === 'unknown') {
       view = await classifyGameFrame(image, { scope: 'stage' });
     }
@@ -150,6 +172,9 @@ export function createReviewVerifier(metadata, reference, request, now = Date.no
       }
     }
     first = false;
+    if (flow === 'currency' && !['battleResult','currencyResult'].includes(view.kind)) {
+      return {sessionId,cycleId,auth:'ready',blocker:'none',screenVerified:true,readOnly:true};
+    }
     return { sessionId, cycleId, auth:'ready', blocker:'none', screenVerified:true };
   };
 }
@@ -320,13 +345,16 @@ export async function runReviewed(input, { replay = false, reviewRoot = root, ob
     expectedTakeover: takeover,
   });
   async function observe(options) {
-    // Up to three read-only polls for an animation. No ticket is available
-    // until a positively recognized, expected page returns.
+    // During a cut-in the verifier withholds the input ticket. Only a fresh
+    // match can end this bounded, read-only wait.
     let frame;
-    for (let i = 0; i < 3; i++) {
+    const standardFinal = flow === 'currency' && request.currency.finalNode && request.currency.runMode === 'standard';
+    const polls = standardFinal ? 32 : flow === 'currency' ? 16 : 3;
+    for (let i = 0; i < polls; i++) {
       const preferredWidth = options?.preferredWidth === 1120 ? 1200 : 1120;
       frame = await capture(i === 1 ? { ...options, preferredWidth } : options);
       if (!frame.observation?.transition) break;
+      if (flow === 'currency') await delay(420);
     }
     return frame;
   }
@@ -339,6 +367,7 @@ export async function runReviewed(input, { replay = false, reviewRoot = root, ob
   }
   const options = { sessionId, cycleId, observe, onReceipt };
   try {
+    if (flow==='currency-prep') return await verify.run({game,tab,capture,onReceipt});
     if (moving) {
       await routeModel?.prepare();
       return await reviewedLeg(request, travel, undefined, reviewRoot, observationLog);
@@ -346,7 +375,7 @@ export async function runReviewed(input, { replay = false, reviewRoot = root, ob
     if (flow === 'scan') {
       let review;
       const result = await game.scan({sessionId,cycleId,observe,scope:request.scope ?? 'all',
-        maxFrames:1,reviewUi:true,uiObjectAssist:true,
+        strategy:request.strategy,maxFrames:1,reviewUi:true,uiObjectAssist:true,
         async onReview(jpeg, info) {
           const file = 'review-' + request.reviewId + '.jpg';
           await writeFile(new URL(file,root),jpeg,{flag:'wx'});
@@ -362,6 +391,11 @@ export async function runReviewed(input, { replay = false, reviewRoot = root, ob
     if (flow === 'resume') {
       const { selectedStageId, family } = request;
       return await game.runBattleResume({ ...options, selectedStageId, family, plan: { stageIds:[selectedStageId] } });
+    }
+    if (flow === 'currency') {
+      const battle = { ...options, currency:request.currency, family:'currency', intervalMs:700, timeoutMs:165_000 };
+      return request.currency.finalNode
+        ? await game.runCurrencyResults(battle) : await game.runBattleResume(battle);
     }
     const advance = createStageOperator({ game, observe }, { sessionId, cycleId, plan: request.plan,
       guardUi:request.guardUi });

@@ -2,7 +2,7 @@
 
 用 Codex 检查《崩坏：星穹铁道》的每日进度、领取免费奖励，按预算刷遗器或位面饰品。Windows 和 macOS 可用 Chrome 云游戏，Windows x64 还支持本地游戏分身。
 
-**[v0.9.5 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.5)** · [安装与升级](docs/plugin.md#安装) · [插件 ZIP](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.5/star-rail-codex-v0.9.5.zip) · [SHA-256](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.5/SHA256SUMS.txt) · [从源码运行](#从源码运行)
+**[v0.9.6 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.6)** · [安装与升级](docs/plugin.md#安装) · [插件 ZIP](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.6/star-rail-codex-v0.9.6.zip) · [SHA-256](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.6/SHA256SUMS.txt) · [从源码运行](#从源码运行)
 
 ## 一句话安装
 
@@ -23,11 +23,18 @@
 | 检查云游戏连接 | 我已在 Chrome 登录并打开云星穹铁道。只核对每日实训和开拓力，先不领取。 |
 | 做每日和刷本 | 做每日实训并领取免费奖励，最多用 80 点普通开拓力刷遗器，不动备用开拓力。 |
 | 查看限时活动 | 按剩余时间和已有进度列出可拿的星琼，先不进入关卡。 |
+| 打一局货币战争 | 用标准博弈打一次升段赛，先看局内攻略，先收球再购物。遇到新选项按当前阵容自行判断，结算后停下。 |
 | 检查 Windows 分身 | 检查本机分身、应用自启保护和启动服务是否可用，先不要启动游戏或修改设置。 |
 
 云游戏需要授权 Codex 操作指定的 Chrome 标签页。本地分身需要已安装的简中游戏和可用的 Windows 子会话。两种方式一次只用一种。主线任务需要明确委托。插件不会充值、抽卡或用星琼补充开拓力。
 
-## v0.9.5 的 Windows 分身
+## v0.9.6 的货币战争与战斗流程
+
+- **[连续整备](automation/README.md#货币战争连续整备)** 支持 4.8 简中和英文普通商店。先收球、处理箱子，再按一份计划执行买卖、升级、上阵和开战。刷新出现新货、需要手选奖励或结果异常时，交给 Agent 重新判断。
+- **[局内资料](automation/README.md#货币战争图鉴与增量收录)** 新增 70 条标准博弈资料。已核实的未选候选也可以收录，按赛季保存，便于后续比较。
+- **[战后续接](automation/README.md#战后续接)** 改进普通胜利页与结算识别。奇美拉、首领预告和位面切换单独交给 Agent 处理。英文版差分宇宙《乐园漫记》支持 4.8 已核实的路线和祝福比较。
+
+## Windows 分身
 
 - **[主桌面实时预览](docs/plugin.md#主桌面实时预览)** 在「工具 → Windows 本地分身」启用自动预览。新建或重连分身时打开只读窗口，分辨率为 1280×720，目标每秒 30 帧。关窗不影响游戏，注销分身后窗口自动关闭。
 - **[可选启动服务](docs/plugin.md#可选的分身启动服务)** 先点「检查安装条件」。符合条件的电脑由用户确认安装后，可在新建分身并启动已核验游戏时免去逐次管理员确认。预览和云游戏都可以独立使用。
@@ -86,11 +93,11 @@ GPU、Linux、macOS 和手动设置见[安装说明](vision/README.md#首次设�
 | [切页与局部复核](automation/README.md#切页与局部复核) | 等待目标页并过滤过渡帧。读取周积分档位、旅程奖励、交互提示与部分策略卡，按需回传压缩局部图。 |
 | 每日实训与开拓力 | 识别英文和部分简中任务卡、五档、免费补给、派遣和结算。按回执核对金额，按授权执行关卡入场。 |
 | 差分／模拟宇宙 | 核对存档与目标、饰品提取、事件和机台导航。英文版《乐园漫记》可用 `game.runDuRooms` 串联部分房型的开箱、战斗、免费选项评分和出口导航。 |
-| 货币战争 | 已适配的赛季可续局、开战和领指定奖励。Agent 选择阵容、投资及路线。 |
+| 货币战争 | 按局内攻略比较投资、阵容与装备。支持续局、普通商店连续整备、战后续接和结算。 |
 | 限时活动、冒险与同行 | Agent 选择目标与分支。Windows 分身可用[本地任务寻路和交互](native/TRAVEL.md)跟踪简中蓝标和同行紫标、尝试绕障、等待对话和复核免费操作。 |
 | 游戏资料和视觉训练 | 按名称和玩法检索资料。星琼图标检测器用于离线审核。默认使用规则识别。可选配[界面分类器](vision/README.md#辅助识别与回放)复核页面，或启用[差分宇宙目标检测器](vision/README.md#差分宇宙目标检测)辅助导航。 |
 
-识别器以英文游戏界面为基准。新语言、UI 布局、版本或未覆盖的房型由 Agent 核对画面。脚本不会主动打开浏览器、登录或从终端独立代玩。[玩法与版本笔记](docs/playbook.md) · [资料目录](automation/content/README.md) · [视觉训练](vision/README.md)
+各流程的简中和英文覆盖范围不同。新语言、UI 布局、版本或未覆盖的房型由 Agent 核对画面。脚本不会主动打开浏览器、登录或从终端独立代玩。[玩法与版本笔记](docs/playbook.md) · [资料目录](automation/content/README.md) · [视觉训练](vision/README.md)
 
 [可选模型文件](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.4.0) · [模型验证结果](docs/models.md) · [寻路回放结果](docs/lumine2-plan.md#当前验收记录)
 

@@ -1,9 +1,9 @@
 # Windows x64. Package generation never registers a service or changes a game.
-# Only an explicit Install or Remove asks the user for Windows elevation.
+# Only explicit Install, ReviewUpdate or Remove ask the user for Windows elevation.
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('Check','Package','Preflight','Verify','Install','Remove')]
+    [ValidateSet('Check','Package','Preflight','Verify','ReviewUpdate','Install','Remove')]
     [string]$Mode='Check',
     [switch]$ProtectOriginal
 )
@@ -46,6 +46,15 @@ function Read-RailInstallation {
             (Test-Path -LiteralPath (Join-Path $installation 'private\installing'))) {return 'incomplete'}
         if (-not (Test-Path -LiteralPath $selection -PathType Leaf) -or
             [IO.File]::ReadAllText($selection).Trim() -ne $expected) {return 'selection-changed'}
+        # Report a changed client before a login can pause startup apps. Full
+        # validation of every component is still required by the worker.
+        $catalog=Join-Path $installation 'game-catalog.txt'
+        if ((Get-Item -LiteralPath $catalog -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {return 'changed'}
+        $main=@([IO.File]::ReadAllLines($catalog) | Where-Object {$_ -match '^[a-f0-9]{64} StarRail\.exe$'})
+        if ($main.Count -ne 1) {return 'changed'}
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $expected).Hash -ne $main[0].Substring(0,64)) {
+            return 'update-required'
+        }
         return 'ready'
     } catch {return 'unavailable'}
 }
@@ -112,7 +121,7 @@ if ($Mode -eq 'Preflight' -and @(Get-Process -Name StarRail -ErrorAction Silentl
 }
 $current=Read-RailInstallation
 if ($Mode -eq 'Install' -and $current -ne 'absent') {throw "Existing service status: $current"}
-if ($Mode -eq 'Verify' -and $current -ne 'ready') {throw "Service status: $current"}
+if ($Mode -in 'Verify','ReviewUpdate' -and $current -notin 'ready','update-required') {throw "Service status: $current"}
 if ($Mode -eq 'Remove' -and $current -in 'absent','other-user','incompatible') {throw "Service status: $current"}
 if ($Mode -ne 'Remove' -and ([IO.File]::ReadAllText($selection).Trim() -ne $expected -or
     -not (Test-Path -LiteralPath $expected -PathType Leaf))) {throw 'Only the supported local Star Rail installation is eligible.'}
@@ -146,7 +155,7 @@ function Invoke-RailServiceMaintenance([string]$setup) {
     $result=Start-Process @info -ArgumentList $argument -Verb RunAs
     if ($result.ExitCode -ne 0) {throw "Desktop service $Mode failed. Stage and error code $($result.ExitCode)."}
     $now=Read-RailInstallation
-    if (($Mode -eq 'Install' -and $now -ne 'ready') -or ($Mode -eq 'Remove' -and $now -ne 'absent')) {
+    if (($Mode -in 'Install','ReviewUpdate' -and $now -ne 'ready') -or ($Mode -eq 'Remove' -and $now -ne 'absent')) {
         throw "Unexpected status after maintenance: $now"
     }
     [pscustomobject]@{Status=$now;Maintenance=$Mode;Version='0.9.5'}

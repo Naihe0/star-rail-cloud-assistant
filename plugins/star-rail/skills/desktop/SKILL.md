@@ -15,7 +15,17 @@ description: 用星轨助手检查 Windows 本地游戏分身、构建组件、�
 
 检查 `startup.livePreview`。设备已启用时，新建与重连自动打开本机 720p、目标每秒 30 帧的只读窗口。无需额外开窗或轮询图像。按用户选择用 `rail_desktop` 的 `preview-on` 或 `preview-off` 更改以后启动时的行为。用户手动关闭窗口后保留游戏，只有用户要求重新打开时才对已核实的分身用 `preview-open`。窗口显示整个分身桌面，分身注销后自动关闭。操作游戏仍用当次工作流复核图。
 
+### 货币战争
+
+另读 universe 技能。Windows 简中整备用组件 native/README.md 的「货币战争整备」。先核对 `node native/preview.mjs --route` 的 1280 宽预览。在 `flow:'currency-prep'` 的 `currency` 中填本局目标与计划，脚本从预览绑定 before。先收球再购物，`collect:true` 自动收店、取球、再开店，满席先腾位，刷新一次用 `refresh:{cost}`，补位用 `order` 或显式计划。备战席出售、购买、连续升级和上阵尽量共用一次整备请求。把核实的多名替补写进同一份 `sell`，同货架的普通购买合并到 `buy`。精确买几次写 `xpBuys`，预计升一级再写 `levelTo`，只知上限用 `levelTo` 和 `maxXp`。同批结果在本地一起核对，等整段返回再看图。已进入战斗、胜利与晋升页用 `flow:'currency'`，避免把未识别的结算页当作战斗反复长等。
+
+按本机语言识别，不改游戏设置。简中普通胜利与失利可能显示同一个「继续挑战」，查看完整标题和节点。终关分清「前往结算」、职级「下一步」、阵容「下一页」与「返回货币战争」。生命值动画不点，优先核实后续按钮。区分 `handoff.kind` 的正常决策和异常复核，按 `stats.outcome` 分开统计战斗等待、结果出现和首次结算输入。
+
 ### 运行
+
+若检查返回 `update-required` 或 Verify 报 181000，按 native/README.md 核对更新。需要用户确认的 ReviewUpdate 只更新已保护目录的游戏文件清单，不更改提权策略。核对通过前不要登录。
+
+本机委托包含货币战争时，按[货币战争](../universe/SKILL.md#货币战争)使用本机 `openNativeSession` 返回的 `game`，首次核对「数据银行」，每局查攻略和战报，遇到新条目随手补录。连接、画面复核和输入继续使用本机分身。
 
 明确委托新建分身并启动游戏时，先取本次 check 的 `startup.gameLaunch`。按[分身启动流程](../../references/startup.md)执行。`service` 时 Connect 和 Play 都加 `-PrepareGame -UseService`。`combined` 时两步都加 `-PrepareGame`，由用户确认本轮 Windows 提示。两种方式都在核对恢复后才发 Play，内置普通权限自测，失败或过期时停止，不降级重试。`reuse-guard` 使用已确认的批量助手，`standard` 走常规流程，`needs-path` 先核对游戏路径，`blocked` 不新建。只开分身、接回游戏或更换控制器时不使用这两个参数。
 

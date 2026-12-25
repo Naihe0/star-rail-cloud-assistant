@@ -353,7 +353,7 @@ export async function openNativeSession({ verify, replay = false, nativeResize =
     options.captureSession = new Intl.DateTimeFormat('sv-SE').format(new Date()) + '-native';
   }
   const game = await openGameSession(tab, replay
-    ? { ...options, captureTraining:false, profileFile: new URL('../config/profile.example.json', import.meta.url) } : options);
+    ? { ...options, captureTraining:false, currencyIndexFile:false, profileFile: new URL('../config/profile.example.json', import.meta.url) } : options);
   const observe = game.createObserver(state => {
     const { evidence, width, height, coordinateSpace } = state;
     if (evidence?.screenVerified !== true) return { ...evidence, screenVerified: false };

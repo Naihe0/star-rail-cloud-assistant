@@ -20,6 +20,7 @@
 export const currencyActions = Object.freeze([
   'currency.resume', 'currency.startBattle', 'currency.waitForBattle',
   'currency.continueNode', 'currency.settleRun', 'currency.returnToHub', 'currency.claim',
+  'currency.nextRating', 'currency.nextTeam',
 ]);
 
 const rewardPages = new Map([
@@ -29,6 +30,23 @@ const rewardPages = new Map([
 ]);
 
 const agent = reason => ({ mode: 'agent', reason });
+
+// Recognition only. A result animation, partial clear or grade cannot bind
+// a control. The battle workflows independently verify the exact next page.
+export function isCurrencyOutcome(view) {
+  return view?.family==='currency' && !view.assist &&
+    (['battleResult','currencyResult'].includes(view.kind) ||
+      view.kind==='currencyNotice' && ['incomplete','promotion','outcome-animation'].includes(view.phase));
+}
+
+// Both the browser and the native verifier check scope before reading receipts.
+export function validCurrencyResultScope(c) {
+  return supportsCurrencySeason(c) &&
+    typeof c.finalNode === 'boolean' && c.pendingChoice === false && c.goalSatisfied !== true &&
+    (c.resumeAt === undefined || c.finalNode && ['rating','team','damage'].includes(c.resumeAt)) &&
+    ['standard', 'overclock'].includes(c.runMode) && c.goal?.runMode === c.runMode &&
+    rewardPages.has(c.goal.kind) && (c.goal.kind !== 'rank' || c.runMode === 'standard');
+}
 
 function button(frame, id, action, reason, params) {
   if (!Array.isArray(frame.buttons) || !frame.buttons.includes(id)) {
@@ -75,6 +93,10 @@ export function decideCurrency(frame) {
       }
       return button(frame, 'resume', 'currency.resume', '继续当前模式中已有节点的存档。');
     case 'preparation':
+      if (frame.placement?.warnings?.length || frame.placementCheck?.status==='blocked' ||
+          frame.placementCheck?.status==='review') {
+        return agent('先确认每名角色的前后台技能生效，核对站位后再开战。');
+      }
       if (frame.formationReady !== true || frame.goalConditionsMet !== true || frame.pendingChoice !== false) {
         return agent('检查阵容、上阵光环、羁绊和未处理的整备选项。');
       }
@@ -92,6 +114,13 @@ export function decideCurrency(frame) {
         return button(frame, 'settle', 'currency.settleRun', '终关已胜利，查看本局结算。');
       }
       return agent('核对当前节点是否为终关。');
+    case 'result-rating':
+    case 'result-team':
+      if (frame.finalNode !== true || frame.victory !== true || frame.pendingChoice !== false ||
+          frame.resultRecorded !== true) return agent('先核对终局胜利、待选项和当前页凭证。');
+      return frame.screen === 'result-rating'
+        ? button(frame, 'next-rating', 'currency.nextRating', '已记录评级，查看阵容。')
+        : button(frame, 'next-team', 'currency.nextTeam', '已记录阵容，查看战报。');
     case 'run-result':
       if (frame.resultRecorded !== true) return agent('先读取本局的等级、评级和目标进度。');
       return button(frame, 'return-to-hub', 'currency.returnToHub', '本局结果已记录，返回货币战争首页。');

@@ -187,6 +187,28 @@ const state = await readActivity(gameTab);
 
 自动采样读取 `observation.auth`、`screenVerified`、`blocker` 和 `stateKey`，只收本帧已确认的正常游戏界面。按界面与有意义的状态变化留图，例如同一活动的奖励页和已领页，或周积分列表的不同页。动画、时间戳和连续战斗帧使用相同的状态键。需要专门留样时可在观察结果中给出 `trainingSample: { jpeg, reason: 'hard-negative' }`，其他原因包括 `unfamiliar-ui` 和 `action-result`。同一采样器内相同状态和原因只收一次，相同 JPEG 按内容去重。每个会话目录默认最多 60 张。采样错误会提示，游戏流程仍可继续。
 
+### 从另一台设备合并截图
+
+两端只交换已审核的游戏画面。发送端用 Python 3.10 以上和 Pillow 运行 [export_frames.py](export_frames.py)。接收端使用本项目的 [import_frames.py](import_frames.py)。同步工具只负责传递带校验值的 ZIP。数据库、模型、审核标签、原始截图和账号配置都留在各自设备上。传输目录使用个人私有文件夹，与项目、训练目录和截图目录分开。不要把训练目录放进网盘。
+
+1. 发送端按日期核对当日回执和 `incoming` 样本。先在本机看压缩拼图和必要的详情，排除登录、验证码、二维码、支付、个人资料、聊天、桌面、裁剪图以及任何无法确认的画面。程序只遮住常规及居中 16:9 游戏区域的左下角。确认 UID 没有出现在其他地方，检查其他可识别个人的信息。文件名过滤只作补充。
+2. 用私有 JSON 数组列出确认过的文件。每一项是 `{"path":"daily.jpg","kind":"daily","sha256":"原始文件的64位小写SHA256"}`，只写相对源目录的路径。类别可选 `daily assignments supply stage battle reward du currency event quest field guide`，只用于查找素材。修改过的文件需要重新审核。
+3. 先导出到本机独立的暂存目录，检查生成的 JPEG 与遮罩，再把审核过的包复制到同步目录。每天以本机日期加设备名作为会话名。保留原暂存包，重复执行会按内容跳过已有画面，只补本日新增。只同步 ZIP，白名单和原文件不进入同步区。
+
+```sh
+python vision/export_frames.py --root "$receipts" --approved "$reviewed" --out "$staging" --session 2026-12-18-mac
+```
+
+4. 在接收端运行以下命令。默认来源为 `mac`，也可指定 `--device windows` 或 `--device linux`，只核对某天时加 `--session 2026-12-18-mac`。`--check` 全量验包且不写入。常规导入只读取新包，整包校验失败时保留原件并报告，待同步完成再运行。请仅从可信设备导入。
+
+```powershell
+& $python vision/import_frames.py --from-dir $transferFolder --check
+& $python vision/import_frames.py --from-dir $transferFolder
+& $python vision/task.py status
+```
+
+导入保留画幅、黑边与采样日期，按脱敏后 JPEG 的内容去重，现有标注不变。分类标签仅表示截图来源，新图仍需逐张审核才可进入训练。保留跨设备的独立测试会话，避免用同一张图的不同尺寸充当独立样本。导入不启动游戏、定时任务或训练。
+
 ### 数据与验证约定
 
 - 当前类别是物品「星琼」的图标，框住图标本身。检查整张图，包括余额栏、列表和奖励弹窗。星形评分、古老梦华、数量文字单独出现时均不算星琼图标。金额识别属于另一项任务。

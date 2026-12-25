@@ -857,12 +857,13 @@ function matchPatch(layout, patch, x, y, width, height, tolerance, minContrast, 
   }
   return best;
 }
-function findPanel(image) {
+function findPanel(image, allowReview) {
   const { width, height, data } = image;
   const gameWidth = Math.min(width, height * 16 / 9);
   const minWidth = Math.max(380, Math.floor(0.56 * gameWidth));
   const maxWidth = Math.ceil(0.89 * gameWidth);
   let bestLayout = null, bestScore = 0, checkOnly = null, checkScore = 1.58;
+  const delayed = allowReview ? /* @__PURE__ */ new Map() : null;
   for (let y = Math.floor(height * 0.13); y < height * 0.44; y++) {
     if (bestLayout && y > bestLayout.top + 12 * bestLayout.scale) break;
     let start = 0;
@@ -874,6 +875,9 @@ function findPanel(image) {
         const at = (Math.round(y - 20 * scale) * width + Math.round(start + 10 * scale)) * 4;
         if (y >= 42 * scale && y + 75 * scale < height && data[at] < 90 && data[at + 1] < 90) {
           const layout = { image, left: start, top: y, scale };
+          if (delayed && delayed.size < 12 && !delayed.has(start + "/" + length)) {
+            delayed.set(start + "/" + length, layout);
+          }
           const tab = matchPatch(layout, shapes.tab, 199, 110, 27, 27, 35, 54, 0);
           if (tab > 0.78) {
             const neighbor = matchPatch(layout, shapes.neighbor, 265, 109, 31, 30, 37, 32, 0);
@@ -890,7 +894,21 @@ function findPanel(image) {
       start = x + 1;
     }
   }
-  return bestLayout ?? checkOnly;
+  if (bestLayout || checkOnly || !delayed) return bestLayout ?? checkOnly;
+  for (const candidate of delayed.values()) {
+    for (let dy = 1; dy <= Math.ceil(10 * candidate.scale); dy++) {
+      const layout = { ...candidate, top: candidate.top - dy };
+      if (layout.top < 42 * layout.scale) break;
+      const tab = matchPatch(layout, shapes.tab, 199, 110, 27, 27, 35, 54, 0);
+      if (tab <= 0.82) continue;
+      const neighbor = matchPatch(layout, shapes.neighbor, 265, 109, 31, 30, 37, 32, 0);
+      if (neighbor > 0.75 && tab + neighbor > checkScore) {
+        checkOnly = { ...layout, checkOnly: true, displaced: true };
+        checkScore = tab + neighbor;
+      }
+    }
+  }
+  return checkOnly;
 }
 function tierIcon(layout, cx, checkOnly = false) {
   const { image, left, top, scale } = layout;
@@ -991,16 +1009,21 @@ function readActivity(layout) {
   }
   return candidates.length >= 2 && new Set(candidates).size === 1 ? candidates[0] : null;
 }
-function recognizeTrainingPage(image, { readCards = false } = {}) {
+function recognizeTrainingPage(image, { readCards = false, allowReview = false } = {}) {
   if (!image || !Number.isSafeInteger(image.width) || !Number.isSafeInteger(image.height) || image.width < 380 || image.height < 220 || image.data?.length !== image.width * image.height * 4) return null;
-  const layout = findPanel(image);
+  const layout = findPanel(image, allowReview);
   if (!layout) return null;
   const activity = readActivity(layout);
   if (activity === null) return null;
   const tiers = tierCenters.map((cx) => tierIcon(layout, cx)), targets2 = [];
   if (layout.checkOnly || tiers.includes(null)) {
-    if (activity !== 500 || !tierCenters.every((cx) => tierIcon(layout, cx, true))) return null;
-    const result2 = { training: { activity, tiers: Array(5).fill("claimed") }, targets: [] };
+    const checks2 = tierCenters.map((cx) => tierIcon(layout, cx, true));
+    const complete = activity === 500 && checks2.every(Boolean) && !layout.displaced;
+    if (!complete && (!allowReview || !checks2.some(Boolean))) return null;
+    const states2 = tiers.map((state, i) => checks2[i] ? "claimed" : state);
+    if (states2.some((state, i) => !state || state === "claimed" && !checks2[i] || state === "locked" !== (i + 1) * 100 > activity)) return null;
+    const result2 = { training: { activity, tiers: states2 }, targets: [] };
+    if (!complete) result2.readOnly = true;
     if (readCards) result2.cardRead = { cards: [], targets: [], complete: false };
     return result2;
   }
@@ -1519,15 +1542,16 @@ async function classifyGameFrame(rgba, options = {}, stats) {
   if (view.kind !== "unknown" || !options.predictScreen) return view;
   return await assistUnknown(rgba, options, stats, readRules) ?? view;
 }
-async function readRules(rgba, { scope = "all", strategy } = {}) {
+async function readRules(rgba, { scope = "all", strategy, indexEntries } = {}) {
   if (scope === "all" || scope === "daily") {
-    const training = recognizeTrainingPage(rgba, { readCards: true });
+    const training = recognizeTrainingPage(rgba, { readCards: true, allowReview: true });
     if (training) {
       return {
         kind: "training",
         ...training.training,
         cards: training.cardRead.cards,
-        cardsComplete: training.cardRead.complete
+        cardsComplete: training.cardRead.complete,
+        ...training.readOnly ? { readOnly: true } : {}
       };
     }
     const { recognizeRewardPage } = await import("./reward-vision-NHIGWRBU.mjs");
@@ -1538,6 +1562,10 @@ async function readRules(rgba, { scope = "all", strategy } = {}) {
   }
   if (scope === "all" || scope === "battle") {
     const view = await battleState(rgba, scope === "battle");
+    if (view.shopOpen && strategy?.family === "currency" && strategy.kind === "shop") {
+      const { compareCurrencyShop } = await import("./currency-advisor-ELAVTUIJ.mjs");
+      return { ...view, advice: compareCurrencyShop(view, strategy, indexEntries) };
+    }
     if (view.kind !== "unknown") return view;
   }
   if (scope === "all" || scope === "activity") {
@@ -1570,10 +1598,10 @@ async function readRules(rgba, { scope = "all", strategy } = {}) {
       if (view) return view;
     }
     if (scope === "all" || scope === "strategy") {
-      const { inspectStrategyFrame, compareStrategyFrame } = await import("./strategy-vision-XYSIOPNT.mjs");
+      const { inspectStrategyFrame, compareStrategyFrame } = await import("./strategy-vision-4FHZJR2K.mjs");
       const { inspectWaypointFrame } = await import("./waypoint-vision-DYLDZXC2.mjs");
       const view = inspectStrategyFrame(rgba, canvas2) ?? inspectWaypointFrame(rgba, canvas2);
-      if (view) return strategy ? { ...view, advice: compareStrategyFrame(view, strategy) } : view;
+      if (view) return strategy ? { ...view, advice: compareStrategyFrame(view, strategy, indexEntries) } : view;
     }
     if (scope === "all" || scope === "interaction") {
       const { inspectInteractionFrame } = await import("./interaction-vision-NIMJBFL5.mjs");
@@ -1595,7 +1623,7 @@ async function readRules(rgba, { scope = "all", strategy } = {}) {
   return { kind: "unknown" };
 }
 async function battleState(rgba, includeChallenges = true) {
-  const { inspectBattleFrame } = await import("./battle-vision-RURAEMVD.mjs");
+  const { inspectBattleFrame } = await import("./battle-vision-L3XQEUFY.mjs");
   const signal = inspectBattleFrame(rgba);
   if (signal) return signal;
   const result = planarResult(rgba);

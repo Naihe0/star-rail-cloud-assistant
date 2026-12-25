@@ -71,11 +71,34 @@ test('journal binds each gameplay mode to its own permission and cannot borrow a
       await assert.rejects(()=>session.job.checkScope('stage'))
       await assert.rejects(()=>session.job.checkScope(goal==='currency'?'du':'currency'))
       assert.equal(typeof session.game.runDuRooms,goal==='du'?'function':'undefined')
+      assert.equal(typeof session.game.currencyIndex,goal==='currency'?'function':'undefined')
+      assert.equal(typeof session.game.inspectCurrencyRoster,goal==='currency'?'function':'undefined')
+      const book={version:'4.7',season:'Voyage Into the Canvas'}
+      if(goal==='currency'){
+        const state=await session.game.currencyIndex(book)
+        assert.ok(state.firstUse && state.seeded>=189 && state.next==='check-data-bank')
+        assert.equal((await session.game.currencyIndex(book)).firstUse,false)
+        const journal=JSON.parse(await readFile(join(home,'currency','4.7-voyage.json'),'utf8'))
+        assert.deepEqual(journal.entries,[])
+        const unit=await session.game.currencyIndex({...book,op:'lookup',kind:'lineup-character',name:'星期日'})
+        assert.deepEqual(unit.fields.roles,['support'])
+        const active={...book,version:'4.8'}
+        assert.equal((await session.game.currencyIndex(active)).firstUse,true)
+        const ref={kind:'lineup-character',name:'星期日'}
+        assert.equal(await session.game.currencyIndex({...active,op:'lookup',...ref}),null)
+        const entry={...ref,fields:{roles:['support']},source:'data-bank'}
+        await session.game.currencyIndex({...active,op:'record',confirmed:true,entries:[entry]})
+        const live=JSON.parse(await readFile(join(home,'currency','4.8-voyage.json'),'utf8'))
+        assert.deepEqual(live.entries,[entry])
+        assert.deepEqual(await session.game.currencyIndex({...book,op:'context'}),[])
+        await assert.rejects(session.game.currencyIndex({...active,version:'4.9'}))
+      }else await assert.rejects(session.game.scan({strategy:{family:'currency',...book}}),/wrong-play-mode/)
       if(session.game.start){
         assert.throws(()=>session.game.start({...identity,flow:'universe',plan:{family:'planar',goal:'planar_extract'}}))
         assert.throws(()=>session.game.start({...identity,flow:'daily'}))
       }
       await controlJob(job.id,'pause',home)
+      if(goal==='currency')await assert.rejects(session.game.currencyIndex(book))
       await assert.rejects(()=>session.job.checkScope(goal))
       await controlJob(job.id,'stop',home)
     }finally{await session.close()}

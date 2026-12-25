@@ -56,12 +56,12 @@ export async function classifyGameFrame(rgba, options = {}, stats) {
   return await assistUnknown(rgba, options, stats, readRules) ?? view;
 }
 
-async function readRules(rgba, { scope = 'all', strategy } = {}) {
+async function readRules(rgba, { scope = 'all', strategy, indexEntries } = {}) {
   if (scope === 'all' || scope === 'daily') {
-    const training = recognizeTrainingPage(rgba, { readCards: true });
+    const training = recognizeTrainingPage(rgba, { readCards: true, allowReview: true });
     if (training) {
       return { kind: 'training', ...training.training, cards: training.cardRead.cards,
-        cardsComplete: training.cardRead.complete };
+        cardsComplete: training.cardRead.complete, ...(training.readOnly ? { readOnly:true } : {}) };
     }
     const { recognizeRewardPage } = await import('./reward-vision.mjs');
     const reward = recognizeRewardPage(rgba);
@@ -71,6 +71,10 @@ async function readRules(rgba, { scope = 'all', strategy } = {}) {
   }
   if (scope === 'all' || scope === 'battle') {
     const view = await battleState(rgba, scope === 'battle');
+    if (view.shopOpen && strategy?.family === 'currency' && strategy.kind === 'shop') {
+      const { compareCurrencyShop } = await import('./currency-advisor.mjs');
+      return { ...view, advice: compareCurrencyShop(view, strategy, indexEntries) };
+    }
     if (view.kind !== 'unknown') return view;
   }
   if (scope === 'all' || scope === 'activity') {
@@ -107,7 +111,7 @@ async function readRules(rgba, { scope = 'all', strategy } = {}) {
       const { inspectStrategyFrame, compareStrategyFrame } = await import('./strategy-vision.mjs');
       const { inspectWaypointFrame } = await import('./waypoint-vision.mjs');
       const view = inspectStrategyFrame(rgba, canvas) ?? inspectWaypointFrame(rgba, canvas);
-      if (view) return strategy ? { ...view, advice: compareStrategyFrame(view, strategy) } : view;
+      if (view) return strategy ? { ...view, advice: compareStrategyFrame(view, strategy, indexEntries) } : view;
     }
     if (scope === 'all' || scope === 'interaction') {
       const { inspectInteractionFrame } = await import('./interaction-vision.mjs');

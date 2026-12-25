@@ -155,11 +155,12 @@ function character(candidate, state) {
 /**
  * adviseGameChoice({family, version, expansion|season, kind, state, candidates})
  * divergent: arcadian_chronicles; kinds route, blessing, character, event, curio.
- * currency: Voyage Into the Canvas, overclock: investment, supply, lineup. Standard 4.8: investment only.
+ * currency: Voyage Into the Canvas. Both modes support guide, shop, equipment,
+ * plot-armor and mode-specific investments. Supply and lineup also use records from the selected mode.
  * Uses observations from this decision only. preferredIds can be empty or tied.
  */
-export function adviseGameChoice(frame = {}) {
-  if (frame?.family === 'currency') return adviseCurrency(frame);
+export function adviseGameChoice(frame = {}, indexEntries) {
+  if (frame?.family === 'currency') return adviseCurrency(frame, indexEntries);
   const missing = [];
   let evaluate;
   // Reuse the historical catalog only for matching Arcadian routes and blessings.

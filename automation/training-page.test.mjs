@@ -4,6 +4,7 @@ import codec from 'jpeg-js';
 import { decodeTrainingJpeg } from './decode-jpeg.mjs';
 import { recognizeTrainingPage } from './training-page.mjs';
 import { trainingTemplates } from './training-templates.mjs';
+import { classifyGameFrame } from './observe-game.mjs';
 
 // Draw only a panel anchor, the displayed activity digit and the five gifts.
 // The fixture is generated in memory and contains no account screenshot.
@@ -70,4 +71,32 @@ test('noisy checkmarks have a read-only fallback at 500 with all five ticks', ()
   for (const change of [{badges:13}, {amount:'400'}, {mixed:true}]) {
     assert.equal(recognizeTrainingPage(dailyPanel({ ...options, ...change })), null);
   }
+});
+
+test('a noisy partial page is visible to scans but cannot bind a click', async () => {
+  const panel = dailyPanel({amount:'200', ticks:true});
+  const locked = dailyPanel();
+  for (let y=156; y<199; y++) {
+    const at = (y * panel.width + 610) * 4;
+    panel.data.set(locked.data.subarray(at, at + 380 * 4), at);
+  }
+  assert.equal(recognizeTrainingPage(panel, {readCards:true}), null);
+  const view = await classifyGameFrame(panel, {scope:'daily'});
+  assert.deepEqual(view, {kind:'training',activity:200,readOnly:true,
+    tiers:['claimed','claimed','locked','locked','locked'], cards:[],cardsComplete:false});
+  assert.equal(recognizeTrainingPage(dailyPanel({amount:'400', ticks:true}), {allowReview:true}), null);
+});
+
+test('delayed strip needs both tabs, verified tiers and a diagnostic request', async () => {
+  const panel = dailyPanel({amount:'500',ticks:true});
+  const row = y => (y * panel.width + 138) * 4;
+  panel.data.copyWithin(row(155),row(147),row(151));
+  for (let y=147;y<151;y++) panel.data.fill(48,row(y)+420*4,row(y)+475*4);
+  assert.equal(recognizeTrainingPage(panel), null);
+  const diagnostic = recognizeTrainingPage(panel, {readCards:true,allowReview:true});
+  assert.equal(diagnostic.readOnly,true);
+  assert.deepEqual(diagnostic.targets,[]);
+  assert.deepEqual(diagnostic.cardRead.targets,[]);
+  for (let y=109;y<140;y++) panel.data.fill(48,row(y)+127*4,row(y)+158*4);
+  assert.equal(recognizeTrainingPage(panel, {allowReview:true}),null);
 });

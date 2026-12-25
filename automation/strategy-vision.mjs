@@ -19,6 +19,11 @@ const investments = [
   'The Joy of Growth', 'Role Model: Gold', 'Gift of Twin Stars', 'Expert Recruitment+',
   'Hit Where It Hurts: Gold', 'Small Copy+', 'Eidolon Ascension',
 ];
+const investmentsZh = ['招聘资金','存款回报','榜样的力量·银','固定理财+','成本控制','和平手枪祝福',
+  '公司军火更新·金','打人就打脸·金','连击星徽',
+  '爆晶矿·金','五百强','人才大礼包',
+  '免费升舱','以战养战','三费援军','好运令牌·银','健康充值','全队的希望',
+  '星变','红钻闪耀','专家招募+','召唤星徽','四费晋升','采购专员·金'];
 const snow = 'Unmelting Snow in Memory';
 const curios = ['Sealing Wax of The Hunt', snow, 'Window of Fortune'];
 const positions = ['left', 'middle', 'right'];
@@ -41,6 +46,9 @@ function match(canvas, key, left, top, threshold) {
 }
 
 function layout(canvas) {
+  if (match(canvas, 'investmentZh', 392, 37, .74) && match(canvas, 'guideZh', 674, 18, .74)) {
+    return { kind:'investment', centers:[211,440,669], top:218, names:investmentsZh };
+  }
   if (match(canvas, 'blessingHeader', 46, 30, .78) && match(canvas, 'blessingSub', 597, 21, .76)) {
     return { kind: 'blessing', centers: [221, 440, 659], top: 226, names: [...blessings.keys()] };
   }
@@ -92,6 +100,17 @@ function readCard(canvas, page, center, index) {
     if (!match(canvas, name, center - 83, page.top, .80)) return false;
     return match(canvas, name + '-detail', center - 75, page.top + 21, .75);
   });
+  if (matches.length > 1 && page.names === investmentsZh) {
+    // Similar emblem offers share the suffix and most of the description.
+    // A title alone must not resolve an ambiguous effect (or vice versa).
+    const rank = (suffix, left, top) => matches.map(name =>
+      ({ name, value:score(canvas, name + suffix, left, top) })).sort((a, b) => b.value - a.value);
+    const titles = rank('', center - 83, page.top);
+    const effects = rank('-detail', center - 75, page.top + 21);
+    if (titles[0].name === effects[0].name && titles[0].value - titles[1].value >= .08 &&
+        effects[0].value - effects[1].value >= .08) candidate.name = titles[0].name;
+    return candidate;
+  }
   if (matches.length !== 1) return candidate;
   const name = matches[0];
   candidate.name = name;
@@ -121,11 +140,11 @@ export function inspectStrategyFrame(rgba, sharedCanvas) {
 }
 
 // Version, game mode and actual run state must come from the current session.
-export function compareStrategyFrame(view, scope) {
+export function compareStrategyFrame(view, scope, indexEntries) {
   if (view?.kind !== 'strategy' || !view.complete || view.candidates?.length !== 3 ||
       !view.candidates.every(option => option.name) ||
       (view.choiceKind === 'curio' && scope?.state?.windowStep !== 'discard')) {
     return { candidates: [], preferredIds: [], missing: ['请核对本帧候选与当前选择阶段。'] };
   }
-  return adviseGameChoice({ ...scope, kind: view.choiceKind, candidates: view.candidates });
+  return adviseGameChoice({ ...scope, kind: view.choiceKind, candidates: view.candidates }, indexEntries);
 }
