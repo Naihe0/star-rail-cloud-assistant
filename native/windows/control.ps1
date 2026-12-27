@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position=0)]
-    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','CloseCiscoNotice','Show','Hide','CloseGame','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','PreviewStartup','PreviewVendorStartup','CheckVendorGuard','StopVendorGuard','ConfirmVendorStartup','Privacy','ProtectProfile')]
+    [ValidateSet('Check','Connect','CheckReconnect','Reconnect','SelfTest','Status','Replay','Play','ResumeWorker','Inspect','Activate','CloseCiscoNotice','Show','Hide','CloseGame','CloseBehindGuide','StopWorker','End','RestoreSteamStartup','RestoreUserStartup','RestoreSessionMarkers','PreviewStartup','PreviewVendorStartup','CheckVendorGuard','StopVendorGuard','ConfirmVendorStartup','Privacy','ProtectProfile')]
     [string]$Mode = 'Status',
     [string]$GamePath,
     [int]$ExistingChild,
@@ -409,10 +409,10 @@ if ($Mode -in @('Show','Hide','End')) {
     return
 }
 
-if ($Mode -in @('StopWorker','CloseGame')) {
+if ($Mode -in @('StopWorker','CloseGame','CloseBehindGuide')) {
     $endpoint = Get-RailPipe 'pipe'
     $isReplay = [bool](Get-RailPipe 'replay')
-    if ((-not $endpoint -and -not $isReplay) -or ($isReplay -and $Mode -eq 'CloseGame')) { throw 'No matching endpoint.' }
+    if ((-not $endpoint -and -not $isReplay) -or ($isReplay -and $Mode -ne 'StopWorker')) { throw 'No matching endpoint.' }
     if ($isReplay) { $endpoint = Get-RailPipe 'replay' }
     & node (Join-Path $PSScriptRoot '..\close.mjs') $Mode $binding.Parent $binding.Child $binding.Epoch $endpoint.pid $endpoint.replay
     if ($LASTEXITCODE -ne 0) { throw 'Unable to request a graceful close.' }

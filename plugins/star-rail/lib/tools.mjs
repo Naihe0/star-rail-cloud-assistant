@@ -4,6 +4,7 @@ import { models,selectModel } from './models.mjs'
 import { prepare,installation } from './provision.mjs'
 import { platformInfo,lookup } from './suite.mjs'
 import { operate,latest,schedules } from './operations.mjs'
+import { currencyCategories } from './currency-library.mjs'
 
 const object=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false})
 const id={type:'string',pattern:'^[0-9a-f-]{36}$',description:'本机任务编号'}
@@ -39,7 +40,10 @@ export const tools=[
   tool('rail_behavior','保存本机差分宇宙策略及压缩训练采样选择。仅用户选择后开启采样。',object({
     captureTraining:{type:'boolean'},duStrategyMode:{type:'string',enum:['hybrid','agent','default']}
   })),
-  tool('rail_library','检索本机双语资料，按名称或条目编号查详情。资料为离线快照。',object({
+  tool('rail_library','默认查双语快照。source 选 currency48 时只读本机 4.8 标准博弈资料。用 query 搜名字和效果，或只传 source 和 items 按顺序批查整页，如「策略/买断制」「角色/灵砂」。未收录的位置返回 null。',object({
+    source:{type:'string',enum:['wiki','currency48']},
+    category:{type:'string',enum:currencyCategories},
+    items:{type:'array',maxItems:100,minItems:1,items:{type:'string',pattern:'^[^/\\x00-\\x1f]{1,4}/[^/\\x00-\\x1f]{1,60}$'}},
     query:{type:'string',pattern:'^[^\\x00-\\x1f]{0,80}$'},offset:{type:'integer',minimum:0,maximum:10000},detail:{type:'boolean'}
   })),
   tool('rail_lab','本机训练、采集和验证。collect 归档已获准的采样。triage 仅预标。train 只处理人工核过的样本，不会部署。',object({
@@ -57,8 +61,8 @@ function valid(value,schema){
   if(schema.type==='object')return value&&typeof value==='object'&&!Array.isArray(value)&&
     schema.required.every(p=>Object.hasOwn(value,p))&&
     Object.keys(value).every(k=>Object.hasOwn(schema.properties,k)&&valid(value[k],schema.properties[k]))
-  if(schema.type==='array')return Array.isArray(value)&&value.length<=schema.maxItems&&
-    value.every(v=>valid(v,schema.items))&&new Set(value).size===value.length
+  if(schema.type==='array')return Array.isArray(value)&&value.length<=schema.maxItems&&value.length>=(schema.minItems??0)&&
+    [...value].every(v=>valid(v,schema.items))&&(!schema.uniqueItems||new Set(value).size===value.length)
   if(schema.type==='integer')return Number.isSafeInteger(value)&&value>=schema.minimum&&
     (schema.maximum===undefined||value<=schema.maximum)&&(!schema.multipleOf||value%schema.multipleOf===0)
   if(schema.type==='boolean')return typeof value==='boolean'

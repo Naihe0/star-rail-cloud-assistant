@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectStrategyFrame, compareStrategyFrame } from './strategy-vision.mjs';
+import { classifyGameFrame } from './observe-game.mjs';
 import { strategyTemplates } from './strategy-templates.mjs';
 
 function frame() {
@@ -62,7 +63,7 @@ test('standard cards need agreement between their title and effect, including si
   assert.equal(mixed.candidates[0].name,undefined);
 });
 
-test('standard offers follow the card text and keep conditional coins separate', () => {
+test('standard offers follow the card text and keep conditional coins separate', async () => {
   const image = frame();
   stamp(image, 'investmentZh');
   stamp(image, 'guideZh');
@@ -72,6 +73,9 @@ test('standard offers follow the card text and keep conditional coins separate',
   }
   const view = inspectStrategyFrame(image);
   assert.deepEqual(view.candidates.map(o=>o.name), ['人才大礼包','爆晶矿·金','五百强']);
+  const observed=await classifyGameFrame(image,{scope:'strategy',strategy:{...scope,runMode:'standard'}});
+  assert.deepEqual(observed.candidates,view.candidates);
+  assert.equal(Object.hasOwn(observed,'advice'),false);
   const pick = investmentGoal => compareStrategyFrame(view, {...scope,runMode:'standard',state:{investmentGoal}});
   assert.deepEqual(pick('loot-per-kill').preferredIds,['middle']);
   assert.deepEqual(pick('basic-equipment').preferredIds,['right']);

@@ -10,6 +10,7 @@ import { dataHome,readJSON,atomicJSON,getPreferences } from './settings.mjs'
 import { exists,visionHome,models,config,screenFile,python } from './models.mjs'
 import { machine,supported,download } from './provision.mjs'
 import { startupSetting,saveStartupSetting,previewCommand,startupReport,canSetStartup } from './startup.mjs'
+import { searchCurrency } from './currency-library.mjs'
 
 const run=promisify(execFile)
 const meta=await readJSON(new URL('../runtime/suite.json',import.meta.url))
@@ -24,7 +25,14 @@ const modelsAt=home=>join(home,'.local')
 const powershell=()=>join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
 // Codex MCP can omit OS and pass a PowerShell 7 module path to 5.1.
 // Supply the actual platform only to the child. Keep explicit values for the native check.
-const psEnv=()=>({...process.env,OS:process.env.OS??osType(),PSModulePath:join(dirname(powershell()),'Modules')})
+export function psEnv(shell=powershell(),base=process.env){
+  // Windows resolves environment names case-insensitively. Node can pass
+  // an inherited PSMODULEPATH ahead of PSModulePath if both are present.
+  const child={...base,OS:base.OS??osType()}
+  for(const key of Object.keys(child))if(key.toUpperCase()==='PSMODULEPATH')delete child[key]
+  child.PSModulePath=join(dirname(shell),'Modules')
+  return child
+}
 const command=(cwd,script,args=[],timeout=60000)=>run(powershell(),['-NoProfile','-NonInteractive','-File',join(cwd,script),...args],
   {cwd,timeout,windowsHide:true,maxBuffer:4*1024*1024,env:psEnv()})
 
@@ -94,7 +102,14 @@ export async function suite(home=dataHome(),{sync=false}={}){
   }
   return root
 }
-export async function lookup({query='',offset=0,detail=false}={},home=dataHome()){
+export async function lookup(options={},home=dataHome()){
+  const {source='wiki',query='',offset=0,detail=false}=options
+  if(source==='currency48'){
+    const {createCurrencyIndex,currencyIndexFile}=await import('../runtime/engine.mjs')
+    const file=currencyIndexFile(undefined,home,'4.8')
+    return searchCurrency(createCurrencyIndex(file,'4.8'),options)
+  }
+  if(source!=='wiki'||options.items!==undefined||options.category!==undefined)throw Error('invalid-search')
   if(typeof query!=='string'||query.length>80||!Number.isSafeInteger(offset)||offset<0)throw Error('invalid-search')
   const lib=await moduleAt(await suite(home),'automation/content/search.mjs')
   const summary=lib.contentOverview()

@@ -47,14 +47,17 @@ test('checks screenshot evidence before input and releases on an interrupted dra
 
 test('deployment checks the destination before any drag, including a claimed back row with front coordinates',async()=>{
   for(const change of [{name:'真珠'},{name:'珍珠'},{name:'Pearl',row:'back'},{name:'??'},
-    {name:''},{name:'灵砂',toEmptySlot:[220,181]},{shopOpen:undefined},{shopOpen:true}]) {
+    {name:''},{name:'飞霄',toEmptySlot:[220,181]},{name:'灵砂',version:'4.7',toEmptySlot:[220,181]},
+    {shopOpen:undefined},{shopOpen:true}]) {
     const h=harness();
     await assert.rejects(h.drag({...frame,...change}),/整备/);
     assert.equal(h.events.length,0);
   }
-  const h=harness();
-  await h.drag({...frame,name:'Pearl',toEmptySlot:[220,181]});
-  assert.equal(h.events.length,10);
+  for(const name of ['Pearl','灵砂']){
+    const h=harness();
+    await h.drag({...frame,name,toEmptySlot:[220,181]});
+    assert.equal(h.events.length,10);
+  }
 });
 
 test('a single native gesture needs no extra pointer move and a missing reply cannot fall back to another drag',async()=>{

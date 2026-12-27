@@ -39,13 +39,43 @@ export function isCurrencyOutcome(view) {
       view.kind==='currencyNotice' && ['incomplete','promotion','outcome-animation'].includes(view.phase));
 }
 
+// Only the destination of an already acknowledged ordinary result. Never
+// an action page, an initial entry point or a final settlement receipt.
+export function isCurrencyIntermission(view) {
+  return view?.family==='currency' && !view.assist &&
+    (view.kind==='bossPreview' || view.kind==='planeTransition' ||
+      isCurrencyDecision(view));
+}
+
+export function isCurrencyDecision(view) {
+  return view?.family==='currency' && !view.assist && view.kind==='choice' &&
+    ['hacker','black-market','duet','trailblazer-store'].includes(view.choiceKind) && view.readOnly===true;
+}
+
+export function standardRankRun(c) {
+  return supportsCurrencySeason(c) && c.version==='4.8' && c.runMode==='standard' &&
+    c.goal?.kind==='rank' && c.goal.runMode==='standard' && c.pendingChoice===false &&
+    c.goalSatisfied!==true;
+}
+
 // Both the browser and the native verifier check scope before reading receipts.
 export function validCurrencyResultScope(c) {
   return supportsCurrencySeason(c) &&
     typeof c.finalNode === 'boolean' && c.pendingChoice === false && c.goalSatisfied !== true &&
-    (c.resumeAt === undefined || c.finalNode && ['rating','team','damage'].includes(c.resumeAt)) &&
+    (c.resumeAt === undefined || c.finalNode && (['rating','team','damage'].includes(c.resumeAt) ||
+      standardRankRun(c) && ['eliminated','loss-rating','loss-team'].includes(c.resumeAt))) &&
     ['standard', 'overclock'].includes(c.runMode) && c.goal?.runMode === c.runMode &&
     rewardPages.has(c.goal.kind) && (c.goal.kind !== 'rank' || c.runMode === 'standard');
+}
+
+// Only an ongoing standard rank run that delegated the entire ordinary
+// node can resume a non-terminal loss. A result-only watch, a final node
+// or an ambiguous result must still be handed over.
+export function canContinueCurrencyLoss(currency,view) {
+  return validCurrencyResultScope(currency) && currency.version==='4.8' &&
+    currency.goal.kind==='rank' && currency.finalNode===false && currency.startBattle===true &&
+    currency.afterBattle==='collect' && view?.family==='currency' && view.kind==='currencyNotice' &&
+    view.phase==='incomplete' && view.language==='zh' && view.continuable===true && !view.assist;
 }
 
 function button(frame, id, action, reason, params) {
@@ -106,6 +136,11 @@ export function decideCurrency(frame) {
       return { mode: 'action', action: 'currency.waitForBattle', params: { milliseconds: 3000 },
         reason: '自动战斗进行中，短等一次后复核画面。' };
     case 'node-result':
+      if(frame.victory===false && frame.finalNode===true && frame.resultRecorded===true &&
+          frame.eliminated===true && frame.resultPhase==='eliminated' && standardRankRun(frame))
+        return button(frame,'settle','currency.settleRun','已保存挑战结束页，查看本局评级。');
+      if(frame.victory===false && canContinueCurrencyLoss(frame,frame.outcome))
+        return button(frame,'continue-node','currency.continueNode','普通节点失利，已确认小队仍有生命和继续挑战按钮。');
       if (frame.victory !== true) return agent('核对胜负和可选的结算方式。');
       if (frame.finalNode === false) {
         return button(frame, 'continue-node', 'currency.continueNode', '普通节点已胜利，进入下一节点后重新识别。');
@@ -116,6 +151,12 @@ export function decideCurrency(frame) {
       return agent('核对当前节点是否为终关。');
     case 'result-rating':
     case 'result-team':
+      if(frame.victory===false && frame.eliminated===true && frame.resultRecorded===true &&
+          frame.finalNode===true && standardRankRun(frame) &&
+          frame.resultPhase===(frame.screen==='result-rating'?'loss-rating':'loss-team'))
+        return frame.screen==='result-rating'
+          ? button(frame,'next-rating','currency.nextRating','已保存落败评级，查看阵容。')
+          : button(frame,'next-team','currency.nextTeam','已保存晋升结果和阵容，查看战报。');
       if (frame.finalNode !== true || frame.victory !== true || frame.pendingChoice !== false ||
           frame.resultRecorded !== true) return agent('先核对终局胜利、待选项和当前页凭证。');
       return frame.screen === 'result-rating'

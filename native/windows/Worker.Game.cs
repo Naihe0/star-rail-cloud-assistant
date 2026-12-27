@@ -245,13 +245,48 @@ internal static partial class Worker {
             FocusGuard(hwnd,pid);
         }
     }
+    // Only for normal shutdown of this worker's original game behind a
+    // newly opened help browser. Never direct input to the foreground app.
+    // Keep this path separate from all frame, click and keyboard tickets.
+    static bool CloseGameBehindGuide() {
+        Guard();
+        if(replayHandle!=IntPtr.Zero || game==null || game.HasExited || !RegularDesktop() ||
+           !InSession(game.Id,child) || game.StartTime.ToFileTimeUtc()!=startStamp ||
+           Process.GetProcessesByName("StarRail").Length!=1)
+            throw new InvalidOperationException("original-game-mismatch");
+        game.Refresh();
+        var hwnd=game.MainWindowHandle;
+        var fg=Isolation.GetForegroundWindow();
+        var text=new StringBuilder(128);
+        int pid,other;
+        if(hwnd==IntPtr.Zero || fg==IntPtr.Zero || hwnd==fg || IsIconic(hwnd) ||
+           !IsWindowVisible(hwnd) || !IsWindowEnabled(hwnd) || !IsWindowEnabled(fg) ||
+           GetWindow(hwnd,4)!=IntPtr.Zero || GetWindow(fg,4)!=IntPtr.Zero ||
+           Isolation.GetWindowThreadProcessId(hwnd,out pid)==0 || pid!=game.Id ||
+           Isolation.GetWindowThreadProcessId(fg,out other)==0 || other==pid ||
+           GetClassNameW(hwnd,text,128)==0 || text.ToString()!="UnityWndClass" ||
+           GetClassNameW(fg,text,128)==0 || text.ToString()!="Chrome_WidgetWin_1")
+            throw new InvalidOperationException("unexpected-window");
+        using(var browser=Process.GetProcessById(other)) {
+            if(browser.SessionId!=child || browser.ProcessName!="chrome" ||
+               browser.MainWindowHandle!=fg || browser.StartTime.ToFileTimeUtc()<=startStamp)
+                throw new InvalidOperationException("unexpected-browser");
+            Guard();
+            game.Refresh();
+            if(!RegularDesktop() || Isolation.GetForegroundWindow()!=fg || browser.HasExited ||
+               game.HasExited || game.MainWindowHandle!=hwnd || !IsWindowEnabled(hwnd) ||
+               game.StartTime.ToFileTimeUtc()!=startStamp)
+                throw new InvalidOperationException("window-changed");
+            return game.CloseMainWindow();
+        }
+    }
     static IntPtr GameWindow() {
         Guard();
         if(replayHandle!=IntPtr.Zero) {
             FocusGuard(replayHandle, Isolation.Pid);
             return replayHandle;
         }
-        if(game==null || game.HasExited || game.SessionId!=child || game.StartTime.ToFileTimeUtc()!=startStamp)
+        if(game==null || game.HasExited || !InSession(game.Id,child) || game.StartTime.ToFileTimeUtc()!=startStamp)
             throw new InvalidOperationException("game-exited");
         game.Refresh();
         IntPtr hwnd=game.MainWindowHandle;
@@ -288,6 +323,31 @@ internal static partial class Worker {
     static Ticket ticket;
     // Keep the four sample positions and rounding of resizeViewport. A
     // generic smoother can erase strokes of the short Chinese card labels.
+    // At exactly 3:2 the two adjacent output pixels use (0,1) and (1,2)
+    // in each source triplet. Share the middle row and column, preserving
+    // the original integer rounding. Both strides may include padding.
+    static void ResizeThreeToTwo(BitmapData src,BitmapData dest) {
+        int bytes=src.Width*3;
+        byte[] top=new byte[bytes],mid=new byte[bytes],bottom=new byte[bytes];
+        byte[] even=new byte[dest.Width*3],odd=new byte[even.Length];
+        for(int y=0,j=0;y<dest.Height;y+=2,j+=3) {
+            Marshal.Copy(IntPtr.Add(src.Scan0,j*src.Stride),top,0,bytes);
+            Marshal.Copy(IntPtr.Add(src.Scan0,(j+1)*src.Stride),mid,0,bytes);
+            Marshal.Copy(IntPtr.Add(src.Scan0,(j+2)*src.Stride),bottom,0,bytes);
+            for(int i=0,p=0;i<bytes;i+=9,p+=6) {
+                for(int k=0;k<3;k++) {
+                    int q=i+k,z=p+k;
+                    int a=top[q+3]+mid[q+3]+2,b=mid[q+3]+bottom[q+3]+2;
+                    even[z]=(byte)((top[q]+mid[q]+a)>>2);
+                    even[z+3]=(byte)((top[q+6]+mid[q+6]+a)>>2);
+                    odd[z]=(byte)((bottom[q]+mid[q]+b)>>2);
+                    odd[z+3]=(byte)((bottom[q+6]+mid[q+6]+b)>>2);
+                }
+            }
+            Marshal.Copy(even,0,IntPtr.Add(dest.Scan0,y*dest.Stride),even.Length);
+            Marshal.Copy(odd,0,IntPtr.Add(dest.Scan0,(y+1)*dest.Stride),odd.Length);
+        }
+    }
     static void Resize(Bitmap source,Bitmap dest) {
         int w=dest.Width, h=dest.Height;
         double dx=(double)source.Width/w, dy=(double)source.Height/h;
@@ -295,6 +355,10 @@ internal static partial class Worker {
         try {
             var b=dest.LockBits(new Rectangle(Point.Empty,dest.Size),ImageLockMode.WriteOnly,PixelFormat.Format24bppRgb);
             try {
+                if(source.Width*2==w*3 && source.Height*2==h*3) {
+                    ResizeThreeToTwo(a,b);
+                    return;
+                }
                 byte[] top=new byte[source.Width*3],bottom=new byte[top.Length],row=new byte[w*3];
                 int[] left=new int[w],right=new int[w];
                 for(int i=0;i<w;i++) {
@@ -321,21 +385,37 @@ internal static partial class Worker {
         t.bounds=Bounds(t.hwnd);
         int width=preferredWidth==0? t.bounds.Width:Math.Min(preferredWidth,t.bounds.Width);
         int height=(int)Math.Round((double)t.bounds.Height*width/t.bounds.Width,MidpointRounding.AwayFromZero);
+        // Partition this ticket's existing stopwatch. No extra capture, no
+        // new lifetime and no per-frame file I/O. Include disposal in encode.
+        long checkedAt=t.age.ElapsedMilliseconds, printedAt, scaledAt;
         byte[] jpeg;
         using(var bmp=PrintClient(t.hwnd,t.bounds.Width,t.bounds.Height)) {
+            printedAt=scaledAt=t.age.ElapsedMilliseconds;
             if(width==t.bounds.Width) jpeg=EncodeJpeg(bmp);
             else using(var scaled=new Bitmap(width,height,PixelFormat.Format24bppRgb)) {
                 Resize(bmp,scaled);
+                scaledAt=t.age.ElapsedMilliseconds;
                 jpeg=EncodeJpeg(scaled);
             }
         }
+        long encodedAt=t.age.ElapsedMilliseconds;
         if (GameWindow()!=t.hwnd || Bounds(t.hwnd)!=t.bounds || t.age.ElapsedMilliseconds>2500)
             throw new InvalidOperationException("frame-changed");
+        long elapsed=t.age.ElapsedMilliseconds;
         ticket=t;
         return new { ok=true, session=child, pid=game.Id, parent=parent, epoch=epoch.ToString(), replay=replayHandle!=IntPtr.Zero,
             width=t.bounds.Width, height=t.bounds.Height,
             jpegWidth=width, jpegHeight=height,
-            elapsed=t.age.ElapsedMilliseconds, ticket=t.id, jpeg=Convert.ToBase64String(jpeg) };
+            elapsed=elapsed, captureParts=new long[] {checkedAt,printedAt-checkedAt,scaledAt-printedAt,
+                encodedAt-scaledAt,elapsed-encodedAt}, ticket=t.id, jpeg=Convert.ToBase64String(jpeg) };
+    }
+    // Keep every position and guard. Charge the time spent checking the
+    // previous position and scheduler jitter against the next 18 ms tick.
+    // Rebase after a stall so we cannot race through a backlog of points.
+    static int StraightDragPause(long elapsed,ref long due) {
+        int pause=(int)Math.Max(8L,Math.Min(18L,due+18-elapsed));
+        due=elapsed+pause;
+        return pause;
     }
     // One bounded polyline on a previously checked puzzle surface. Never keep
     // the mouse down between requests, including when the window loses focus.
@@ -371,13 +451,16 @@ internal static partial class Worker {
         try {
             Thread.Sleep(65);
             var timer=Stopwatch.StartNew();
+            long due=0;
             for(int j=1;j<path.Count;j++) {
                 FocusGuard(t.hwnd,game.Id);
                 var p=path[j];
                 if(timer.ElapsedMilliseconds>4200||Bounds(t.hwnd)!=t.bounds||WindowFromPoint(p)!=t.hwnd||
                    Cursor.Position!=path[j-1]||!SetCursorPos(p.X,p.Y))
                     throw new InvalidOperationException("drag-interrupted");
-                Thread.Sleep(18);
+                // Preserve puzzle corners and the full dwell at release.
+                Thread.Sleep(words.Length==6 && j!=path.Count-1 ?
+                    StraightDragPause(timer.ElapsedMilliseconds,ref due) : 18);
             }
             Thread.Sleep(52);
             FocusGuard(t.hwnd,game.Id);

@@ -29,20 +29,34 @@ export function battleControlGuard(tab, options) {
     state.view=undefined;
   };
   if (!state.closed && state.size) breakPair();
-  const summary = () => ({ status:state.status, view:state.view, actions:[...state.actions], locked:state.locked });
-  const inspect = async ({rgba,jpeg,observation},sequence) => {
+  const summary = () => ({ status:state.status, view:state.view, actions:[...state.actions], locked:state.locked,
+    ...(state.discarded?{discarded:state.discarded}:{}) });
+  const inspect = async ({rgba,jpeg,observation},sequence,discardDelayed=false) => {
     if (state.closed) return state.status;
     signal?.throwIfAborted();
     const {capturedAt,width,height} = observation;
+    const observedAt=now();
     if (observation.sessionId!==sessionId || observation.cycleId!==cycleId || observation.readOnly ||
         observation.auth!=='ready' || observation.blocker!=='none' || observation.screenVerified===false ||
         observation.coordinateSpace!=='tab-click' || !Number.isSafeInteger(capturedAt) ||
         ![width,height].every(n=>Number.isSafeInteger(n)&&n>0) || capturedAt<=state.last ||
-        now()<capturedAt || now()-capturedAt>1600) {
+        !Number.isFinite(observedAt) || observedAt<capturedAt) {
       breakPair();
       return state.status='review';
     }
     state.last=capturedAt;
+    // A delayed, otherwise valid battle frame is never evidence. Before
+    // the first input only, let the delegated watcher request a new pair.
+    // The budget belongs to the battle, not to a single watcher call.
+    if (observedAt-capturedAt>1600) {
+      breakPair();
+      if(discardDelayed===true && !state.actions.length && observedAt-capturedAt<=4000 &&
+          (state.discarded??0)<2) {
+        state.discarded=(state.discarded??0)+1;
+        return state.status='discarded';
+      }
+      return state.status='review';
+    }
     // Transition to a result uses two different capture widths. Clear the
     // HUD pair here without delaying or consuming the result observations.
     if (!readBattleControls(rgba)) {

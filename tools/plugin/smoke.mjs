@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { strict as assert } from 'node:assert'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const source=process.argv[2]?resolve(process.argv[2]):fileURLToPath(new URL('../../',import.meta.url))
 const version=JSON.parse(readFileSync(join(source,'plugins/star-rail/plugin.json'),'utf8')).version
@@ -96,6 +96,12 @@ try {
   assert.equal(check.result,'done')
   assert.equal(check.version,version)
   assert.equal(check.dataHome,env.STAR_RAIL_ASSISTANT_HOME)
+  const {root}=run(process.execPath,cli,'suite')
+  const native=await import(pathToFileURL(join(root,'native/currency-prep.mjs')).href)
+  assert.equal(typeof native.createNativePreparation,'function')
+  const library=run(process.execPath,cli,'currency','4.8','standard','策略/黄金期货','策略/未收录测试项')
+  assert.equal(library.results[0]?.name,'黄金期货')
+  assert.equal(library.results[1],null)
   console.log(JSON.stringify({version,skills:skills.map(s=>s.name),jpeg:check.jpeg,offline:check.result}))
 } finally {
   rmSync(tmp,{recursive:true,force:true,maxRetries:3})

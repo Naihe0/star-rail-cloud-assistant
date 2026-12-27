@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import codec from 'jpeg-js';
 import { battleTemplates } from './battle-templates.mjs';
 import { readBattleControls,createBattleControlCheck } from './battle-controls.mjs';
-import { ensureBattleControls } from './battle-setup.mjs';
+import { ensureBattleControls,battleControlGuard } from './battle-setup.mjs';
 
 const scope={sessionId:'demo',cycleId:'today',battleId:'entry-1',verifiedBattleEntry:true};
 
@@ -55,6 +55,30 @@ test('an ultimate interrupts a pair and two stable observations allow only one a
 });
 
 const tab=()=>({ clicks:[],click(p){this.clicks.push(p)},getAXState(){} });
+test('rank HUD discards only delayed captures, resetting both reads with a per-battle cap',async()=>{
+  let t=100;
+  const target=tab(),options={...scope,now:()=>t};
+  const guard=battleControlGuard(target,options);
+  const shot=(at,patch={})=>({rgba:hud('on','on'),observation:{...scope,capturedAt:at,
+    width:1920,height:990,auth:'ready',blocker:'none',coordinateSpace:'tab-click',...patch}});
+  assert.equal(await guard.inspect(shot(100),1,true),'confirm');
+  t=1900;
+  assert.equal(await guard.inspect(shot(200),2,true),'discarded');
+  assert.equal(await guard.inspect(shot(1900),3,true),'confirm');
+  t=2000;
+  assert.equal(await guard.inspect(shot(2000),4,true),'confirmed');
+  assert.equal(guard.summary().discarded,1);
+  const second={...options,battleId:'other'};
+  t=3000;
+  assert.equal(await battleControlGuard(target,second).inspect(shot(200),1,true),'discarded');
+  assert.equal(await battleControlGuard(target,second).inspect(shot(300),2,true),'discarded');
+  assert.equal(await battleControlGuard(target,second).inspect(shot(400),3,true),'review');
+  for(const patch of [{cycleId:'other'},{auth:'expired'},{blocker:'other'},{screenVerified:false},{readOnly:true}]){
+    assert.equal(await battleControlGuard(tab(),options).inspect(shot(200,patch),1,true),'review');
+  }
+  assert.equal(await battleControlGuard(tab(),options).inspect(shot(200),1),'review');
+  assert.deepEqual(target.clicks,[]);
+});
 async function run(target,shots,changes={}) {
   let tick=0;
   const result=await ensureBattleControls(target,{...scope,intervalMs:80,timeoutMs:6000,

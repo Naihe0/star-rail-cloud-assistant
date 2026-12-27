@@ -3,6 +3,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
@@ -266,7 +267,8 @@ internal sealed class PreviewWindow:Form {
     readonly System.Windows.Forms.Timer clock=new System.Windows.Forms.Timer();
     readonly Stopwatch stats=Stopwatch.StartNew();
     long last;
-    int count,changes,old,oldChanges,stamp,queued,painted,oldPainted;
+    int count,changes,old,oldChanges,stamp,queued,painted,oldPainted,paintErrors;
+    bool disposed;
     internal int Count {get{return count;}}
     bool Stale {get{return Stopwatch.GetTimestamp()-Interlocked.Read(ref last)>Stopwatch.Frequency*12/10;}}
     protected override bool ShowWithoutActivation {get{return true;}}
@@ -284,6 +286,7 @@ internal sealed class PreviewWindow:Form {
         ClientSize=new Size(width,width*9/16);
         Location=new Point(area.Right-Width-16,area.Top+16);
         DoubleBuffered=true;
+        ResizeRedraw=true;
         clock.Interval=250;
         clock.Tick+=(s,e)=>{
             if(LivePreview.Done || owner.HasExited){Close();return;}
@@ -305,17 +308,25 @@ internal sealed class PreviewWindow:Form {
         int digest=17;
         for(int i=4016;i<frame.Length-4;i+=15524)digest=unchecked(digest*31+BitConverter.ToInt32(frame,i));
         lock(sync) {
-            if(LivePreview.Done)return;
-            var bits=image.LockBits(new Rectangle(0,0,image.Width,image.Height),ImageLockMode.WriteOnly,PixelFormat.Format32bppRgb);
+            if(LivePreview.Done || disposed)return;
+            var bits=image.LockBits(new Rectangle(0,0,LivePreview.W,LivePreview.H),ImageLockMode.WriteOnly,PixelFormat.Format32bppRgb);
             try{Marshal.Copy(frame,0,bits.Scan0,frame.Length);}finally{image.UnlockBits(bits);}
             if(digest!=stamp){changes++;stamp=digest;}
             count++;
             Interlocked.Exchange(ref last,Stopwatch.GetTimestamp());
         }
-        if(Interlocked.Exchange(ref queued,1)==0)
-            BeginInvoke(new Action(()=>{Interlocked.Exchange(ref queued,0);Invalidate();}));
+        if(Interlocked.Exchange(ref queued,1)==0) {
+            if(LivePreview.Done || disposed || !IsHandleCreated || IsDisposed) {
+                Interlocked.Exchange(ref queued,0);
+                return;
+            }
+            try {
+                BeginInvoke(new Action(()=>{Interlocked.Exchange(ref queued,0);if(!IsDisposed)Invalidate();}));
+            }catch(InvalidOperationException){Interlocked.Exchange(ref queued,0);}
+        }
     }
     protected override void OnPaint(PaintEventArgs e) {
+        if(ClientSize.Width<=0 || ClientSize.Height<=0)return;
         var g=e.Graphics;
         g.Clear(BackColor);
         if(count==0 || Stale) {
@@ -323,18 +334,26 @@ internal sealed class PreviewWindow:Form {
                 TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);
             return;
         }
-        float scale=Math.Min(ClientSize.Width/(float)image.Width,ClientSize.Height/(float)image.Height);
-        int w=(int)(scale*image.Width),h=(int)(scale*image.Height);
+        float scale=Math.Min(ClientSize.Width/(float)LivePreview.W,ClientSize.Height/(float)LivePreview.H);
+        int w=(int)(scale*LivePreview.W),h=(int)(scale*LivePreview.H);
+        if(w<=0 || h<=0)return;
+        g.CompositingMode=CompositingMode.SourceCopy;
+        g.InterpolationMode=InterpolationMode.Low;
         lock(sync) {
-            if(w==image.Width && h==image.Height)g.DrawImageUnscaled(image,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2);
-            else g.DrawImage(image,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);
-            painted++;
+            if(disposed || LivePreview.Done)return;
+            try {
+                if(w==LivePreview.W && h==LivePreview.H)g.DrawImageUnscaled(image,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2);
+                else g.DrawImage(image,(ClientSize.Width-w)/2,(ClientSize.Height-h)/2,w,h);
+                painted++;
+            }catch(Exception ex) {
+                if(paintErrors<5){paintErrors++;LivePreview.Log("paint-error "+ex.GetType().Name+" "+ex.HResult.ToString("x8"));}
+            }
         }
     }
     protected override void Dispose(bool disposing) {
         if(disposing) {
             LivePreview.Done=true;clock.Dispose();
-            lock(sync)image.Dispose();
+            lock(sync){disposed=true;image.Dispose();}
         }
         base.Dispose(disposing);
     }

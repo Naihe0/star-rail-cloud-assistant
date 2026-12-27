@@ -4,7 +4,8 @@ import { battleTemplates } from './battle-templates.mjs';
 import { compressViewport } from './tab-observer.mjs';
 import { decodeTrainingJpeg } from './decode-jpeg.mjs';
 import { inspectBattleFrame } from './battle-vision.mjs';
-import { gatherAfterVictory, runCurrencyPreparation } from './currency-run.mjs';
+import { readLooseGear } from './currency-gear.mjs';
+import { gatherAfterVictory, runCurrencyPreparation, inspectCurrencyReview, readCurrencyReview } from './currency-run.mjs';
 
 // Synthetic, letterboxed controls. Each observation contains a distinct JPEG.
 async function image(deployed,variant,screen='closed') {
@@ -15,7 +16,11 @@ async function image(deployed,variant,screen='closed') {
   const open=screen==='open',win=screen==='win';
   if(screen==='tray')for(let x=582;x<744;x++)for(let y=68;y<204;y++)pixel(x,y,[44,36,99]);
   if(win)for(let x=360;x<=520;x++)for(let y=400;y<=422;y++)pixel(x,y,[230,230,230]);
-  const widgets=win?['cwContinue','cwWin','cwCoins','cwStats','cwHealth']:
+  const widgets=screen==='hack'?['cwHackZh','cwHackDetailZh','cwHackConfirmZh','cwDeploy']:
+    screen==='duet'?['cwDuetTitle','cwDuetInstruction','cwDuetBonus','cwDeploy']:
+    screen==='trail'?['cwTrailTitle','cwTrailToken','cwDeploy','cwQuoteZh']:
+    screen==='market'?['cwMarketTitle','cwMarketRotate','cwMarketSpecial','cwDeploy']:
+    win?['cwContinue','cwWin','cwCoins','cwStats','cwHealth']:
     open?['battle','cwStoreTitleEn','cwStoreHideEn','cwStoreRefreshEn']:
     ['battle','phase','bench','cwStoreClosedEn','cwExperienceEn','cwLevel3En'];
   for (const id of widgets) {
@@ -37,6 +42,43 @@ async function image(deployed,variant,screen='closed') {
   return compressViewport({width,height,data},96);
 }
 const [a,b,c,d]=await Promise.all([image(false,0),image(false,1),image(true,2),image(true,3)]);
+test('lazy equipment samples use the verified copy even after a decoder recycles its buffer',async()=>{
+  const src=await decodeTrainingJpeg(a),channel={};
+  const frame={width:1280,height:720,data:new Uint8Array(1280*720*4)};
+  for(let y=0;y<720;y++)for(let x=0;x<1280;x++){
+    const p=4*(40+Math.round(x*880/1280)+src.width*Math.round(y*495/720));
+    frame.data.set(src.data.subarray(p,p+4),4*(x+1280*y));
+  }
+  for(let y=163;y<200;y++)for(let x=1212;x<1249;x++)
+    frame.data.set(x<1230?[25,46,58,255]:[226,199,160,255],4*(x+1280*y));
+  const input=structuredClone(frame);
+  const v=inspectCurrencyReview(channel,input);
+  assert.equal(v?.slots?.front[0],'+');
+  input.data.fill(0);
+  const reviewed=readCurrencyReview(channel,frame);
+  assert.equal(reviewed,v);
+  const gear=board=>readLooseGear(board.slots,2,'front',1);
+  const expected=gear(inspectBattleFrame(frame));
+  assert.ok(expected?.ordinary);
+  assert.deepEqual(gear(reviewed),expected);
+  assert.notEqual(readCurrencyReview(channel,frame),reviewed);
+});
+test('only the same unchanged pixels on the same channel can consume a reviewed board once',async()=>{
+  const pixels=await decodeTrainingJpeg(a),second=await decodeTrainingJpeg(c),channel={};
+  const view=inspectCurrencyReview(channel,pixels);
+  assert.equal(view.kind,'preparation');
+  assert.notEqual(readCurrencyReview({},pixels),view);
+  assert.equal(readCurrencyReview(channel,structuredClone(pixels)),view);
+  assert.notEqual(readCurrencyReview(channel,pixels),view);
+  const old=inspectCurrencyReview(channel,pixels);
+  old.slots.bench='.........';
+  assert.deepEqual(readCurrencyReview(channel,pixels),inspectBattleFrame(pixels));
+  inspectCurrencyReview(channel,pixels);
+  assert.deepEqual(readCurrencyReview(channel,second),inspectBattleFrame(second));
+  const resized={width:pixels.height,height:pixels.width,data:pixels.data};
+  inspectCurrencyReview(channel,pixels);
+  assert.deepEqual(readCurrencyReview(channel,resized),inspectBattleFrame(resized));
+});
 const read=async jpeg=>inspectBattleFrame(await decodeTrainingJpeg(jpeg));
 const scope={sessionId:'cw',cycleId:'today',planId:'run4-1-3'};
 const plan={version:'4.8',season:'Voyage Into the Canvas',runMode:'standard',
@@ -45,23 +87,81 @@ const plan={version:'4.8',season:'Voyage Into the Canvas',runMode:'standard',
 const launch={...plan,formationReady:true,goalConditionsMet:true,startBattle:true,
   review:{node:'ordinary',drops:'collected',boxes:'none',bench:'checked',equipment:'checked',
     shop:{readOnly:true,language:'en',coins:17,offers:[],soldOut:['s1','s2','s3','s4','s5'],unresolved:[]}}};
-function fixture(images,tabExtras={}) {
+function fixture(images,tabExtras={},combined=false) {
   const events=[];
   let tick=0;
   const now=()=>tick;
   const tab={drag:(p,q)=>events.push(['drag',p,q]),click:(p,d)=>events.push(['click',p,d]),
     getAXState:()=>events.push(['check']),...tabExtras};
-  const run=(custom=plan,other={})=>runCurrencyPreparation(tab,{...scope,plan:custom,now,
-    observe:async()=>{
+  const observe=async()=>{
       const frame=images.shift();
       if (!frame) return {observation:{auth:'expired'}};
       const capturedAt=tick+10;
-      tick+=160;
+      tick+=frame.latency??160;
       return {jpeg:frame.jpeg??frame,observation:{...scope,capturedAt,width:1920,height:990,
         auth:'ready',blocker:'none',coordinateSpace:'tab-click',screenVerified:true,...frame.o}};
-    },...other});
+    };
+  if(combined)tab.observeCurrencyReceipt=observe;
+  const run=(custom=plan,other={})=>runCurrencyPreparation(tab,{...scope,plan:custom,now,observe,...other});
   return {events,run};
 }
+
+test('a duet after a swap stops the batch and returns a decision, never a second gesture',async()=>{
+  const f=fixture([a,b,{jpeg:await image(false,4,'duet'),o:{readOnly:true}}]);
+  const r=await f.run();
+  assert.equal(r.handoff.kind,'decision',r.reason);
+  assert.equal(r.view.choiceKind,'duet');
+  assert.match(r.reason,/梦境交织/);
+  assert.equal(r.actions.length,1);
+  assert.equal(r.stats.confirmed,0);
+  assert.equal(f.events.some(([k])=>k==='click'),false);
+});
+test('an in-game hacker choice after a transfer goes to the agent without another gesture',async()=>{
+  const f=fixture([a,b,{jpeg:await image(false,4,'hack'),o:{readOnly:true}}]);
+  const r=await f.run();
+  assert.equal(r.handoff.kind,'decision',r.reason);
+  assert.equal(r.view.choiceKind,'hacker');
+  assert.equal(r.actions.length,1);
+  assert.equal(r.stats.confirmed,0);
+  assert.equal(f.events.some(([k])=>k==='click'),false);
+});
+test('a Trailblazer shop over the board ends the plan without spending its currency',async()=>{
+  const f=fixture([a,b,{jpeg:await image(false,4,'trail'),o:{readOnly:true}}]);
+  const r=await f.run();
+  assert.equal(r.handoff.kind,'decision',r.reason);
+  assert.equal(r.view.choiceKind,'trailblazer-store');
+  assert.equal(r.actions.length,1);
+  assert.equal(r.stats.confirmed,0);
+  assert.equal(f.events.some(([k])=>k==='click'),false);
+});
+test('a black market overlay yields a decision with no purchase or automatic reroll',async()=>{
+  const f=fixture([a,b,{jpeg:await image(false,4,'market'),o:{readOnly:true}}]);
+  const r=await f.run();
+  assert.equal(r.handoff.kind,'decision',r.reason);
+  assert.equal(r.view.choiceKind,'black-market');
+  assert.equal(r.actions.length,1);
+  assert.equal(r.stats.confirmed,0);
+  assert.equal(f.events.some(([k])=>k==='click'),false);
+});
+test('a bound native receipt replaces one status request with the actual next verified capture',async()=>{
+  const ordinary=fixture([a,b,c,d]);
+  const together=fixture([a,b,c,d],{},true);
+  const old=await ordinary.run(),fresh=await together.run();
+  assert.equal(fresh.mode,'done',fresh.reason);
+  assert.equal(fresh.stats.frames,old.stats.frames);
+  assert.equal(fresh.stats.receiptReads,1);
+  assert.deepEqual(together.events,ordinary.events.filter(e=>e[0]!=='check'));
+  const other=fixture([a,b,c,d],{observeCurrencyReceipt:()=>{throw Error('wrong observer');}});
+  assert.equal((await other.run()).mode,'done');
+  assert.deepEqual(other.events,ordinary.events);
+  for(const change of [{auth:'expired'},{blocker:'popup'},{sessionId:'other'},{screenVerified:false}]){
+    const bad=fixture([a,b,{jpeg:c,o:change},d],{},true);
+    const r=await bad.run();
+    assert.equal(r.mode,change.auth?'stop':'agent');
+    assert.equal(r.stats.confirmed,0);
+    assert.equal(bad.events.length,1);
+  }
+});
 
 test('one reviewed plan can field, battle, continue and uncover the next shop without a second trading decision',async()=>{
   const [win1,win2,tray1,tray2,shop1,shop2]=await Promise.all(['win','tray','open'].flatMap(
@@ -111,6 +211,39 @@ test('two fresh views bind a single gesture across a 2x viewport and its exact r
   assert.deepEqual(f.events,[['drag',[486,830],[617,632]],['check']]);
   assert.equal((await f.run()).mode,'agent');
   assert.equal(f.events.length,2);
+});
+
+test('a slow opening read is discarded and can never form the first half of a gesture',async()=>{
+  const stale={jpeg:c,latency:2180};
+  const f=fixture([stale,a,b,c,d]);
+  const r=await f.run();
+  assert.equal(r.mode,'done',r.reason);
+  assert.equal(r.stats.stale,1);
+  assert.equal(r.stats.frames,5);
+  assert.equal(f.events.filter(e=>e[0]==='drag').length,1);
+  const incomplete=fixture([{...stale,jpeg:a},b]);
+  assert.equal((await incomplete.run()).mode,'stop');
+  assert.deepEqual(incomplete.events,[]);
+  const lost=fixture([a,b,stale,c,d]);
+  const result=await lost.run();
+  assert.equal(result.mode,'agent');
+  assert.match(result.reason,/延迟/);
+  assert.equal(lost.events.filter(e=>e[0]==='drag').length,1);
+});
+
+test('the Windows observer can replace one late receipt, never a gesture or a blocked read',async()=>{
+  const slow={jpeg:a,latency:1800};
+  const f=fixture([a,b,slow,c,d],{},true);
+  const r=await f.run();
+  assert.equal(r.stats.lateReceipt,1);
+  assert.equal(r.mode,'done',r.reason);
+  assert.equal(f.events.filter(e=>e[0]==='drag').length,1);
+  for(const unexpected of [{...slow,jpeg:c},{...slow,o:{auth:'expired'}},{...slow,o:{sessionId:'wrong'}}]){
+    const g=fixture([a,b,slow,unexpected,c,d],{},true);
+    const result=await g.run();
+    assert.notEqual(result.mode,'done');
+    assert.equal(g.events.filter(e=>e[0]==='drag').length,1);
+  }
 });
 
 test('a positively unchanged portrait and empty slot permit just one alternative drag in the same call',async()=>{

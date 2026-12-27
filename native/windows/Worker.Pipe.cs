@@ -35,6 +35,10 @@ internal static partial class Worker {
             return new {ok=true, status=status,session=child,pid=game.Id,parent=parent,epoch=epoch.ToString(),replay=replayHandle!=IntPtr.Zero};
         }
         if(line=="stop") {done=true;ticket=null;return new { ok=true };}
+        if(line=="close-behind-guide" && replayHandle==IntPtr.Zero) {
+            ticket=null;
+            return new {ok=CloseGameBehindGuide()};
+        }
         if(line=="close-game" && replayHandle==IntPtr.Zero) {
             ticket=null;
             GameWindow();

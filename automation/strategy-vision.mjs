@@ -45,8 +45,17 @@ function match(canvas, key, left, top, threshold) {
   return score(canvas, key, left, top) >= threshold;
 }
 
+function investmentZh(canvas) {
+  return match(canvas, 'investmentZh', 392, 37, .74) && match(canvas, 'guideZh', 674, 18, .74);
+}
+
+export function hasChineseInvestmentHeader(image) {
+  const canvas=makeUniverseCanvas(image);
+  return !!canvas && investmentZh(canvas);
+}
+
 function layout(canvas) {
-  if (match(canvas, 'investmentZh', 392, 37, .74) && match(canvas, 'guideZh', 674, 18, .74)) {
+  if (investmentZh(canvas)) {
     return { kind:'investment', centers:[211,440,669], top:218, names:investmentsZh };
   }
   if (match(canvas, 'blessingHeader', 46, 30, .78) && match(canvas, 'blessingSub', 597, 21, .76)) {

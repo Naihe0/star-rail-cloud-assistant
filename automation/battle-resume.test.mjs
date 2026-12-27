@@ -78,8 +78,8 @@ function image(kind, variant = 0, enabled = true) {
   data.fill(variant * 64, 0, 40 * 4);
   const put = (x, y, value) => data.set([value, value, value, 255], ((pad + x) + width * y) * 4);
   if (enabled && (['calyx', 'currency', 'relic'].includes(kind) || kind.startsWith('cw'))) {
-    const englishY = { cwRankEn:435, cwTeamEn:413, cwDamageEn:413, cwNextOnlyEn:435 };
-    const [cx, cy] = kind === 'currency' || kind.startsWith('cw') ? [440, englishY[kind] ?? 411] : [328, 447];
+    const labelY = { cwRankEn:435, cwTeamEn:413, cwDamageEn:413, cwNextOnlyEn:435, cwRaisedZh:435 };
+    const [cx, cy] = kind === 'currency' || kind.startsWith('cw') ? [440, labelY[kind] ?? 411] : [328, 447];
     for (let y = -10; y <= 10; y++) {
       for (let x = -77; x <= 77; x++) put(cx + x, cy + y, 225);
     }
@@ -89,12 +89,15 @@ function image(kind, variant = 0, enabled = true) {
     field: ['chat', 'phone'], currency: ['coins', 'completed', 'continueChallenge'],
     preparation: ['battle', 'bench'],
     cwOrdinary:['cwContinue','cwWin','cwCoins','cwStats','cwHealth'],
+    cwMarket:['cwMarketTitle','cwMarketRotate','cwMarketSpecial'],
+    cwTrail:['cwTrailTitle','cwTrailToken','cwDeploy','cwQuoteZh'],
     cwBattleHud:['cwDamage','cwBondsTab','cwProgressIcon'],
     cwWinPreview:['cwWin','cwTapContinueZh'],
     cwLossPreview:['cwPartial','cwTapBrightZh'],
     cwStandard:['cwContinue','cwWin','cwCoins','cwStats','cwHealth'],
     cwOpenShop:['cwShop','cwRefresh','cwDeploy'],
     cwMiss:['cwContinue','cwPartial','cwStats','cwHealth','cwCoins'],
+    cwSurvived:['cwContinue','cwPartial','cwStats','cwHealth','cwCoins'],
     cwMissEn:['continueChallenge','cwEndedEn','coins','cwStatisticsEn'],
     cwBossNotice:['cwWarning','cwWarningIcon','cwAcknowledge'],
     cwSupplyNotice:['cwSupply','cwSupplyBack','cwDetail','cwChoiceCount'],
@@ -103,6 +106,8 @@ function image(kind, variant = 0, enabled = true) {
     cwPlotNotice:['cwPlotHeader','cwPlotBack','cwPlotSlot'],
     cwSundayEvent:['cwEventIntro','cwEventSunday'],
     cwVictory:['cwSettle','cwWin','cwProgress','cwBoss'],
+    cwStreak:['cwSettle','cwWin','cwProgress','cwBoss'],
+    cwStreakIncomplete:['cwSettle','cwWin','cwBoss'],
     cwVictoryEn:['cwSettleEn','cwWinEn','cwProgressEn','cwBossEn'],
     cwAnimationEn:['cwRatingEn','cwRatingHpEn','cwWonEn'],
     cwRankEn:['cwNextRankEn','cwIncreasedEn','cwRankFrameEn'],
@@ -115,10 +120,25 @@ function image(kind, variant = 0, enabled = true) {
     cwTeamEn:['cwPageEn','cwTeamWinEn','cwLineupEn','cwBondsEn'],
     cwDamageEn:['cwBackEn','cwEconomyEn','cwValueEn','cwHpEn'],
     cwRankRating:['cwNext','cwWon','cwRankRating','cwRankTitle'],
+    cwTeamPlayoff:['cwPage','cwTeamPlayoff','cwLineup','cwBonds'],
+    cwOpensPlayoff:['cwPage','cwTeamPlayoff','cwLineup','cwBonds','cwRankChangedZh'],
+    cwTeamMissing:['cwPage','cwTeamPlayoff','cwLineup'],
+    cwEliminated:['cwSettle','cwEndedZh','cwBrokenZh','cwProgress'],
+    cwUncertainEnd:['cwSettle','cwEndedZh','cwProgress'],
+    cwLossRating:['cwNext','cwFailedZh','cwNoLifeZh'],
+    cwLossTeam:['cwPage','cwLineup','cwBonds','cwRankFailedZh'],
+    cwRaisedZh:['cwRaisedTitleZh','cwRaisedFrameZh','cwRaisedNextZh'],
+    cwRaisingZh:['cwRaisedTitleZh','cwRaisedFrameZh'],
+    cwSuccessZh:['cwPage','cwLineup','cwBonds','cwRankSuccessZh','cwRankChangedZh'],
+    cwSuccessMissing:['cwPage','cwLineup','cwBonds','cwRankSuccessZh'],
+    cwContradictory:['cwPage','cwLineup','cwBonds','cwRankFailedZh','cwRankChangedZh'],
+    cwLossTeamMissing:['cwPage','cwLineup','cwRankFailedZh'],
     cwRankUnlit:['cwWon','cwRankRating','cwRankTitle'],
     cwRating:['cwNext','cwRating','cwWon'], cwTeam:['cwPage','cwTeamWin','cwLineup','cwBonds'],
     cwDamage:['cwBack','cwEconomy','cwValue','cwHp'], hub:['cwHubMenu','cwHub','cwHome'],
     cwAmbiguous:['cwNext','cwWon'], cwBad:['cwContinue','cwWin','cwProgress','cwBoss'] };
+  const low=['cwLowHp','cwFlatTip','cwNoTip','cwNoAmber','cwBrokenTip'].includes(kind);
+  if(low)names[kind]=[...names.cwMiss,...(kind==='cwBrokenTip'?['cwBrokenZh']:[])];
   for (const name of names[kind] ?? []) {
     const p = (kind === 'calyx' ? calyxTemplates : kind === 'field' ? fieldTemplates : battleTemplates)[name];
     const [left, top, w, h] = p.box ?? [p.x, p.y, p.width * p.step, p.height * p.step];
@@ -128,10 +148,19 @@ function image(kind, variant = 0, enabled = true) {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const value = pixels[Math.floor(y * rows / h) * cols + Math.floor(x * cols / w)];
-        const offset = name === 'cwHealth' && kind === 'cwStandard' ? -10 : 0;
+        const offset = name === 'cwHealth' && kind === 'cwStandard' ? -10 :
+          name==='cwBoss' && kind.startsWith('cwStreak') ? -3 : 0;
         put(left + x + offset, top + y + (title ? 9 : 0), value - (title ? 60 : 0));
       }
     }
+  }
+  if(kind==='cwSurvived')for(let y=190;y<207;y++)for(let x=343;x<361;x++)
+    data.set([252,205,72,255],((pad+x)+width*y)*4);
+  if(low)for(let y=186;y<=216;y++)for(let x=333;x<=369;x++){
+    const tip=y>202 && y<=210 && (kind==='cwFlatTip' || Math.abs(x-351)<=211-y);
+    const color=y<=202 && kind!=='cwNoAmber' ? [145,99,43] :
+      tip && kind!=='cwNoTip' ? [255,234,68] : [35,25,18];
+    data.set([...color,255],((pad+x)+width*y)*4);
   }
   return codec.encode({ width, height, data }, 97).data;
 }
@@ -206,6 +235,27 @@ test('only ongoing combat extends the default Currency Wars clock, with a hard f
   assert.equal(late.stats.battleExtensionMs,undefined);
   assert.equal(late.clicks.length,0);
 });
+test('opt-in long combat watches pass five minutes and stop at ten without touching an explicit timeout',async()=>{
+  const times=Array.from({length:12},(_,i)=>220000+30000*i);
+  const frames=times.map((_,i)=>image('cwBattleHud',i%2));
+  const run=(frames,times,opts={})=>{
+    let time=1000;
+    return replay(frames,{family:'currency',watchLongBattle:true,...opts,now:()=>++time,
+      beforeFrame:i=>{if(times[i]!==undefined)time=1000+times[i];}});
+  };
+  const win=await run([...frames.slice(0,5),...pair('cwOrdinary'),image('preparation')],times.slice(0,5));
+  assert.equal(win.mode,'done',win.reason);
+  assert.equal(win.stats.battleExtensionMs,150000);
+  assert.equal(win.clicks.length,1);
+  const end=await run([...frames,image('cwBattleHud')],[...times,601000],terminal);
+  assert.equal(end.mode,'agent');
+  assert.equal(end.stats.battleExtensionMs,360000);
+  assert.equal(end.clicks.length,0);
+  const short=await run(frames.slice(0,2),times,{timeoutMs:240000});
+  assert.equal(short.stats.battleExtensionMs,undefined);
+  assert.equal(short.clicks.length,0);
+});
+
 test('a Chinese HP animation stops the battle clock, with no click before an independent result button',async()=>{
   const out=await replay([image('cwWinPreview',0,false),...pair('cwOrdinary'),image('preparation')],{family:'currency'});
   assert.equal(out.mode,'done',out.reason);
@@ -249,6 +299,34 @@ test('standard rank play recognizes the shifted HP line and shop covering the gu
   assert.deepEqual(out.actions, [{action:'currency.continueNode'}]);
   assert.ok(out.view.shopOpen);
 });
+test('a delegated live rank node can continue a surviving loss exactly once, recording no victory',async()=>{
+  const c={...currency,version:'4.8',goal:{runMode:'standard',kind:'rank'},runMode:'standard',
+    startBattle:true,afterBattle:'collect'};
+  const opts={family:'currency',currency:c,verifiedBattleEntry:true};
+  const miss=pair('cwSurvived');
+  const out=await replay([...miss,image('cwSurvived',2),image('preparation')],opts);
+  assert.equal(out.mode,'done',out.reason);
+  assert.equal(out.stats.outcome.phase,'incomplete');
+  assert.equal(out.receipts[0].outcome,'incomplete');
+  assert.equal(out.clicks.length,1);
+  const low=await replay([...pair('cwLowHp'),image('preparation')],opts);
+  assert.equal(low.receipts[0]?.outcome,'incomplete');
+  assert.equal(low.clicks.length,1);
+  for(const kind of ['cwNoTip','cwFlatTip','cwNoAmber','cwBrokenTip']){
+    assert.equal((await replay(pair(kind),opts)).clicks.length,0,kind);
+    assert.equal((await replay([image('cwLowHp'),image(kind,1)],opts)).clicks.length,0,kind);
+  }
+  for(const override of [{version:'4.7'},{finalNode:true},{startBattle:false},{afterBattle:undefined},
+      {pendingChoice:true},{goal:{kind:'weekly',runMode:'standard'}}]){
+    assert.equal((await replay(miss,{...opts,currency:{...c,...override}})).clicks.length,0);
+  }
+  for(const frames of [[image('cwMiss')],[image('cwSurvived',1,false)],
+    [miss[0],image('cwStandard')],[[miss[0],{readOnly:true}]], [miss[0],image('cwMiss')]]){
+    assert.equal((await replay(frames,opts)).clicks.length,0);
+  }
+  assert.equal((await replay(miss,{...opts,verifiedBattleEntry:false})).clicks.length,0);
+});
+
 test('a partial clear never confirms a victory and the next node never receives a second click', async () => {
   const options = {family:'currency', currency:{...currency,runMode:'standard',goal:{kind:'rank',runMode:'standard'}}};
   const miss = await replay([...pair('cwMiss'),image('cwMiss',2)],options);
@@ -296,6 +374,44 @@ test('terminal receipts follow four distinct ordered pages and never click the h
     'currency.nextTeam','currency.returnToHub']);
   assert.deepEqual(out.receipts.map(x=>x.source),['currency-victory','currency-rating','currency-team','currency-damage']);
   assert.deepEqual(out.clicks,Array(4).fill([960,822]));
+});
+
+test('a Trailblazer store after victory always requires a decision',async()=>{
+  const result=await replay([...pair('cwOrdinary'),image('cwTrail')],{family:'currency'});
+  assert.equal(result.mode,'agent');
+  assert.equal(result.clicks.length,1);
+  assert.equal(result.view?.choiceKind,'trailblazer-store');
+  assert.match(result.reason,/开拓商店/);
+});
+test('an ordinary victory hands the black market to the agent without a purchase',async()=>{
+  const result=await replay([...pair('cwOrdinary'),image('cwMarket')],{family:'currency'});
+  assert.equal(result.mode,'agent');
+  assert.equal(result.clicks.length,1);
+  assert.equal(result.view?.choiceKind,'black-market');
+  assert.match(result.reason,/黑市/);
+});
+
+test('Chinese promotion uses the lower Next and a separate success banner, never the loss receipt',async()=>{
+  const resume=resumeAt=>({...terminal,currency:{...currency,version:'4.8',runMode:'standard',
+    goal:{runMode:'standard',kind:'rank'},finalNode:true,resumeAt}});
+  const run=await replay([...pair('cwVictory'),image('cwRaisingZh',0,false),...pair('cwRaisedZh'),
+    ...pair('cwSuccessZh'),...pair('cwDamage'),image('hub')],resume());
+  assert.equal(run.mode,'done',run.reason);
+  assert.deepEqual(run.clicks,[[960,822],[960,870],[960,822],[960,822]]);
+  assert.equal(run.stats.promotionFrames,1);
+  assert.deepEqual(run.receipts.map(r=>r.source),
+    ['currency-victory','currency-rating','currency-team','currency-damage']);
+  const opening=await replay([...pair('cwOpensPlayoff'),...pair('cwDamage'),image('hub')],resume('team'));
+  assert.equal(opening.mode,'done',opening.reason);
+  assert.deepEqual(opening.receipts.map(v=>v.source),['currency-team','currency-damage']);
+  for(const [label,step] of [['cwRaisedZh','loss-rating'],['cwSuccessZh','loss-team'],
+      ['cwContradictory','loss-team'],['cwSuccessMissing','team'],['cwSuccessZh','rating'],
+      ['cwLossTeam','team']]){
+    const result=await replay([...pair(label),image('hub')],resume(step));
+    assert.deepEqual(result.clicks,[],label);
+  }
+  const dark=await replay([image('cwRaisedZh',0,false),image('cwRaisedZh',1,false)],resume('rating'));
+  assert.deepEqual(dark.clicks,[]);
 });
 
 test('rank promotion waits for Next and resumes only the explicit, fresh terminal page', async () => {
@@ -411,6 +527,70 @@ test('4.8 standard English promotion clicks the lower Next only after the rating
     assert.deepEqual(r.clicks,[]);
     assert.deepEqual(r.saved,[]);
   }
+});
+
+test('standard Chinese playoff streak, rank, and team report settle exactly once in sequence',async()=>{
+  const opts={...terminal,currency:{...terminal.currency,version:'4.8',runMode:'standard',
+    goal:{runMode:'standard',kind:'rank'}}};
+  const r=await replay([...pair('cwStreak'),image('cwRankUnlit'),...pair('cwRankRating'),
+    ...pair('cwTeamPlayoff'),...pair('cwDamage'),image('hub')],opts);
+  assert.equal(r.mode,'done',r.reason);
+  assert.equal(r.stats.promotionFrames,1);
+  assert.equal(r.clicks.length,4);
+  assert.deepEqual(r.receipts.map(row=>row.source),['currency-victory','currency-rating','currency-team','currency-damage']);
+  for(const key of ['cwStreakIncomplete','cwTeamMissing']) {
+    const v=inspectBattleFrame(codec.decode(image(key),{useTArray:true}));
+    assert.notEqual(v?.kind,'currencyResult');
+  }
+});
+
+test('a verified exhausted rank squad settles once and never counts an early defeat as a victory',async()=>{
+  const plan={...currency,version:'4.8',runMode:'standard',goal:{kind:'rank',runMode:'standard'},
+    startBattle:true,afterBattle:'collect'};
+  const frames=()=>[...pair('cwEliminated'),...pair('cwLossRating'),...pair('cwLossTeam'),
+    ...pair('cwDamage'),image('hub')];
+  for(const finalNode of [false,true]){
+    const r=await replay(finalNode?frames():[image('cwEliminated',2),...frames()],{
+      family:'currency',currency:finalNode?{...plan,finalNode:true}:{...plan},
+      terminal:finalNode,verifiedBattleEntry:true});
+    assert.equal(r.mode,'done',r.reason);
+    assert.equal(r.clicks.length,4);
+    assert.deepEqual(r.actions.map(a=>a.action),['currency.settleRun','currency.nextRating',
+      'currency.nextTeam','currency.returnToHub']);
+    assert.deepEqual(r.receipts.map(a=>a.source),['currency-eliminated','currency-loss-rating',
+      'currency-loss-team','currency-damage']);
+    assert.ok(r.receipts.every(a=>a.outcome==='eliminated'));
+    assert.equal(r.stats.outcome.phase,'eliminated');
+    assert.equal(r.saved.length,4);
+  }
+});
+
+test('loss settlement cannot be entered by an unscoped watch, a partial result or a changed screen',async()=>{
+  const plan={...currency,version:'4.8',runMode:'standard',goal:{kind:'rank',runMode:'standard'}};
+  for(const k of ['cwUncertainEnd','cwLossTeamMissing'])
+    assert.notEqual(inspectBattleFrame(codec.decode(image(k),{useTArray:true}))?.kind,'currencyResult');
+  for(const options of [
+    {family:'currency',currency:plan},
+    {family:'currency',currency:{...plan,startBattle:true,afterBattle:'collect'},verifiedBattleEntry:false},
+    {family:'currency',currency:{...plan,startBattle:true,afterBattle:'collect'},verifiedBattleEntry:true,onReceipt:undefined},
+    {...terminal,currency:{...plan,finalNode:true,version:'4.7',resumeAt:'eliminated'}},
+    {...terminal,currency:{...plan,finalNode:true,goal:{kind:'weekly',runMode:'standard'},resumeAt:'eliminated'}},
+    {...terminal,currency:{...plan,finalNode:true,resumeAt:'rating'}}
+  ]){
+    const r=await replay(pair('cwEliminated'),options);
+    assert.equal(r.mode,'agent');
+    assert.equal(r.clicks.length,0);
+  }
+  const opts={...terminal,currency:{...plan,finalNode:true,resumeAt:'eliminated'}};
+  for(const seq of [[image('cwEliminated'),image('cwVictory')],[image('cwEliminated',0,false)],
+    [[image('cwEliminated'),{readOnly:true}]]]){
+    const r=await replay(seq,opts);
+    assert.equal(r.mode,'agent');
+    assert.equal(r.clicks.length,0);
+  }
+  const stale=await replay([...pair('cwEliminated'),image('cwRating')],opts);
+  assert.equal(stale.mode,'agent');
+  assert.equal(stale.clicks.length,1);
 });
 
 test('terminal flow requires an archive, ordered screens, fresh matching views and a lit button', async () => {

@@ -17,7 +17,7 @@ internal static partial class Worker {
     static readonly ManualResetEventSlim stopped=new ManualResetEventSlim();
     static readonly FakeForward forward=new FakeForward();
     static string ticket;
-    static int frames,actions;
+    static int frames,actions,guideRequests;
     static Exception fault;
     sealed class FakeForward {
         internal bool Active {get{return false;}}
@@ -27,6 +27,11 @@ internal static partial class Worker {
     static void Guard(){}
     static void Note(string line){if(line=="worker-ready")ready.Set();}
     static void GameWindow(){throw new Exception("no game");}
+    static bool CloseGameBehindGuide(){
+        if(ticket!=null)throw new Exception("a shutdown request must consume the previous ticket");
+        guideRequests++;
+        return false;
+    }
     static object Brake(){throw new Exception("no brake");}
     static object Drive(string line){throw new Exception("no drive");}
     static void AfterFrame(){throw new Exception("no replay");}
@@ -63,10 +68,13 @@ internal static partial class Worker {
                 if(!stopped.Wait(2500)||ticket!=null)throw new Exception("stale ticket");
             }
             Request(pipe,"frame 1200","frame-4",true);
+            Request(pipe,"close-behind-guide","\"ok\":false",true);
+            if(guideRequests!=1 || ticket!=null || actions!=0)throw new Exception("invalid shutdown dispatch");
+            Request(pipe,"frame 1200","frame-5",true);
             Request(pipe,"simulate","\"ok\":true",false);
             if(!thread.Join(3000))throw new Exception("missing action acknowledgement did not stop server");
             if(fault!=null)throw fault;
-            if(frames!=4||actions!=1||ticket!=null||File.Exists(location))throw new Exception("unsafe recovery");
+            if(frames!=5||actions!=1||ticket!=null||File.Exists(location))throw new Exception("unsafe recovery");
             Console.WriteLine("verified");
             return 0;
         } catch(Exception e) {

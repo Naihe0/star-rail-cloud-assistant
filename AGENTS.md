@@ -1,5 +1,11 @@
 # 云·星穹铁道 Agent 项目说明
 
+## 货币战争的分工
+
+货币战争由 Agent 做全部策略取舍。先问模型能力提升后是否仍需要这项优化。如果更强的模型靠理解局面就能解决，保留给 Agent，避免写成脚本规则。尽量一次看完整局面，把可预见的决定合成一份计划。脚本快速连续执行，在内部核对目标、价格、落位和回执。只有新信息改变计划、执行异常、授权边界或整批结束时才交回，途中不让 Agent 重复看图核验。
+
+补给页一次看全角色、装备和剩余刷新次数。刷新可用时，Agent 在同一次判断里比较拿下当前最合适的组合和放弃整页重刷的收益与风险。刷新后再看新候选，脚本不自行刷新。
+
 ## Codex 插件委托
 
 用户指定星轨助手插件、面板或插件版定时任务时，使用已安装的 star-rail@star-rail-tools。先按安装版 setup 和相关技能核对版本、home 和任务状态。用其 cli.mjs entry、cloud.mjs 和原 jobId 接续。安装版组件从 cli.mjs suite 返回目录读取。源码的 setup.mjs --entry 只用于源码版接入。插件记录、个人配置和源代码分开，不并发操作同一账号。
@@ -21,12 +27,24 @@
 | --- | --- |
 | 每日、派遣、开拓力 | 免费补给、实训与派遣优先调用 [`game.runDailyClaims`](automation/README.md#连续领奖与战斗观察)。用 `onReceipt` 保存回执。其余操作由 `daily` 按授权关卡、次数、队伍和当次报价推进。 |
 | 差分／模拟宇宙 | `universe`。先分清续档、周积分或饰品提取。授权连续演算时优先调用 [`game.runDuRooms`](automation/README.md#连续演算)，单个目标可用 `driveUniverseRoom`，普通战斗域可用 `runCombatEncounter`。 |
-| 货币战争 | `currency`。核对赛季、模式、最高职级与存档。首轮按[图鉴流程](automation/README.md#货币战争图鉴与增量收录)核对「数据银行」，以后只补新条目。每局查看「攻略大全」的运营思路、站位和适配装备。按实际职责、战报和羁绊选人。投资页用 `game.scan`，策略比较用 `game.adviseChoice`。常规整备一次给出出售、购买、目标等级、部署和开战计划，交给 [连续整备](automation/README.md#货币战争连续整备) 分批执行并核对结果。等待整段返回，仅在新选择、异常或完成时读图。普通胜利用 `game.runBattleResume`，终关用 `game.runCurrencyResults` 逐页留凭证。本机可用 `flow:'currency'`。 |
+| 货币战争 | `currency`。核对赛季、模式、最高职级与存档。首轮按[图鉴流程](automation/README.md#货币战争图鉴与增量收录)核对「数据银行」，以后只补新条目。每局查看「攻略大全」的运营思路、站位和适配装备。按实际职责、战报和羁绊选人。投资页用 `game.scan`，按需批量查资料，由 Agent 比较候选。常规整备一次给出出售、购买、目标等级、部署和开战计划，交给 [连续整备](automation/README.md#货币战争连续整备) 分批执行并核对结果。等待整段返回，仅在新选择、异常或完成时读图。普通胜利用 `game.runBattleResume`，终关用 `game.runCurrencyResults` 逐页留凭证。本机可用 `flow:'currency'`。 |
 | 限时活动与冒险 | 依目标、剩余时间和已开放内容选关。用 `game.scan({ sessionId, cycleId, observe, scope: 'story' })` 辨认任务页、蓝色导航提示和对话候选。本地简中蓝标优先用[连续寻路](native/TRAVEL.md)。剧情归属、跳过、主线范围和资源取舍由 Agent 核实。 |
 
 本地分身已就绪且获准移动时，先查本机开关。Lumine 2 开启时优先用[静默整段寻路](native/TRAVEL.md#静默整段寻路)的 `openTravelAgent`。关闭时用 `flow: 'travel'` 或 `node native/travel-console.mjs --live today`。按[操作说明](native/TRAVEL.md)绑定会话，用 `node native/preview.mjs --route` 复核压缩首屏。只在每段开始和交接时看图。连续移动不按 F。核对交互对象后，已验证的免费操作可用 `createTaskSteps`，对话自动播放期间用 `watchDialogue`。已有确认结果的动作不要重发。断线后先核对任务是否回滚，登录异常立即停止。浏览器和常规寻路都不启动 Lumine 2。
 
 货币战争先收球再购物。用 `collect:true` 或普通节点 `afterBattle:'collect'` 收店、取球、处理箱子、重新开店。满席先腾位，遇到手选奖励先选择。按新棋盘一次规划卖出、购买、刷新预算、升级、上阵、装备和开战。优先用[连续整备](automation/README.md#货币战争连续整备)执行确定动作。单人招募升级部署可直接传 `order`。已知多笔购买合并到 `buy`，确定经验购买次数用 `xpBuys`，只知上限才用 `maxXp`。同批中途不让 Agent 读图。按当局投资计算利息和余款。首领前复核遗漏，终关考虑全部可用预算。受托观察或优化时主动查同一意图的多次接手、无效输入、跳过检查和长等待。分别记录整备与战斗耗时，核实首次中断原因，回放修复后在下一次适用局面验证。含 Agent 补位的步骤单列。
+
+货币战争先查本次组件支持的参数。分身支持 `returnCurrencyBoard` 时，常驻宿主优先复用整备返回的 `nextReview`。对已收店、目标明确的简中棋盘，按[连续穿装](automation/README.md#连续穿装)用首图格号一次提交 `loadout`。满足开战检查后可直接续战。长战斗按[常驻宿主说明](native/README.md#在常驻-node-repl-等长战斗)只提交一次 `startCurrencyReview`。若返回 `pending:true`，在同一宿主继续等 `fight.wait()`。进度记录用 `onCurrencyProgress`，只在拿到最终结果的那次调用里输出图，不另开轮询。小队生命耗尽时按[战后续接](automation/README.md#战后续接)核实落败凭证和回厅职级。可确认的卡面效果包含未选项，按本局版本和模式用 `recordEffects` 批量保存。正式插件未提供这些参数时，按其随包说明执行。
+
+货币战争看清候选后，按当前版本、模式、类别一次查全页。支持时用 `game.currencyIndex` 的 `op:'lookupMany'`。旧插件未读取本地效果补录时，在本项目内核对插件 home 后用 [只读查询](tools/currency-lookup.mjs)，例如 `node tools/currency-lookup.mjs 4.8 standard 消耗品/奇美拉投影仪 角色/灵砂 光环/纳米改件`。查询只补充资料，游戏输入仍走原受托入口。图鉴灰色条目有时能查看完整效果，未选也收录。统计时按实际匹配的条目报告本地覆盖，另报账号解锁进度。装备总数已包含消耗品。
+
+整备首屏和交接时先看 `boardNotes` 或 `report.boardNotes`。以扳手为第 1 格，整批穿装使用首图格号。核对 `observedGoods` 中的商店红牌和不同报价，未购买、已刷走的商品也要查重收录。攻略只用局内页签，避开会打开浏览器的「查看攻略详情」。
+
+遇到自选装备箱，由 Agent 在同一次看图时结合背包、角色身上的散件和本局战报，比较可合成的装备和留件价值。按需查当季配方，决定给谁或留作何用。脚本执行选定的操作并核对结果。
+
+选攻略后记下核心角色和前后台，结合已核实的本机角色档案。每轮整备一次对照场上、备战席和商店，优先处理留在场下的攻略核心，核对能否通过换排腾位。角色的进阶条件与当前形态的上阵条件分开判定。战报里连续两次进入伤害前二的角色若仍空装，先检查适配的背包装备、可合成品和拆装机会，再分配给其他输出。保留关键团队效果，结合星级、羁绊和生存取舍。只使用当局已验证的养成加成，账号信息留在本机。
+
+本机 4.8 简中标准晋升赛，先核实本次组件支持的参数。`boardNotes.benchGear` 提醒核对替补装备，确认出售时填整数 `returnEquipment`。收店后优先用随 `nextReview` 返回的 `report.shopReceipt`，在原有效期内以 `review.shop:'receipt'` 继续穿装开战或单独搜牌。投资三选一由 Agent 看清整页、查库并决策，未高亮时可单独传 `investmentPick:{side,name,verified:true}` 让脚本选中并核实后确认。新牌面另作决定，已确认的选择不重发。
 
 同一段任务复用工作流。每次 `action` 后读取新画面。获准退出遗器、饰品、花萼结算或继续货币战争普通节点时，优先用 [`game.runBattleResume`](automation/README.md#战后续接)。只看战斗用 `game.watchBattle`。差分宇宙连跑由 `runDuRooms` 自行等战斗、核验终点，结算页保留存档选择。只有从进房起全程运行才传 `fromEntry: true`，严格连跑数读 `stats.fullRooms.length`。
 
@@ -62,7 +80,17 @@ Windows 设备如果另选[华硕降噪与技嘉内存保护](native/README.md#�
 
 云游戏受托战斗一入场就按[入战检查](automation/README.md#入战检查)核实二倍速和自动战斗。组件有 `ensureBattleControls` 时，优先在战后流程传入 `verifiedBattleEntry:true` 和本场固定的 `battleId`，无需等战斗结束再调。终结技、剧情锁定、已开启或状态不明时不点。重接先核对 `stats.settings.actions` 和结算动作，避免重复。仅委托观察时不操作开关。
 
+Agent 结合战报、攻略、星级、复制机会和升阶条件决定买卖、上阵与装备。需要核算卖后余额时，按已选方案使用 `boardNotes.levelBudget` 和 [currencyFunding](automation/README.md#升级筹款与追星)。一次交出完整动作清单，保留应对当局投资和交易策略的自由。
+
 ## 记录与复用
+
+货币战争每局查局内攻略时，只用列表、运营思路、站位、装备和「应用攻略」等游戏内控件。攻略页右上带放大镜的「查看攻略详情」会启动外部浏览器。在同账号分身里，浏览器可能占用主桌面配置。禁止点击此外链或其他唤起外部应用的入口。需要补充资料时，先用当季本地资料库，必要时在游戏外独立查证。焦点丢失立刻停止输入。
+
+本机货币战争用 `node native/preview.mjs --currency` 时，优先结合当帧的 `cardHints` 和 `boardHints` 看可选项或在场角色。空值按原图核实。若收到 `portrait-name-conflict`，本批还没发动作，按画面一次校正所有冲突。切勿按头像提示擅自换人、卖人或穿装。新的购买、换位和合成结果仍由整备流程核实。
+
+Windows 4.8 简中标准博弈可用 `node native/preview.mjs --currency` 或在常驻宿主复用 [卡片识别](native/README.md#货币战争卡片识别)。一次查整页选项，不论是否选中。未知项保留原位，核清描述再入库。报告分别列出账号已解锁数、核实过效果的唯一条目数和回放识别率。用当前分组总数作收录分母，词缀单列，同名异类、旧版别名、截图出现次数不能叠加到进度。
+
+- 货币战争收录看清的整页候选，含未选、未买和未解锁的内容。用 `currencyIndex({version,season,runMode,op:'coverage'})` 对比去重条目、已核实效果和结构化字段。图鉴解锁进度单列，个人解锁状态不写入共享库。完整简中货架与背包均可核实时，优先把常规穿装和交易、部署、出战合并提交。
 
 - 通用的操作规律、局限与可复现问题写入[玩法笔记](docs/playbook.md)或对应模块文档。改动后运行 README 中的公共测试。
 - 当前存档、角色与余额、浏览器资料、个人授权写入 `.local/CONTEXT.md`。实际领取、任务结算与压缩凭证按日期留在本地。发版前检查暂存文件、二进制和提交历史。

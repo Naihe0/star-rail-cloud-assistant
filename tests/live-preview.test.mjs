@@ -7,6 +7,7 @@ import { dirname,join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { startupReport,previewCommand } from '../plugins/star-rail/lib/startup.mjs'
+import { psEnv } from '../plugins/star-rail/lib/suite.mjs'
 import { tools } from '../plugins/star-rail/lib/tools.mjs'
 
 const load=path=>readFile(new URL('../'+path,import.meta.url),'utf8')
@@ -49,6 +50,19 @@ test('only a matched ordinary child can stream to a non-activating local viewer'
   assert.doesNotMatch(ps,/-Verb RunAs|Stop-Process|Restart-Service|Set-ItemProperty/)
   assert.match(ps,/\$active\.Manual -or \$active\.HostPid -ne \$owner\.Id/)
   assert.match(control,/\$Mode -in @\('Connect','Reconnect'\)[^\r\n]*live-preview\.v1[\s\S]*?preview\.ps1'\) Start -HostProcess \$process.Id/)
+  const paint=cs.slice(cs.indexOf('protected override void OnPaint'))
+  assert.doesNotMatch(paint,/image\.Width|image\.Height/)
+  for(const term of ['ClientSize.Width<=0 || ClientSize.Height<=0','LivePreview.W','LivePreview.H',
+    'if(disposed || LivePreview.Done)return;','paint-error ','CompositingMode.SourceCopy',
+    'InterpolationMode.Low','lock(sync){disposed=true;image.Dispose();}'])assert.ok(cs.includes(term),term)
+})
+
+test('a PowerShell child uses one module path even with uppercase inherited keys',()=>{
+  const base={OS:'Windows_NT',PSMODULEPATH:'inherited',PSModulePath:'other',KEEP:'value'}
+  const env=psEnv(join('shell','powershell.exe'),base)
+  assert.deepEqual(env,{OS:'Windows_NT',KEEP:'value',PSModulePath:join('shell','Modules')})
+  assert.equal(base.PSMODULEPATH,'inherited')
+  assert.equal(base.PSModulePath,'other')
 })
 
 test('Windows preview builds and toggles in an isolated profile without a login',
@@ -74,8 +88,7 @@ test('Windows preview builds and toggles in an isolated profile without a login'
         '$intact=[IO.File]::ReadAllText($file)',
         '$exe=& $program Build',
         '[pscustomobject]@{before=$off;enabled=$on;again=$again;after=$disabled;invalidHost=$refused;invalidSetting=$bad;unchanged=$intact;build=(Split-Path (Split-Path $exe) -Leaf)} | ConvertTo-Json -Compress'
-      ].join(';')],{windowsHide:true,timeout:30000,env:{...process.env,LOCALAPPDATA:root,RAIL_PREVIEW_FIXTURE:script,
-        PSModulePath:join(dirname(powershell),'Modules')}})
+      ].join(';')],{windowsHide:true,timeout:30000,env:{...psEnv(powershell),LOCALAPPDATA:root,RAIL_PREVIEW_FIXTURE:script}})
       const r=JSON.parse(stdout)
       assert.match(r.build,/^[A-F0-9]{20}$/)
       exe=join(dir,r.build,'RailPreview.exe')

@@ -4,6 +4,7 @@ import { readFile,writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { gzipSync,gunzipSync } from 'node:zlib'
+import { build } from 'esbuild'
 const digest=data=>createHash('sha256').update(data).digest('hex')
 
 export async function pack(root,output,check){
@@ -12,6 +13,17 @@ export async function pack(root,output,check){
       /^(?:LICENSE|session\.mjs|docs\/(?:playbook\.md|AGPL-3.0\.txt)|config\/profile\.example\.json)$/.test(file))
     .filter(file=>!/(?:\.test\.|\/test_|package-lock|\.local[./])/.test(file))
   for(const extra of ['index.js','lib/encoder.js','lib/decoder.js','LICENSE'])names.push('automation/node_modules/jpeg-js/'+extra)
+  // The application can resolve local files that the distributable cannot.
+  // Keep the tracked-file allowlist and reject missing imports, including
+  // nested imports in the native modules that the cloud bundle never loads.
+  const {metafile}=await build({
+    absWorkingDir:root,entryPoints:names.filter(name=>name.endsWith('.mjs')),
+    format:'esm',platform:'node',target:'node24',bundle:true,packages:'external',
+    splitting:true,metafile:true,outdir:output,write:false,logLevel:'silent'
+  })
+  const included=new Set(names)
+  const missing=Object.keys(metafile.inputs).filter(name=>!included.has(name))
+  if(missing.length)throw Error('Missing companion dependencies: '+missing.join(', '))
   const files={},index={}
   for(const name of names.sort()){
     const raw=(await readFile(join(root,name),'utf8')).replaceAll('\r\n','\n')

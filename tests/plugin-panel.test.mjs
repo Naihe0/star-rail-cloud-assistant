@@ -8,11 +8,71 @@ import { mkdtemp,rm,mkdir,readFile,writeFile,readdir } from 'node:fs/promises'
 import { localPanel } from '../plugins/star-rail/lib/panel.mjs'
 import { panelURI,panelMime,callTool } from '../plugins/star-rail/lib/tools.mjs'
 import { models,selectModel,modelOptions,fetchPack } from '../plugins/star-rail/lib/models.mjs'
+import { createCurrencyIndex,currencyIndexFile } from '../plugins/star-rail/runtime/engine.mjs'
 const tmp=async t=>{
   const home=await mkdtemp(join(tmpdir(),'rail-panel-'))
   t.after(()=>rm(home,{recursive:true,force:true}))
   return home
 }
+
+test('currency library reads the right device, tolerates repeated offers, keeps namespaced effects and never writes',async t=>{
+  const home=await tmp(t),other=await tmp(t)
+  const file=currencyIndexFile(undefined,home,'4.8'),reader=createCurrencyIndex(file,'4.8')
+  const scope={version:'4.8',runMode:'standard',season:'Voyage Into the Canvas',confirmed:true}
+  const source='currency48'
+  const ask=async(options,path=home)=>(await callTool('rail_library',{source,...options},path)).library
+  await reader({...scope,op:'record',entries:[
+    {kind:'lineup-character',name:'测试角色',fields:{bondsZh:['畅游'],positions:['back'],shopCost:3},source:'in-game'},
+    {kind:'investment-environment',name:'棋盘',fields:{startingBond:'畅游'},source:'data-bank'}
+  ]})
+  await reader({...scope,op:'observe',seen:[{kind:'investment',name:'只有线索'}]})
+  await reader({...scope,op:'recordEffects',entries:[
+    {kind:'node-rule',name:'一鼓作气',effect:'敌方再行动。'},
+    {kind:'investment-environment',name:'棋盘',effect:'开局额外获得畅游。'},
+    ...Array.from({length:14},(_,i)=>({kind:'investment',name:'选项'+(i+1),effect:'未选效果'+(i+1)}))
+  ]})
+  const snap=()=>Promise.all([file,file.replace('.json','.effects.json')].map(f=>readFile(f,'utf8')))
+  const start=await snap(),items=['环境/棋盘','策略/只有线索','角色/测试角色','词缀/一鼓作气','商店/一鼓作气','环境/棋盘']
+  const batch=await ask({items})
+  assert.equal(batch.results.length,6)
+  assert.equal(batch.results[0].startingBond,'畅游')
+  assert.equal(batch.results[0].effect,'开局额外获得畅游。')
+  assert.equal(batch.results[1],null)
+  assert.equal(batch.results[2].shopCost,3)
+  assert.equal(batch.results[3].effect,'敌方再行动。')
+  assert.match(batch.results[4].effect,/前台|我方/)
+  assert.deepEqual(batch.results[5],batch.results[0])
+  assert.equal((await ask({items},other)).results[0],null)
+  assert.deepEqual(await readdir(other),[])
+  assert.equal((await ask({query:'畅游'})).total,2)
+  assert.equal((await ask({query:'只有线索'})).total,0)
+  const head=await ask({query:'未选效果',category:'策略'}),tail=await ask({query:'未选效果',offset:10})
+  assert.equal(head.total,14)
+  assert.equal(head.results.length,10)
+  assert.equal(tail.results.length,4)
+  assert.equal(new Set([...head.results,...tail.results].map(x=>x.id)).size,14)
+  assert.equal((await ask({query:'选项1'})).results[0].zh,'选项1')
+  assert.equal((await ask({category:'光环',query:'未选效果'})).total,0)
+  const query=await ask({query:'棋盘',category:'环境'})
+  assert.equal(query.results[0].id,'环境/棋盘')
+  assert.equal(query.results.filter(x=>x.id==='环境/棋盘').length,1)
+  assert.equal(query.entries,query.effects+1)
+  assert.doesNotMatch(JSON.stringify(query),/pending|checked|data-bank|in-game/)
+  for(const x of [{items:[]},{items:['角色/../秘密']},{items:['角色/123456']},{items:['未知/棋盘']},
+        {items:Array(101).fill('环境/棋盘')},{items,query:'棋盘'},{items,category:'环境'},
+        {items,source:'wiki'},{source:'currency47'},{query:'x',category:'无此类'}])await assert.rejects(ask(x))
+  await assert.rejects(callTool('rail_preferences',{kinds:['relic','relic']},home))
+  const plugin=fileURLToPath(new URL('../plugins/star-rail/cli.mjs',import.meta.url))
+  const cli=(...args)=>spawnSync(process.execPath,[plugin,'currency',...args],{encoding:'utf8',windowsHide:true,env:{...process.env,STAR_RAIL_ASSISTANT_HOME:home}})
+  const r=cli('4.8','standard',...items)
+  assert.equal(r.status,0,r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout),batch)
+  assert.equal(JSON.parse(cli('4.8','standard','--search','畅游').stdout).total,2)
+  assert.equal(cli('4.7','standard',...items).status,1)
+  assert.equal(cli('4.8','overclock',...items).status,1)
+  assert.deepEqual(start,await snap())
+  assert.deepEqual(await readdir(home),['currency'])
+})
 
 test('loopback dashboard has a private bearer, origin checks and an exact typed tool surface',async t=>{
   const home=await tmp(t)
@@ -26,6 +86,9 @@ test('loopback dashboard has a private bearer, origin checks and an exact typed 
   assert.equal(page.status,200)
   assert.ok(page.headers.get('content-security-policy').includes("frame-ancestors 'none'"))
   const html=await page.text()
+  const ids=[...html.matchAll(/\bid="([\w-]+)"/g)].map(m=>m[1])
+  assert.equal(new Set(ids).size,ids.length,'panels must not overwrite another control')
+  assert.ok(ids.includes('librarySource') && ids.includes('source'))
   assert.ok(!html.includes(key))
   assert.ok(!html.includes(home))
   const request=async(name,args,headers={})=>fetch(url.origin+'/api',{method:'POST',

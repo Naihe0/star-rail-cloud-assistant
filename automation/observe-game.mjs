@@ -71,10 +71,6 @@ async function readRules(rgba, { scope = 'all', strategy, indexEntries } = {}) {
   }
   if (scope === 'all' || scope === 'battle') {
     const view = await battleState(rgba, scope === 'battle');
-    if (view.shopOpen && strategy?.family === 'currency' && strategy.kind === 'shop') {
-      const { compareCurrencyShop } = await import('./currency-advisor.mjs');
-      return { ...view, advice: compareCurrencyShop(view, strategy, indexEntries) };
-    }
     if (view.kind !== 'unknown') return view;
   }
   if (scope === 'all' || scope === 'activity') {
@@ -111,7 +107,9 @@ async function readRules(rgba, { scope = 'all', strategy, indexEntries } = {}) {
       const { inspectStrategyFrame, compareStrategyFrame } = await import('./strategy-vision.mjs');
       const { inspectWaypointFrame } = await import('./waypoint-vision.mjs');
       const view = inspectStrategyFrame(rgba, canvas) ?? inspectWaypointFrame(rgba, canvas);
-      if (view) return strategy ? { ...view, advice: compareStrategyFrame(view, strategy, indexEntries) } : view;
+      if (view && strategy && strategy.family !== 'currency' && view.choiceKind !== 'investment')
+        return { ...view, advice: compareStrategyFrame(view, strategy, indexEntries) };
+      if (view) return view;
     }
     if (scope === 'all' || scope === 'interaction') {
       const { inspectInteractionFrame } = await import('./interaction-vision.mjs');

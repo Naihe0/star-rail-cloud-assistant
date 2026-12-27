@@ -14,16 +14,20 @@ test('all 60 catalog units have an explicit row without inferring from their rol
   for (const {zh,en,fields} of entries) {
     for(const name of [zh,en].filter(Boolean)) for(const row of ['front','back']) {
       const out=check(name,row);
-      assert.equal(out.status,fields.positions.includes(row)?'compatible':'blocked',name);
+      const updated=zh==='灵砂';
+      assert.equal(out.status,updated || fields.positions.includes(row)?'compatible':'blocked',name);
       assert.equal(out.readOnly,true);
-      assert.equal(out.sourceVersion,'4.7');
+      assert.equal(out.sourceVersion,updated?'4.8':'4.7');
     }
   }
   for(const name of ['真珠','珍珠','Pearl',' pearl ']) {
     assert.equal(check(name,'front').status,'blocked');
     assert.deepEqual(check(name,'back').positions,['back']);
   }
-  assert.equal(check('灵砂','back').status,'blocked');
+  assert.equal(check('灵砂','back').status,'compatible');
+  assert.equal(check('灵砂','back',{version:'4.7'}).status,'blocked');
+  assert.equal(check('灵砂','back',{runMode:'overclock'}).sourceVersion,'4.7');
+  assert.equal(check('灵砂','back',{detailVerified:true,currentPositions:['front']}).status,'blocked');
   assert.equal(check('长夜月','back').status,'compatible');
   assert.equal(check('长夜月','front').status,'compatible');
 });

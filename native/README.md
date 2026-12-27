@@ -76,7 +76,7 @@ $rail = '.\native\windows\control.ps1'
 
 ### 可选的 Windows 分身启动服务
 
-v0.9.6 插件继续使用 0.9.5 版启动服务协议。支持当前 Windows 管理员账户、受保护的同账号分身、当前用户自启保护、已选择厂商保护且至少一项须暂停的组合。游戏路径限定在 `%ProgramFiles%\miHoYo Launcher\games\Star Rail Game\StarRail.exe`。只开分身、单独启动游戏、接回控制器和更改系统组件仍使用各自的授权流程。
+v0.9.7 插件继续使用 0.9.5 版启动服务协议。支持当前 Windows 管理员账户、受保护的同账号分身、当前用户自启保护、已选择厂商保护且至少一项须暂停的组合。游戏路径限定在 `%ProgramFiles%\miHoYo Launcher\games\Star Rail Game\StarRail.exe`。只开分身、单独启动游戏、接回控制器和更改系统组件仍使用各自的授权流程。
 
 在插件的 `node cli.mjs suite` 返回目录中运行以下检查。检查会在当前用户的本地缓存编译检查程序，不修改系统服务、计划任务或游戏目录。
 
@@ -95,11 +95,84 @@ Windows 要求用户确认安装。安装器将固定程序放入 Program Files�
 
 ### 货币战争整备
 
+分身的 720p 只读预览会识别商店展开、五张卡同时滑入和单个站位被动画遮住等过场，约 1.6 秒内最多追加 4 帧。仅出现整备标题、攻略入口等明确过渡特征时，可在 5 秒内最多追加 16 帧。刷新后只剩 0 或 1 金且五格都未落定时，同样先等卡片滑入。缺一张卡或出现特殊商品时返回画面。等待不产生输入凭证。
+
+遇到网络转圈，按四个旋转圆环与暗背景识别。普通等待上限约 12 秒，连续三帧出现网络转圈时可延长到约 24 秒。各类等待共用最多 26 次判断，实际耗时还包括底层取帧。登录、断线确认、选项和未知页面交给调用方。
+
+已提交出战后，脚本会先等整备界面退出。全黑加载画面可从原出战时间起只读观察最多 42 秒，检测到亮点即离开这条等待路径。终局续接到伤害页后，已存凭证且返回指令成功时，只补取超时的大厅截图，绝不重发返回操作。
+
+简中 4.8 标准晋升赛从连续整备进入终局时，确认「前往结算」已点击后，若画面除左下角小字外全黑，脚本从该次点击起最多只读等待 32 秒。出现其他内容便恢复原有校验。单独从评级页续接时保留 1280 像素宽度，避免缩图丢失职级标题。职级动画只观察，点击「下一步」仍需两张不同的新画面与有效按钮。
+
+合星、投影或获得新装备后，若所有动作都有回执，且最后一项对应 `report.settled`，常驻宿主可以直接显示 `nextReview` 的新棋盘。这张图保留原时间，不继承旧计划、上次的掉落检查或点击凭证。下一次输入前仍需核实新画面。
+
+新买的角色进备战席时，有时会先出现一道亮光，随后才落下额外副本。亮光和紫色底同时覆盖同一格时，脚本跳过这张交接图，按现有预览时限等下一帧。已经确认的购买不会重发。
+
+完成货币战争的遭遇选项并确认返回时，可在下一次 `getAXStateAndScreenshot` 传 `afterCurrencyEncounter:true`。脚本会在已有的短时限内略过商店展开前的空棋盘。若已出现货架或进入其他选择页，会立即返回。该标记只用一次，普通收店、穿装和选主角都不传。
+
+简中 4.8 标准博弈的主角光环页先看完整卡面和适配名单。确认尚未选卡、主角框为空、角色匹配且在指定场上格时，可以向 `flow:'currency-prep'` 的 `currency` 单独传入下列字段。示例中的卡名、方向和角色须按当前画面替换。
+
+```js
+const rolePreview = {
+  side:'right', card:'刷新视界', selectCard:true,
+  row:'back', slot:4, name:'火花', cardVerified:true, compatibleVerified:true
+}
+```
+
+`selectCard:true` 仅点一次选定卡面。若仍是原卡面和原角色，脚本最多丢弃三张未切换的画面。若随后出现蓝紫色放大光效，两类画面在 1.65 秒内合计最多丢弃五张，次数记入 `stats.settling`。两帧都核实高亮侧、放大后的图案、标题、适配名单和原角色后，才把目标拖到主角框预览。卡片已放大时省略 `selectCard`，直接按高亮画面复核并拖入预览。角色格从左到右按物理位置编号，包含空位。两种方式都不会刷新卡片或点击「确认」。新画面不一致时查看 `actions`，不要重发已点过的卡面。
+
+确认后，主角头像上有时会出现整格蓝白星光，遮住头像和装备栏。只读预览会等该特效消失再交回棋盘。穿装继续按稳定画面核实穿戴件数、背包格号和目标角色。
+
+常驻宿主用 `tab.getAXStateAndScreenshot({preferredWidth:1280,captureOnly:true})`。只对未传 `verify` 的真实分身预览生效。返回值里的 `state.settling` 记录跳过的 `spinner` 和 `boards` 帧数及等待耗时。复现问题时传 `waitForNetwork:false, waitForBoard:false` 获取即时画面。同一份 JPEG 可复用一次解码结果，校验完整字节后即丢弃缓存。点击、拖动和回执仍绑定各自的新帧。
+
+本机整备结果的 `frameTiming` 将分身取帧、传输、JPEG 解码、控件识别和对图分开，按阶段记录总时间、中位数和第 90 百分位，单位为毫秒。`stats.timing.readMs` 已包含读帧和画面校验，不要再把两者加到总耗时里。战斗期间的 `progress` 是存活回报，不能用相邻回报的时间间隔推算一次截图有多慢。
+
 用 `node native/preview.mjs --route` 核对 1280×720 压缩预览、账号、节点和本局策略。确认后用 `node native/run-reviewed.mjs <私有请求.json> --live`。请求包括 `sessionId`、`cycleId`、`reviewId`、`flow:'currency-prep'` 和 `currency`。在 `currency` 中填[连续整备](../automation/README.md#货币战争连续整备)的 plan，省略 before，由程序从这张预览读取，reviewId 只用一次。仅收掉落可加 `collect:true`，核实闭店、可识别的箱子与备战席；出现手选、满席、画面不明或新商店时带回实际状态。已进入战斗或结算页用 `flow:'currency'`。手势只限隔离客户端，换位前另取一帧复核原头像、目标和人数。当前本地入口不能跨进程使用追踪页的快捷装备凭证。
 
 已确定的简中备战席出售、招募、升级和部署可以用同一份 `currency` 请求。每名多余替补用 `{from,name,verified:true}` 指定，二星和待退还装备需按[报价条件](../automation/README.md#货币战争连续整备)声明。先用 `collect:true` 收球再开店。普通关可随开战计划传 `afterBattle:'collect'`。同一货架多次普通购买合并到 `buy`。确认买几笔经验用 `xpBuys`，预计升级加 `levelTo`，只知上限用 `maxXp` 配合 `levelTo`。简中关店时也能买经验，需确认无掉落且余额和单价清楚。同批由脚本一次核对总账。等待整段返回再看结果。若任一回执不符，保留已核验的步骤，从新画面继续剩余计划。 若本轮已确认「成长的烦恼」额外扣 1 金，按[经验预算](../automation/README.md#货币战争连续整备)传 `xpSurcharge:1`，预留实际支出。
 
 连续普通节点在开战计划中传 `afterBattle:'collect'`。结算后脚本只允许收下一轮可见掉落、查看箱子或切换商店。到达手选页、满席或新商店时，用新的预览核实再决策。
+
+分身已确认拖动发出后，若网络转圈挡住空位上阵的回执，脚本只读等待，观察窗口从拖动回执起最多延至 5.5 秒。只有不再接其他动作的最后一次上阵可在此分支自动收尾，需两张新图核实原格已空、目标头像、全队占位、等级和余额。原位未变、头像有歧义或还要开战时，`deployment-unconfirmed` 交给 Agent 核实当前状态，不重拖。
+
+分身卖出无装备替补后，连续三帧识别到网络转圈时，脚本可等到本次回执后 18 秒。仅在原操作 20 秒内收到与报价、退款、空位及场上阵容完全相符的两张新棋盘时继续。超时、带装备的退回、余额不符和其他界面交给 Agent，只核对实际到账，不重复出售。
+
+收店后按[连续穿装](../automation/README.md#连续穿装)一次提交一组 `currency.loadout`。每次手势前，分身都重新验证同一棋盘的背包图标与目标头像。只有本次路径可以用当前帧的凭证，窗口变化、图标不符、合成弹窗或没有回执时立即交接。只读回放和剧情拖动接口不能用于穿装。
+
+常驻 Node 宿主可以调用 `runReviewed(request,{returnCurrencyBoard:true,onCurrencyProgress})`。`returnCurrencyBoard` 仅用于实机 `flow:'currency-prep'`。遇到商店决策，或已核实全部整备动作且尚未开战时，优先读取 `result.nextReview.preview`。核对这张压缩图后，将 `nextReview.reviewId` 和 `nextReview.fromCurrency` 放入同一会话、本局范围内下一份请求的顶层，更新计划。省去一次额外取图，执行前仍会比较新帧。没有可用预览或棋盘发生变化时重新取图。
+
+可选的 `onCurrencyProgress(event)` 仅在本机记录阶段、动作类型和计时。阶段变化或输入确认时发送事件，处于同一阶段时约每 15 秒报告一次。回调异步执行，无需 Agent 轮询或收图。战斗中只在新画面持续显示自动战斗时延长观察。
+
+整备和战斗的 `frameTiming` 按阶段汇总分身取图、请求与传输、解码、识别和首图比对。支持分项计时的 Windows 工作进程还会给出 `worker`，其中 `before` 和 `after` 是取图前后窗口检查，`print` 包含创建位图和 PrintWindow，`resize` 是缩放，`encode` 包含 JPEG 编码和释放位图。五项都包含在 `capture` 内，不能重复求和。分项缺失或总和不符时只保留原计时。对比前先检查 `worker.frames` 的样本量。
+
+直线拖动按约 18 毫秒的间隔移动。每点核对焦点、窗口、鼠标和遮挡，计入已用的检查时间，至少保留 8 毫秒停留。多段路径、终点和释放动作保留原来的停留时间。此调整仅在使用相应版本的 Windows 工作进程后生效。
+
+#### 在常驻 Node REPL 等长战斗
+
+有些宿主在单次工具调用达到 300 秒时会中断，即使传入了更长的超时。使用本版本的 `native/review.mjs`，每次给外层工具约 260 秒。首次执行下方代码。已有 `runReviewed` 请求在执行时，把它的 Promise 传给 `currencyReviewWaiter`，跳过创建新请求这一步。
+
+```js
+// review 是已加载的 native/review.mjs。request 仍需新画面与本次委托。
+var fight = review.startCurrencyReview(request, {returnCurrencyBoard: request.flow === 'currency-prep'})
+var reply = await fight.wait()
+nodeRepl.write(review.currencyReviewBrief(reply))
+```
+
+仅在 `reply.pending === true` 时复用**同一个** REPL 和 `fight`，下一次只运行下面两行。默认每段最多等待 220 秒，期间战斗观察持续运行。结算会提前返回，`reply.result` 是原始回执。分段等待不会延长游戏输入时限、发出新点击或启动第二个观察器。
+
+```js
+reply = await fight.wait()
+nodeRepl.write(review.currencyReviewBrief(reply))
+```
+
+装有旧版组件时，如果没有 `currencyReviewBrief`，直接查看 `reply`。摘要中的 `attempted` 是尝试数，`confirmed` 是已核实数，批次有缺口时查看 `report` 和原始回执。战斗按钮、结算凭证和下一节点的 `gather` 分开报告。连续购买经验、刷新或收球会合并显示次数，保留顺序。出现 `hasBoard:true` 时读取 `reply.result.nextReview` 核实下一张图，控制参数和日志不必整份输出。
+
+常驻宿主给 Agent 展示简中棋盘时，先提供本帧的完整货架、人数、余额和目标摘要。有摘要且正常交接时可用 `await review.currencyDisplayJpeg(raw,{summary:true})` 展示 960×540 的完整棋盘。遇到异常传 `exception:true`。红牌、候选、遮挡和读数不全保留 1280×720。小字不清时直接显示保留的 `raw`。复核文件、原图哈希和坐标始终使用原图。收店时若出现已核实的免费副本，`preparation.bonusCopy` 给出原备战席格号和新增格号。
+
+出战后由脚本接续观察。若分身仍显示“战斗阶段”节点图，脚本只延长观察，最迟到原出战回执后 24 秒。过场不会签发点击凭证。遇到交接先看当前画面，战斗仍在进行时按新预览恢复观察，避免用固定时长猜结算时间。
+
+让后台任务只返回数据。避免在任务内部持有上一次工具调用的 `nodeRepl` 输出对象，旧调用结束后它可能已经失效。拿到 `pending:false` 时，在当前调用中读取 `reply.result` 并按需输出 `nextReview.preview`。结果已返回但图片发送失败时，重新读取这份回执即可，无需再提交动作。
+
+宿主意外重置时先核对原进程和进度记录。原请求已结束后用新预览确认游戏现状，已出战就按战后流程接回，别重发整备。旧版本没有该入口时，使用终端运行一次 `native/run-reviewed.mjs` 并等同一个进程结束。
 
 用户委托卸载时，先结束本次游戏和分身，检查所有待恢复项，再执行 `& .\native\windows\service.ps1 Remove` 并由用户确认。若权限自安装后又发生变化，会保留记录并提示核实，避免覆盖后续更改。用 `Check` 核对结果为 `absent`。移除 Codex 插件本身不会卸载 Windows 服务。
 
@@ -387,7 +460,69 @@ node native/run-reviewed.mjs .local/native/request.json --live
 }
 ```
 
+### 货币战争卡片识别
+
+常驻宿主可用 `const read = await openPortraitHints(scope,index)` 读取本地校准，调用 `read?.(image,board)`。结果保留前排、后排和备战席的原始格号、识别出的姓名及站位限制。未知项原位留空。
+
+Agent 根据本局攻略、战报、练度和升星进度做决定。脚本在执行前拦截目标格与指令中的姓名冲突。可用[升级筹款与追星](../automation/README.md#升级筹款与追星)核算已选方案。
+
+4.8 简中标准博弈核对版本、赛季与模式后，运行 `node native/preview.mjs --currency`。和 `--route` 一样返回 1280 宽的复核图，额外尝试给出 `cardHints`。常驻宿主在已有预览解码后可复用同一进程。
+
+```js
+import {openCurrencyCardReader} from './native/currency-cards.mjs'
+const reader=openCurrencyCardReader({
+  version:'4.8',season:'Voyage Into the Canvas',runMode:'standard',index:game.currencyIndex
+})
+try {
+  const hints=await reader.read(jpeg,decodedImage)
+  // cards 按从左到右的顺序给出，未知位置保留 null。
+} finally {
+  reader.close()
+}
+```
+
+复用同一张 1280×720 JPEG 及其解码像素。仅在疑似投资环境、投资策略、主角光环页调用本机简体中文 OCR。标题和同类别卡名均匹配才给出资料。首次命中会启动隐藏的 Windows PowerShell 进程，经标准输入读取内存中的压缩图，裁切文字区域。无中文识别组件、画幅不符、语言不符或读取失败时看原图。识别器只读，不采集桌面、不写入图鉴、不选择卡片、不授予输入。主角仍须核对当前适配名单。
+
+`cardHints.reviewSlots` 是从左起、从 1 开始的待复核格号。即使整行角色光环或投资选项都查不到资料，只要识别到明确的页标题和格中文字，也会提示复核。候选可能是新名称、缺说明、遮挡或识别困难。先按原图核对本页所有候选，未选项也要看。只补录可确认的名称和效果，不能把提示当作新条目或已解锁证明。动画和详情遮挡时可能漏报。
+
+#### 整备时核对角色
+
+简中 4.8 的 `--currency` 首屏和连续整备交接时的 `report.boardNotes` 会提示可辨装备的原格号 `gear`、红色商品 `specials`、仍需复核的货位 `checkSlots` 以及画面上的免费刷新。格号从扳手下方的 2 开始，缺号不要补齐。遇到 `recheckAfterClose`，先合并交易、升级和部署，收店后再穿装。只在交接时看一次画面。回执的 `observedGoods` 汇总本批及战后收球期间见过的红牌，名称和报价仍需结合原图确认。
+
+备战席带装备时，先看 `benchGear` 和头像下方，出售计划写实际返还件数。收到 `report.shopReceipt` 后可在对应的下一张棋盘引用之前的报价。普通装备配方先查 `boardNotes.gearOptions`。投资、遭遇路线、五选一补给页分别单独传 `investmentPick`、`encounterPick`、`supplyPick`，脚本只提交当前已核实的选择，刷新后重新判断。具体条件见[连续整备](../automation/README.md#货币战争连续整备)。
+
+在本机 4.8 标准博弈简中整备画面，`--currency` 可以把同一帧的头像与本机参考样本比对。返回的 `boardHints.front`、`back`、`bench` 分别按左起 4、6、9 格排列。结合占位信息区分空格和未识别头像。无可靠人名时看原图。商店与备战席的可用行提示只用于拟定站位。
+
+提交 `currency-prep` 时，脚本在使用预览凭证和连接输入通道前集中核对出售、部署、穿装涉及的现有格子。遇到 `portrait-name-conflict` 会一次列出所有姓名冲突，此批没有发出任何输入。根据当前图像校正整份计划，原凭证还在有效期内即可复用。首次检查通过后仍要核对新画面和每一步回执。新购、刚出售腾空或部署后才存在的目标不套用初始画面的人名。
+
+在常驻宿主启用 `returnCurrencyBoard:true` 后，若两分钟内的原预览在执行前因姓名冲突或计划参数不符被退回，结果含 `planOnly:true`、`attempted:0` 和 `message`。可以直接修改原计划，保留相同的 `reviewId` 和原有的 `fromCurrency`。提交时重新核对时效、画面、凭证和输入回执。此提示不延长预览有效期。没有该提示或已发过动作时，不使用这一处理方式。
+
+参考文件仅存本机，与资料库同目录，文件名为 `4.8-voyage.portraits.json`。缺失、版本不符、数据不完整或画幅不符时保留原有流程。校准使用 [createCurrencyPortraitBuilder](../automation/currency-portraits.mjs) 离线处理已核实的 1280×720 商店画面，向 `add(image, labels)` 传入解码后的 RGBA 图和人工确认的货架格号、角色名，例如 `[{id:'s2',name:'灵砂'}]`。只接受与本帧识别结果相符的明亮卡面。校准参数为 `{version:'4.8',season:'Voyage Into the Canvas',runMode:'standard'}`。检查 `finish().missing`，覆盖全部角色后才有 `model`。用未参与校准的整备图抽检，确认后再把 `model` 单独保存到本机文件。不要上传参考数据、截图或个人角色名。
+
+#### 攻略外链与焦点
+
+进入攻略列表后只查看游戏内的运营思路、站位和装备说明。右上角带放大镜的「查看攻略详情」会打开外部浏览器，分身内禁止点击。客户端在已核实图的对应位置检查外链特征。命中时本次票据已失效，应重新取图。若旧版本已打开外链，停止输入，核对 `Status`、`Inspect` 和本次子会话。只能在已确认要收尾、原游戏被本次新打开的 Chrome 主窗口挡住且组件支持时显式用 `CloseBehindGuide` 请求原游戏正常关闭。它不操作 Chrome。任何检查失败都停止，不将它作为普通 `CloseGame` 失败后的自动重试。仍须核实游戏和工作进程均已退出再按正常流程 `End`。
+
+标准存档续接时，若简中大厅的动画使整帧不匹配，只有页面、标题、菜单和「开始」按钮保持一致才允许额外取至多两帧。新画面仍须通过原整帧校验和连续观察。检查 `stats.hubReads` 可知增取帧数，任何已发送的点击都不会重发。
+
 ### 货币战争战后续接
+
+标准博弈晋升赛的入战检查只在战斗开关还没有发送过输入时，允许丢弃最多两帧延迟超过 1600 毫秒、未超过 4000 毫秒的已绑定画面。丢弃后重新取得两张新画面，旧图不参与判断，次数记在 `stats.settings.discarded`。登录异常、遮挡、会话变化、画面时间倒退和未确认的输入不走这条分支。若战斗中断，核对开关记录后续看原场，勿重发出战或重复切换。
+
+进入终关时，从第一份整备计划就将 `finalNode` 设为 `true`。若上一份可复用货架回执来自普通关范围，重新取一次独立预览再提交，避免 `different-currency-scope`。不要复用旧范围或把终关按普通胜利处理。
+
+网络中断后，先用原登录核实分身、账号、周期和断线前最后确认的节点。4.8 简中标准博弈的升段局重新回到场景入口、首页或存档页时，可用新的 1280×720 预览和一次性 `reviewId` 提交下列请求片段。只在用户委托包含本局续玩、且节点与存档吻合时使用。
+
+```js
+{
+  flow:'currency-prep',reviewId,sessionId,cycleId,
+  currency:{version:'4.8',season:'Voyage Into the Canvas',runMode:'standard',
+    goal:{kind:'rank',runMode:'standard'},pendingChoice:false,finalNode:false,
+    resumeSaved:{node:'1-3'}}
+}
+```
+
+各步重新检查当前页面，识别存档节点后才点继续。出现 `saved-run-returned` 时看新棋盘或选择页，按已实际到账的交易重新规划。不要带上中断前的购物计划、重复发出未确认的输入或点击重置。节点不符、页面变化或回执不清时先核对最后一步。登录失效、验证码、异地登录立即停止。
 
 核实当前局、普通或终关、无待选项和刚取得的压缩预览后，使用 `node native/run-reviewed.mjs <private-review.json> --live`。请求传 `reviewId`、`sessionId`、`cycleId`、`flow: 'currency'` 和[战后续接](../automation/README.md#战后续接)中的 `currency` 对象。普通节点用 `finalNode:false`，终关胜利用 `finalNode:true`。脚本自动保存本机压缩凭证。检查 `actions` 和最新画面，已点击的步骤不要重试。已识别的晋升动画自动等待。中断后依据新页设置 `currency.resumeAt`，失败、选项或页面顺序异常由 Agent 复核。首次在本机用 `openNativeSession` 返回的 `game.currencyIndex` [检查图鉴](../automation/README.md#货币战争图鉴与增量收录)。同一插件目录里的增量事实可跨组件升级复用，回放不写入实机目录。
 

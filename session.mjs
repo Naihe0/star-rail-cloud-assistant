@@ -223,7 +223,8 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
     if (supportsCurrencyIndex(scope)) {
       // Keep observations usable when a local journal needs repair. Never
       // replace an unreadable file or use it to break a scoring tie.
-      return currencyIndex({version:scope.version,season:scope.season,op:'context'}).catch(()=>null);
+      return currencyIndex({version:scope.version,season:scope.season,op:'context',
+        runMode:scope.runMode,kind:scope.kind}).catch(()=>null);
     }
   }
   const game = {
@@ -256,6 +257,10 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
     async inspect(jpeg, options) {
       const { inspectGameFrame } = await import('./automation/observe-game.mjs');
       return inspectGameFrame(jpeg, { ...options, predictScreen: assist(options) });
+    },
+    async currencyFunding(options) {
+      const {currencyFunding}=await import('./automation/currency-coins.mjs');
+      return currencyFunding(options);
     },
     async checkCurrencyPlacement(options) {
       const {checkCurrencyPlacement} = await import('./automation/currency-roles.mjs');
@@ -290,13 +295,12 @@ export async function openGameSession(tab, { profileFile, captureTraining, captu
         const { scanScreen } = await import('./automation/screen-scan.mjs');
         const inspectUi = useUi && options.uiObjectAssist !== false ? inspectUiObjects : undefined;
         const strategy = options.strategy;
-        const extra = strategy?.family === 'currency' ? await currencyContext(strategy) : undefined;
-        const onCurrencyView = extra && (async view => {
-          const { currencySightings } = await import('./automation/currency-index.mjs');
+        const onCurrencyView = strategy?.family === 'currency' && currencyIndexFile!==false && (async view => {
+          const { currencySightings, supportsCurrencyIndex } = await import('./automation/currency-index.mjs');
+          if(!supportsCurrencyIndex(strategy))return;
           return currencyIndex({op:'observe', version:strategy.version, season:strategy.season, seen:currencySightings(view)});
         });
-        const result = await scanScreen({ ...readerOptions(options), inspectUi, onCurrencyView, indexEntries:extra ?? [] });
-        if (extra === null && result.mode !== 'stop') result.indexStatus = {readOnly:true,next:'review-storage'};
+        const result = await scanScreen({ ...readerOptions(options), inspectUi, onCurrencyView });
         if (inspectUi && (result.mode === 'stop' || result.stats?.ui?.errors)) await ui.close();
         return result;
       });

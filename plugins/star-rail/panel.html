@@ -70,6 +70,14 @@ details{margin-top:12px;font-size:13px}summary{cursor:pointer;color:var(--blue)}
 hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 #results .item strong{font-size:15px}#results{word-break:break-word}
 #results small{white-space:pre-wrap}
+#library .sources{margin:16px 0 10px;flex-wrap:wrap}
+#library .sources select{flex:1 1 102px}
+#library #librarySource{flex:1.65 1 204px}
+#library #query{flex:1;min-width:7em}
+#library #search{width:auto}
+#library #found{display:block;margin-top:11px}
+#results .effect{font-size:14px;line-height:1.65;user-select:text;margin:8px 0 0}
+#results .category{color:var(--blue);font-size:12px;white-space:nowrap}
 #results a{color:var(--blue)}
 #usage{margin-top:11px}.buttons,.spread{row-gap:8px}
 #entryBanner{flex-wrap:wrap}
@@ -184,7 +192,11 @@ hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 <details><summary>开始训练</summary><p class="note">只使用已人工审核的样本。数据不足会返回缺少的条件。训练需要额外时间和磁盘空间。</p><div class="cardrow"><button data-lab="train">训练星琼检测器</button><button data-send="train">界面与宇宙训练</button></div></details><small id="labState"></small></div>
 </section>
 <section id="library" hidden>
-<div class="box"><h2>游戏资料库</h2><small>查询角色、遗器、光锥、玩法和道具。资料来自本机快照，当前数值以游戏为准。</small>
+<div class="box"><h2>游戏资料库</h2><small id="sourceHint">查询角色、遗器、光锥、玩法和道具。资料来自本机快照，当前数值以游戏为准。</small>
+<div class="line sources">
+<select id="librarySource" class="field" aria-label="资料来源"><option value="wiki">通用资料</option><option value="currency48">货币战争 · 4.8 标准博弈</option></select>
+<select id="currencyCategory" class="field" aria-label="货币战争分类" hidden><option value="">全部分类</option><option>角色</option><option>装备</option><option>消耗品</option><option>策略</option><option>环境</option><option>光环</option><option>词缀</option><option>羁绊</option><option>商店</option><option>事件</option></select>
+</div>
 <div class="line start"><input id="query" class="field" type="search" aria-label="搜索条目" placeholder="中文、英文或条目编号" maxlength="80"><button class="primary" id="search">搜索</button></div>
 <small id="found"></small><div id="results"></div><div class="buttons start"><button id="prev" hidden>上一页</button><button id="next" hidden>下一页</button></div></div></section>
 <section id="settings" hidden>
@@ -453,15 +465,50 @@ all('[data-send]').forEach(b=>b.onclick=()=>operation(async()=>{
   if(result?.isError)write('instruction',text)
   else say('已发送到当前对话。')
 }))
-let pageOffset=0,previousQuery=''
+let pageOffset=0,previousQuery='',searchRequest=0
+function currencyFacts(fields) {
+  const keys={shopCost:'费用',positions:'站位',roles:'职责',bondsZh:'羁绊',targetsAlly:'指定队友',
+    thresholds:'生效人数',exactCounts:'要求精确人数',purpose:'用途',components:'合成材料',requiresAllyTarget:'需要队友目标',
+    appliesStatus:'附加状态',preventsEnergyRecovery:'禁止回能',maxTargetCost:'费用上限',createsStars:'星级',
+    createsCount:'数量',planes:'已观察位面',immediateCoins:'立即获得金币',grantItem:'获得物品',
+    grantCharacter:'获得角色',immediateExperience:'立即获得经验',startingBond:'初始羁绊',freeRefreshesByPlane:'各位面免费刷新'}
+  const labels={front:'前台',back:'后台',damage:'输出',support:'辅助',sustain:'生存',defense:'防御',tempo:'节奏',true:'是',false:'否'}
+  return Object.entries(fields).map(([key,value])=>(keys[key]||key)+' '+[value].flat().map(x=>Object.hasOwn(labels,x)?labels[x]:x).join('、')).join('  ·  ')
+}
 async function search(offset){
   const query=$('query').value.trim()
-  if(query!==previousQuery)offset=0
-  const {library}=await call('rail_library',{query,offset})
-  previousQuery=query;pageOffset=offset
-  write('found',library.total+' 项结果 · 共 '+library.entries+' 条资料'+(library.total?' · 第 '+(offset/10+1)+' 页':''))
-  const box=$('results');box.replaceChildren()
+  const source=$('librarySource').value,currency=source==='currency48',category=currency?$('currencyCategory').value:''
+  const key=JSON.stringify([source,category,query])
+  if(key!==previousQuery)offset=0
+  // Searches are independent read-only requests. A slower wiki lookup must
+  // never overwrite a later filter change or block task controls.
+  const id=++searchRequest
+  const box=$('results')
+  box.replaceChildren()
+  visible('prev',false);visible('next',false)
+  write('found','正在读取本机资料…')
+  let library
+  try{
+    const result=await call('rail_library',{query,offset,source,...(category?{category}:{})})
+    if(id!==searchRequest)return
+    library=result.library
+  }catch(error){
+    if(id===searchRequest)write('found','读取失败，请核对本机资料或重新打开面板。')
+    return
+  }
+  previousQuery=key;pageOffset=offset
+  write('found',library.total+' 项结果 · 共 '+library.entries+' 条资料'+(currency?'，含 '+library.effects+' 条效果':'')+
+    (library.total>10?' · 第 '+(offset/10+1)+' / '+Math.ceil(library.total/10)+' 页':''))
+  if(!library.total)box.append(node('div','没有匹配的资料。可以缩短关键词或切换分类。','quiet'))
   for(const row of library.results){
+    if(currency){
+      const item=add(node('div',null,'item'),add(node('div',null,'spread'),node('strong',row.zh),node('span',row.category,'category')))
+      if(row.effect)item.append(node('p',row.effect,'effect'))
+      const summary=currencyFacts(row.fields)
+      if(summary)item.append(node('small',summary))
+      box.append(item)
+      continue
+    }
     const btn=node('button','查看')
     const memo=node('small');memo.hidden=true
     btn.onclick=()=>operation(async()=>{
@@ -478,10 +525,19 @@ async function search(offset){
   }
   visible('prev',offset>0);visible('next',offset+10<library.total)
 }
-$('search').onclick=()=>operation(()=>search(0))
+const initialHint=$('sourceHint').textContent
+$('librarySource').onchange=()=>{
+  const currency=$('librarySource').value==='currency48'
+  visible('currencyCategory',currency)
+  write('sourceHint',currency?'本机记录包括未选择的候选和难度词缀。可按名称、效果或羁绊检索。':initialHint)
+  $('query').placeholder=currency?'搜名称、效果或羁绊':'中文、英文或条目编号'
+  return search(0)
+}
+$('currencyCategory').onchange=()=>search(0)
+$('search').onclick=()=>search(0)
 $('query').onkeydown=e=>{if(e.key==='Enter')$('search').click()}
-$('prev').onclick=()=>operation(()=>search(pageOffset-10))
-$('next').onclick=()=>operation(()=>search(pageOffset+10))
+$('prev').onclick=()=>search(pageOffset-10)
+$('next').onclick=()=>search(pageOffset+10)
 setInterval(async()=>{
   if(!busy&&!document.hidden&&data&&(data.installation.state==='running'||data.operation?.state==='running')){
     try{await reload()}catch(e){failure(e)}
@@ -599,7 +655,7 @@ async function start(){
     }
     if(msg.method==='ui/resource-teardown')post({id:msg.id,result:{}})
   })
-  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.9.6'},appCapabilities:{}})
+  const hello=await rpc('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'star-rail',version:'0.9.7'},appCapabilities:{}})
   hostReady=true
   canSend=!!hello?.hostCapabilities?.message
   post({method:'ui/notifications/initialized',params:{}})

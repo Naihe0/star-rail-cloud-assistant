@@ -2,7 +2,7 @@
 
 用 Codex 检查《崩坏：星穹铁道》的每日进度、领取免费奖励，按预算刷遗器或位面饰品。Windows 和 macOS 可用 Chrome 云游戏，Windows x64 还支持本地游戏分身。
 
-**[v0.9.6 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.6)** · [安装与升级](docs/plugin.md#安装) · [插件 ZIP](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.6/star-rail-codex-v0.9.6.zip) · [SHA-256](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.6/SHA256SUMS.txt) · [从源码运行](#从源码运行)
+**[v0.9.7 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.7)** · [安装与升级](docs/plugin.md#安装) · [插件 ZIP](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.7/star-rail-codex-v0.9.7.zip) · [SHA-256](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.7/SHA256SUMS.txt) · [从源码运行](#从源码运行)
 
 ## 一句话安装
 
@@ -28,11 +28,11 @@
 
 云游戏需要授权 Codex 操作指定的 Chrome 标签页。本地分身需要已安装的简中游戏和可用的 Windows 子会话。两种方式一次只用一种。主线任务需要明确委托。插件不会充值、抽卡或用星琼补充开拓力。
 
-## v0.9.6 的货币战争与战斗流程
+## v0.9.7 的货币战争更新
 
-- **[连续整备](automation/README.md#货币战争连续整备)** 支持 4.8 简中和英文普通商店。先收球、处理箱子，再按一份计划执行买卖、升级、上阵和开战。刷新出现新货、需要手选奖励或结果异常时，交给 Agent 重新判断。
-- **[局内资料](automation/README.md#货币战争图鉴与增量收录)** 新增 70 条标准博弈资料。已核实的未选候选也可以收录，按赛季保存，便于后续比较。
-- **[战后续接](automation/README.md#战后续接)** 改进普通胜利页与结算识别。奇美拉、首领预告和位面切换单独交给 Agent 处理。英文版差分宇宙《乐园漫记》支持 4.8 已核实的路线和祝福比较。
+- **[一次规划整轮整备](automation/README.md#货币战争连续整备)**。Agent 根据局内攻略、交易策略和战报决定买卖、升级、部署和装备。脚本按计划连续执行，核对价格、余额和落位。刷新出现新货、遇到随机选择或执行异常时，再交给 Agent。
+- **[整页查资料](docs/plugin.md#货币战争)**。在面板中按类别、名称或效果检索 4.8 标准博弈。可按画面顺序一次查询全部选项。未选、未买的可核实条目也能保存在本机，和账号解锁进度分开统计。
+- **[Windows 分身](native/README.md#货币战争卡片识别)**。支持简中卡片与角色位置提示、补给和投资选项的提交核验，以及长战斗后的续接。已确定的多次购买经验、换位与穿装可成批执行。
 
 ## Windows 分身
 

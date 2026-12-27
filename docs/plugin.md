@@ -1,6 +1,6 @@
 # 星轨助手 · Codex 插件安装与使用
 
-**[v0.9.6 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.6)** · [安装](#安装) · [从旧版升级](#从旧版升级) · [手动安装](#从-zip-安装) · [第一次使用](#第一次使用) · [货币战争](#货币战争) · [Windows 分身](#本地分身和实验室) · [常见问题](#常见问题)
+**[v0.9.7 正式版](https://github.com/Naihe0/star-rail-cloud-assistant/releases/tag/v0.9.7)** · [安装](#安装) · [从旧版升级](#从旧版升级) · [手动安装](#从-zip-安装) · [第一次使用](#第一次使用) · [货币战争](#货币战争) · [Windows 分身](#本地分身和实验室) · [常见问题](#常见问题)
 
 如果想让 Codex 代装，把下面这句话发到本机 Codex 对话里即可。
 
@@ -26,7 +26,7 @@ codex plugin add star-rail@star-rail-tools --json
 codex plugin list --marketplace star-rail-tools --json
 ```
 
-这是项目在 GitHub 上提供的插件市场。确认 `installed` 列表里的 `star-rail@star-rail-tools` 来自本仓库，版本为 `0.9.6`，且 `installed`、`enabled` 均为 `true`。记下安装命令返回的 **`installedPath`**。[OpenAI 插件市场说明](https://developers.openai.com/plugins/build/plugins)
+这是项目在 GitHub 上提供的插件市场。确认 `installed` 列表里的 `star-rail@star-rail-tools` 来自本仓库，版本为 `0.9.7`，且 `installed`、`enabled` 均为 `true`。记下安装命令返回的 **`installedPath`**。[OpenAI 插件市场说明](https://developers.openai.com/plugins/build/plugins)
 
 ### 3. 初始化并验收
 
@@ -64,8 +64,8 @@ codex plugin list --marketplace star-rail-tools --json
 
 ## 从 ZIP 安装
 
-1. 下载 [star-rail-codex-v0.9.6.zip](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.6/star-rail-codex-v0.9.6.zip) 和 [SHA256SUMS.txt](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.6/SHA256SUMS.txt)。请使用插件压缩包，GitHub 自动生成的 Source code 是完整开发仓库。
-2. Windows 在下载目录运行 `Get-FileHash .\star-rail-codex-v0.9.6.zip -Algorithm SHA256`，比对校验文件。macOS 可运行 `shasum -a 256 -c SHA256SUMS.txt`。校验不一致时停止安装。
+1. 下载 [star-rail-codex-v0.9.7.zip](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.7/star-rail-codex-v0.9.7.zip) 和 [SHA256SUMS.txt](https://github.com/Naihe0/star-rail-cloud-assistant/releases/download/v0.9.7/SHA256SUMS.txt)。请使用插件压缩包，GitHub 自动生成的 Source code 是完整开发仓库。
+2. Windows 在下载目录运行 `Get-FileHash .\star-rail-codex-v0.9.7.zip -Algorithm SHA256`，比对校验文件。macOS 可运行 `shasum -a 256 -c SHA256SUMS.txt`。校验不一致时停止安装。
 3. 将压缩包完整解压到准备长期保留的目录，包含隐藏的 `.agents`。在该目录执行以下命令，然后完成[初始化并验收](#3-初始化并验收)。
 
 ```sh
@@ -103,11 +103,22 @@ codex plugin list --marketplace star-rail-tools --json
 
 ## 货币战争
 
+在面板的资料库中选择 4.8 标准博弈，按类别筛选或搜索名称和效果。比如同名的商店效果、敌方词缀会分开列出。命令行在插件目录执行以下查询。批查保持输入顺序，未知条目返回 `null`。
+
+```sh
+node cli.mjs currency 4.8 standard 环境/头彩 策略/买断制 角色/灵砂
+node cli.mjs currency 4.8 standard --search 追加攻击
+```
+
+本地资料包含已核实、当局未选择的选项。它和当前账号在游戏内的解锁进度分别记录。查询不会改变收录状态。Windows 简中分身可在同一张预览上[读取投资与光环卡片](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/native/README.md#货币战争卡片识别)。只查看局内攻略页签，不点会启动外部浏览器的「查看攻略详情」。
+
 在新对话中选择星轨助手，告诉它要续局还是新开、使用哪种模式，以及打到哪里停。例如「继续货币战争标准博弈的存档，按局内攻略整备，打到本局结算后停下」。
 
-4.8 简中和英文普通商店支持连续整备。Agent 先看本局交易策略和攻略，收球、处理箱子后再看商店。备战席满时先决定腾出哪个位置。已经确定的买卖、升级、部署等动作由脚本连续执行并核对。刷新、随机奖励、手动选项或执行异常会触发下一次判断。
+4.8 简中和英文普通商店支持连续整备。先看局内攻略，核对本局交易策略、前后台、装备和战报。先收球再购物，备战席满时由 Agent 决定腾出哪个位置。Agent 将可以预见的买卖、升级、上阵、穿装和开战合成一份计划，脚本连续执行并核对回执。实际支持的动作取决于游戏语言、布局和当前页面。
 
-本版附带 70 条 4.8 标准博弈资料，涵盖投资、主角光环、装备、消耗品、羁绊和商店效果。整备时会汇总识别到的货位。核实新卡面时，未选候选也可以收录。仅出现名称的条目会保留待补状态。个人练度、局内取舍和截图留在本机。[连续整备与资料收录](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/automation/README.md#货币战争连续整备)
+简中 Windows 分身还可核验投资、遭遇路线和补给选择。补给页由 Agent 一次看完角色、装备和剩余刷新次数，决定保留当前组合或换一批。刷新后出现新货、奖励需要选择或执行异常时，Agent 再看新画面。
+
+全新安装自带 70 条 4.8 标准博弈资料，涵盖投资、主角光环、装备、消耗品、羁绊和商店效果。整备时会汇总识别到的货位。核实新卡面时，未选候选也可以收录。仅出现名称的条目会保留待补状态。个人练度、局内取舍和截图留在本机。[连续整备与资料收录](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/automation/README.md#货币战争连续整备)
 
 ## 自动安装与模型
 
@@ -124,9 +135,9 @@ codex plugin list --marketplace star-rail-tools --json
 Windows x64 需要已安装的游戏和可用的 Windows 子会话。主桌面和分身共用同一个用户配置，部分应用仍可能随 Windows 登录打开。先完成只读检查，确认启动保护范围后再登录。
 
 1. 打开「工具 → Windows 本地分身 → 检查隔离与保护」。也可以让 Codex 运行 `node cli.mjs desktop check`。这一步不登录、不启动游戏、不修改自启项。已有安全连接时优先复用，发现待恢复记录时先处理。
-2. 在「应用自启保护」里重新扫描。启用保护后，新建分身前会扫描当前用户已启用的常规项、启动文件夹及打包应用。仅在登录期间临时暂停，等 Windows 启动队列完成后逐项恢复。原本关闭的项目、全机组件、服务和策略保持原状。[保护与异常恢复](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/native/README.md#当前用户应用自启保护)
-3. 可另选[华硕降噪与技嘉内存保护](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/native/README.md#可选的华硕与技嘉登录任务保护)。只处理已启用且通过身份核验的 `\ASUS\NoiseCancelingEngine` 和 `\AIMemoryBoost`，暂停期间可能影响同时登录的其他用户。只开分身时可选“每次确认”或“短时复用”，后者在同一 Windows 会话中最多 30 分钟、3 次启动。
-4. 选择 **启动分身和游戏**，或者只用 **接入本地分身**。首次需要核实本机 `StarRail.exe` 的路径，按提示由用户确认 Windows 提权。没有安装服务时，符合条件的设备会[合并本轮启动确认](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/native/README.md#新建分身并启动游戏)。等待自启项恢复、隔离自测和游戏窗口核验后再执行任务。
+2. 在「应用自启保护」里重新扫描。启用保护后，新建分身前会扫描当前用户已启用的常规项、启动文件夹及打包应用。仅在登录期间临时暂停，等 Windows 启动队列完成后逐项恢复。原本关闭的项目、全机组件、服务和策略保持原状。[保护与异常恢复](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/native/README.md#当前用户应用自启保护)
+3. 可另选[华硕降噪与技嘉内存保护](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/native/README.md#可选的华硕与技嘉登录任务保护)。只处理已启用且通过身份核验的 `\ASUS\NoiseCancelingEngine` 和 `\AIMemoryBoost`，暂停期间可能影响同时登录的其他用户。只开分身时可选“每次确认”或“短时复用”，后者在同一 Windows 会话中最多 30 分钟、3 次启动。
+4. 选择 **启动分身和游戏**，或者只用 **接入本地分身**。首次需要核实本机 `StarRail.exe` 的路径，按提示由用户确认 Windows 提权。没有安装服务时，符合条件的设备会[合并本轮启动确认](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/native/README.md#新建分身并启动游戏)。等待自启项恢复、隔离自测和游戏窗口核验后再执行任务。
 5. 结束时点 **安全收尾**，让 Codex 核实本次游戏和分身已退出、自启项及计划任务已恢复、会话标记已清理。不要手动删除会话目录或重放主桌面的自启动命令。
 
 ### 主桌面实时预览
@@ -140,13 +151,13 @@ Windows x64 需要已安装的游戏和可用的 Windows 子会话。主桌面�
 | 只关这次 | 关闭预览窗口 | 保留游戏和分身，下次仍自动打开 |
 | 关闭自动预览 | 关闭自动预览 · `node cli.mjs desktop preview-off` | 结束当前预览，取消以后自动开窗 |
 
-窗口显示整个分身桌面，可能包括系统通知和登录提示。画面为 1280×720，目标每秒 30 帧，实际帧率随负载变化。预览仅在本机传输，不转发键鼠，不传音频，不录屏。分身注销后窗口随之关闭。此功能无需安装启动服务或 Lumine 2。[预览原理与状态检查](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/native/README.md#主桌面实时预览)
+窗口显示整个分身桌面，可能包括系统通知和登录提示。画面为 1280×720，目标每秒 30 帧，实际帧率随负载变化。预览仅在本机传输，不转发键鼠，不传音频，不录屏。分身注销后窗口随之关闭。此功能无需安装启动服务或 Lumine 2。[预览原理与状态检查](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/native/README.md#主桌面实时预览)
 
 ### 可选的分身启动服务
 
 这项功能适合经常 **新建分身并启动游戏** 的 Windows 用户。安装时由用户确认一次管理员提示。以后符合条件的组合启动会使用已核验的服务，省去每轮确认。只开分身、单独启动游戏、接回控制器和维护系统组件仍按各自的授权流程处理。
 
-**先点「工具 → 应用自启保护 → 分身启动服务 → 检查安装条件」。** 这个按钮仅请求检查。v0.9.6 支持以下组合。
+**先点「工具 → 应用自启保护 → 分身启动服务 → 检查安装条件」。** 这个按钮仅请求检查。v0.9.7 支持以下组合。
 
 - 当前登录的是本机管理员账户，Windows 同账号子会话和当前用户自启保护已就绪。
 - 已选择上述厂商任务保护，并且当前至少有一项匹配的登录任务需要暂停。
@@ -154,14 +165,14 @@ Windows x64 需要已安装的游戏和可用的 Windows 子会话。主桌面�
 
 确认需要安装后，再委托 Codex 安装。如果预检显示 `FolderProtectionRequired=True`，需要另行同意收紧星铁目录和上级目录的替换权限，安装器会备份原权限。游戏更新时可能需要管理员确认。服务按需启动，只处理固定的游戏启动请求，不更改 Windows 的 [UAC 策略](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/user-account-control/how-it-works)。
 
-安装后在空闲时检查 `node cli.mjs desktop check`。同时看到 `result.startup.service=ready` 和 `result.startup.gameLaunch=service`，才表示本次可以通过服务启动。游戏更新后若提示 `update-required`，先停止启动，按下方步骤核验原目录保护和新版游戏文件。只有用户明确选择核验更新后才运行 `ReviewUpdate`，由用户处理 Windows 提示。卸载前先安全收尾，然后点 **卸载分身服务**，由用户确认并核对原权限恢复结果。卸载 Codex 插件不会自动卸载 Windows 服务。[安装、验证与还原步骤](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/native/README.md#可选的-windows-分身启动服务)
+安装后在空闲时检查 `node cli.mjs desktop check`。同时看到 `result.startup.service=ready` 和 `result.startup.gameLaunch=service`，才表示本次可以通过服务启动。游戏更新后若提示 `update-required`，先停止启动，按下方步骤核验原目录保护和新版游戏文件。只有用户明确选择核验更新后才运行 `ReviewUpdate`，由用户处理 Windows 提示。卸载前先安全收尾，然后点 **卸载分身服务**，由用户确认并核对原权限恢复结果。卸载 Codex 插件不会自动卸载 Windows 服务。[安装、验证与还原步骤](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/native/README.md#可选的-windows-分身启动服务)
 
 ### 可选模型和训练
 
 插件附带源码组件。运行 `node cli.mjs suite` 可将组件展开到私有数据目录，同步当前开关。需要操作原生脚本时，在返回的 `root` 中运行。以下插件命令仍从 `installedPath` 执行。
 
-- [Lumine 2](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/native/lumine/README.md) 限符合条件的 Windows 本地客户端。模型约 19.3 GB，需要 Git、上游安装条件、至少 14 GiB 可用显存和 CUDA 计算能力 8.9。仅在用户明确选择后安装。已有文件用 `node cli.mjs desktop verify` 检查。通过 `desktop on` 开启结构化静默寻路，`desktop off` 使用规则。浏览器不会启用它。`desktop install` 专用于下载 Lumine 2。
-- 训练采样默认关闭。按[训练说明](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.6/vision/README.md)在本机归档、预标、人工复核并独立验证。可运行 `lab status`、`lab collect YYYY-MM-DD`、`lab triage YYYY-MM-DD`、`lab train YYYY-MM-DD`、`lab validate`。训练不会自动部署。
+- [Lumine 2](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/native/lumine/README.md) 限符合条件的 Windows 本地客户端。模型约 19.3 GB，需要 Git、上游安装条件、至少 14 GiB 可用显存和 CUDA 计算能力 8.9。仅在用户明确选择后安装。已有文件用 `node cli.mjs desktop verify` 检查。通过 `desktop on` 开启结构化静默寻路，`desktop off` 使用规则。浏览器不会启用它。`desktop install` 专用于下载 Lumine 2。
+- 训练采样默认关闭。按[训练说明](https://github.com/Naihe0/star-rail-cloud-assistant/blob/v0.9.7/vision/README.md)在本机归档、预标、人工复核并独立验证。可运行 `lab status`、`lab collect YYYY-MM-DD`、`lab triage YYYY-MM-DD`、`lab train YYYY-MM-DD`、`lab validate`。训练不会自动部署。
 
 ## 数据目录和升级
 

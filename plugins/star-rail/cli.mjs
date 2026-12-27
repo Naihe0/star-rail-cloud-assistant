@@ -14,7 +14,7 @@ async function run(argv) {
   if(workspace)process.env.STAR_RAIL_ASSISTANT_HOME=resolve('.local','plugin-state')
   const [command='check',...args]=workspace?argv.slice(1):argv
   if(Number(process.versions.node.split('.')[0])<24)throw Error('请使用 Node.js 24 或更新版本。')
-  if (!['prefer','plan','control','history','status','model','install-model','import-screen','desktop','lab','search','prepare','behavior'].includes(command)&&args.length)throw Error('unexpected-argument')
+  if (!['prefer','plan','control','history','status','model','install-model','import-screen','desktop','lab','search','currency','prepare','behavior'].includes(command)&&args.length)throw Error('unexpected-argument')
   if(workspace&&['init','init-offline','prepare','behavior','desktop','lab','suite','search','plan','prefer','panel','control','model','import-screen'].includes(command)){
     await setupWorkspace(dataHome())
   }
@@ -23,6 +23,12 @@ async function run(argv) {
     case 'prepare':if(args.length<=1)return prepare(dataHome(),{only:args[0]??'all'});break
     case 'suite':return {root:await suite(dataHome(),{sync:true})}
     case 'search':return lookup({query:args.join(' ')})
+    case 'currency': {
+      const [gameVersion,mode,...terms]=args
+      if(gameVersion!=='4.8'||mode!=='standard')throw Error('Usage: node cli.mjs currency 4.8 standard 角色/灵砂 策略/买断制')
+      const options=terms[0]==='--search'?{query:terms.slice(1).join(' ')}:{items:terms}
+      return lookup({source:'currency48',...options})
+    }
     case 'desktop':if(args.length===1)return operate('desktop',{action:args[0]},dataHome());break
     case 'lab':if(args.length<=2)return operate('lab',{action:args[0]??'status',session:args[1]},dataHome());break
     case 'schedule':return callTool('rail_schedule')
@@ -63,7 +69,7 @@ async function run(argv) {
         statement:'const rail = await import('+JSON.stringify(path.href)+')'}
     }
     case 'where': return {plugin:fileURLToPath(new URL('./',import.meta.url)),dataHome:dataHome()}
-    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer | plan | status | history | control | panel | overview | models | model | install-model | import-screen | init-offline | prepare | link-workspace | suite | desktop | lab | schedule | search | behavior')
+    default: throw Error('Usage: node cli.mjs init | check | entry | where | prefer | plan | status | history | control | panel | overview | models | model | install-model | import-screen | init-offline | prepare | link-workspace | suite | desktop | lab | schedule | search | currency | behavior')
   }
   throw Error('unexpected-argument')
 }

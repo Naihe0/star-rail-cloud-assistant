@@ -3,7 +3,7 @@ import { createCuaDriver } from './cua-driver.mjs';
 import { classifyGameFrame, createFrameReader } from './observe-game.mjs';
 import { createWorkflow } from './workflow.mjs';
 import { allowBattlePoll } from './screen-assist.mjs';
-import { isCurrencyOutcome, validCurrencyResultScope } from './currency.mjs';
+import { canContinueCurrencyLoss, isCurrencyOutcome, standardRankRun, validCurrencyResultScope } from './currency.mjs';
 import { battleControlGuard } from './battle-setup.mjs';
 
 const destinations = { field: 'field', training: 'daily', survivalIndex: 'stage',
@@ -39,7 +39,7 @@ function observeCurrencyOutcome(stats, view, capturedAt, start) {
 
 // Only an explicitly verified entry with a stable ID can adjust the HUD.
 // Otherwise preserve the existing result-only authorization.
-async function checkSettings(guard, frame, sequence, stats) {
+async function checkSettings(guard, frame, sequence, stats,discardDelayed=false) {
   if (!guard || guard.closed) return;
   if (frame.observation.readOnly) {
     guard.breakPair();
@@ -47,7 +47,7 @@ async function checkSettings(guard, frame, sequence, stats) {
     return;
   }
   try {
-    return await guard.inspect(frame,sequence);
+    return await guard.inspect(frame,sequence,discardDelayed);
   } finally {
     stats.settings=guard.summary();
   }
@@ -72,7 +72,7 @@ function resultButton(image, view, currency) {
   return [x, y];
 }
 
-function buttonFrame(frame, sequence, config, at) {
+function buttonFrame(frame, sequence, config, at,loss) {
   const { observation, jpeg, rgba } = frame;
   const { family, selectedStageId, currency } = config;
   const cw = family === 'currency';
@@ -80,7 +80,8 @@ function buttonFrame(frame, sequence, config, at) {
   const capture = { width: rgba.width, height: rgba.height, left: 0, top: 0,
     sourceWidth: observation.width, sourceHeight: observation.height };
   const stage = cw ? {
-    flow: 'currency', screen: 'node-result', buttons: ['continue-node'], victory: true,
+    flow: 'currency', screen: 'node-result', buttons: ['continue-node'], victory: !loss,
+    ...(loss?{outcome:loss,startBattle:currency.startBattle,afterBattle:currency.afterBattle}:{}),
     version: currency.version, season: currency.season, runMode: currency.runMode,
     finalNode: currency.finalNode, pendingChoice: currency.pendingChoice, goalSatisfied: currency.goalSatisfied,
   } : {
@@ -95,8 +96,9 @@ function buttonFrame(frame, sequence, config, at) {
 // minutes. Only fresh evidence of ongoing combat buys another 30 s.
 // Never extend explicit timeouts, button ages or post-victory waits.
 function currencyBattleDeadline(start,end,capturedAt,options,stats) {
+  const cap=options.watchLongBattle===true?600_000:300_000;
   if(options.timeoutMs!==undefined || stats.outcome || capturedAt<end-30_000 ||
-      capturedAt>=end || end>=start+300_000)return end;
+      capturedAt>=end || end>=start+cap)return end;
   stats.battleExtensionMs=(stats.battleExtensionMs??0)+30_000;
   return end+30_000;
 }
@@ -156,10 +158,10 @@ export async function runBattleResume(tab, options) {
       signal?.throwIfAborted();
       if (now() >= end) break;
       wait = Math.min(intervalMs, 450);
-      if (!actions.length && stats.outcome?.phase==='outcome-animation' &&
-          stats.outcome.animationMs===undefined && now()-stats.outcome.capturedAt>5000)
-        return finish('agent','战果动画后未出现可核实的按钮。');
+      const animationExpired=!actions.length && stats.outcome?.phase==='outcome-animation' &&
+          stats.outcome.animationMs===undefined && now()-stats.outcome.capturedAt>5000;
       if (frame.mode === 'repeat') {
+        if(animationExpired)return finish('agent','战果动画后未出现可核实的按钮。');
         stats.repeats++;
         if (candidate || misses || actions.length || stats.outcome) {
           if (++misses > 3) return finish('agent', '画面重复，无法确认结算或返回。');
@@ -170,17 +172,38 @@ export async function runBattleResume(tab, options) {
       if (clickedAt !== undefined && capturedAt <= clickedAt) return finish('agent', '需要操作完成后的新截图。');
       const currencyView = cw && !actions.length && await classifyGameFrame(frame.rgba,{scope:'battle'});
       const outcome = currencyView && observeCurrencyOutcome(stats,currencyView,capturedAt,start);
+      // A slow capture can return the actual results table after five
+      // seconds. Inspect that frame before declaring an animation timeout.
+      if(animationExpired && stats.outcome.animationMs===undefined)
+        return finish('agent','战果动画后未出现可核实的按钮。');
+      // A failed promotion can end before the boss. Never click Continue
+      // here. A whole-node rank delegation with an archive may start the
+      // separate terminal verifier, which requires two NEW frames per page.
+      if(!actions.length && eliminatedPage(currencyView) && standardRankRun(currency) &&
+          currency.startBattle===true && currency.afterBattle==='collect' &&
+          options.verifiedBattleEntry===true && typeof onReceipt==='function' &&
+          !frame.observation.readOnly) {
+        const terminal=await runCurrencyResults(tab,{
+          sessionId,cycleId,observe:options.observe,now,signal,record,onReceipt,afterInputAt:capturedAt,
+          intervalMs:Math.min(intervalMs,420),
+          currency:{...currency,finalNode:true,resumeAt:'eliminated'}
+        });
+        return {...terminal,stats:{...stats,observations:stats.observations+terminal.stats.observations,
+          repeats:stats.repeats+terminal.stats.repeats,unknown:stats.unknown+terminal.stats.unknown,
+          terminal:terminal.stats,elapsedMs:now()-start}};
+      }
       if (outcome && currencyView.phase==='outcome-animation') {
         view=currencyView;
         candidate=undefined;
         wait=Math.min(intervalMs,250);
         continue;
       }
-      const setting = !actions.length && !outcome && await checkSettings(settings,frame,sequence,stats);
+      const setting = !actions.length && !outcome && await checkSettings(settings,frame,sequence,stats,
+        cw && !candidate && standardRankRun(currency));
       if (['review','not-confirmed','already-attempted'].includes(setting)) {
         return finish('agent','战斗开关未确认，不重复点击。');
       }
-      if (setting==='confirm' || setting==='sent' || setting==='resized') {
+      if (setting==='confirm' || setting==='sent' || setting==='resized' || setting==='discarded') {
         candidate=undefined;
         wait=180;
         continue;
@@ -190,7 +213,9 @@ export async function runBattleResume(tab, options) {
         // Read-only destination checks after the sole allowed click.
         predictScreen: actions.length && !cw ? options.predictScreen : undefined, expect: Object.keys(destinations),
       }, stats);
-      if (actions.length && view.kind !== 'unknown' && !victoryFamily(view)) {
+      const lingeringLoss=actions.length && receipts.at(-1)?.outcome==='incomplete' &&
+        canContinueCurrencyLoss(currency,view);
+      if (actions.length && view.kind !== 'unknown' && !victoryFamily(view) && !lingeringLoss) {
         if (record) {
           try {
             await record({ jpeg: frame.jpeg, auth: 'ready', reason: 'action-result',
@@ -200,10 +225,22 @@ export async function runBattleResume(tab, options) {
         if (cw && view.kind === 'planeTransition') return finish('agent', '请核实新位面与节点路线。', 'review');
         if (cw && view.kind === 'bossPreview') return finish('agent', '请核实首领预告与敌方词缀。', 'review');
         if (cw && view.choiceKind === 'chimera') return finish('agent', '请先选择兽园奇美拉。', 'choice');
+        if (cw && view.family==='currency' && view.kind==='choice' && view.choiceKind==='duet' && view.readOnly)
+          return finish('agent','梦境交织待选，核实两名共舞角色。','choice');
+        if (cw && view.family==='currency' && view.kind==='choice' && view.choiceKind==='hacker' && view.readOnly)
+          return finish('agent','银狼的骇入效果待选，核实两项再继续。','choice');
+        if (cw && view.family==='currency' && view.kind==='choice' && view.choiceKind==='trailblazer-store' && view.readOnly)
+          return finish('agent','开拓商店已开，核对免费选项和商店专用余额。','choice');
+        if (cw && view.family==='currency' && view.kind==='choice' && view.choiceKind==='black-market' && view.readOnly)
+          return finish('agent','黑市已开，核实商品、报价和余款。','choice');
+        if (cw && view.family==='currency' && view.kind==='preparation' && view.alternate==='tea-break')
+          return finish('agent','已到幕后茶歇。核对商店，可先搜索或购买，另行选择入口。','choice');
         if (cw && view.kind === 'strategy' && view.choiceKind === 'investment') {
           return finish('agent', '已进入投资选择，请核实候选。', 'choice');
         }
         if (cw && view.kind === 'currencyNotice' && view.family === 'currency') {
+          if(view.phase==='special-preparation')return finish('agent',
+            '已到特殊节点，核对商店和右侧入口后再选择。','choice');
           return finish('agent', '已到货币战争节点提示，请核对本次选择或过场。', 'currency');
         }
         const next = cw ? (view.kind === 'preparation' && view.family === family && 'currency')
@@ -223,7 +260,7 @@ export async function runBattleResume(tab, options) {
         wait = settings && !settings.closed ? Math.min(500,intervalMs) : intervalMs;
         continue;
       }
-      if (view.kind === 'unknown' || (actions.length && victoryFamily(view) === family)) {
+      if (view.kind === 'unknown' || lingeringLoss || (actions.length && victoryFamily(view) === family)) {
         if (view.kind === 'unknown') stats.unknown++;
         // A label can survive only one of the two capture widths. Such a
         // loop used to reset misses on each first match until timeout.
@@ -244,23 +281,26 @@ export async function runBattleResume(tab, options) {
         wait = Math.min(intervalMs, 850);
         continue;
       }
-      if (actions.length || victoryFamily(view) !== family) return finish('agent', '战斗类型或结算页与授权不符。');
+      const loss=cw && options.verifiedBattleEntry===true && !frame.observation.readOnly &&
+        canContinueCurrencyLoss(currency,view);
+      if (actions.length || (!loss && victoryFamily(view) !== family)) return finish('agent', '战斗类型或结算页与授权不符。');
       const at = resultButton(frame.rgba, view, cw);
       if (!at) return finish('agent', '未确认结算按钮可用。');
       if (!candidate) {
-        candidate = { width, height, preferredWidth, capturedAt };
+        candidate = { width, height, preferredWidth, capturedAt, loss };
         misses = 0;
         continue;
       }
+      if(candidate.loss!==loss)return finish('agent','两帧战果不一致，核对当前结算。');
       if (width !== candidate.width || height !== candidate.height) return finish('agent', '点击区域已改变。');
       if (now() - candidate.capturedAt > 15_000) return finish('agent', '首张结算截图已过期。');
-      current = buttonFrame(frame, sequence, config, at);
+      current = buttonFrame(frame, sequence, config, at,loss?view:undefined);
       const observed = await driver.observe();
       const decision = decide(observed);
       if (decision.mode !== 'action' || decision.action !== current.controls[0].action) {
         return finish('agent', decision.reason);
       }
-      const receipt = { source: 'battleResult', family, capturedAt };
+      const receipt = { source: 'battleResult', family, capturedAt,...(loss?{outcome:'incomplete'}:{}) };
       await onReceipt?.(receipt, frame.jpeg);
       receipts.push(receipt);
       signal?.throwIfAborted();
@@ -283,6 +323,16 @@ const finale = [
   ['team', 'result-team', 'next-team', 'currency.nextTeam'],
   ['damage', 'run-result', 'return-to-hub', 'currency.returnToHub'],
 ];
+const lossFinale = [
+  ['eliminated', ...finale[0].slice(1)],
+  ['loss-rating', ...finale[1].slice(1)],
+  ['loss-team', ...finale[2].slice(1)],
+  finale[3],
+];
+function eliminatedPage(view) {
+  return view?.family==='currency' && view.kind==='currencyResult' && view.phase==='eliminated' &&
+    view.language==='zh' && view.eliminated===true && !view.assist && !view.readOnly;
+}
 
 // An explicit, terminal-only flow. Never reuse the ordinary continue button,
 // skip a receipt, infer victory from a grade, or retry an uncertain click.
@@ -296,7 +346,8 @@ export async function runCurrencyResults(tab, options) {
   const actions = [], receipts = [];
   // A handoff can resume only at the explicitly reviewed page. Do not infer a
   // skipped page or reuse receipts from an earlier invocation.
-  let index = finale.findIndex(([phase]) => phase === (currency.resumeAt ?? 'victory'));
+  let pages=lossFinale.slice(0,3).some(([phase])=>phase===currency.resumeAt)?lossFinale:finale;
+  let index = pages.findIndex(([phase]) => phase === (currency.resumeAt ?? 'victory'));
   let current, first, lastClick = -Infinity, wait = 0, misses = 0, view;
   const finish = (mode, reason) => ({ mode, reason, next: mode === 'done' ? 'currency' : mode === 'stop' ? 'stop' : 'review',
     actions, receipts, view: mode === 'stop' ? undefined : view, stats: { ...stats, elapsedMs:now() - start } });
@@ -340,17 +391,20 @@ export async function runCurrencyResults(tab, options) {
       const { capturedAt, width, height } = observation;
       if (capturedAt <= lastClick) return finish('agent','缺少操作后的新画面。');
       view = await classifyGameFrame(rgba, { scope:'battle' });
+      if(!index && !first && !actions.length && currency.resumeAt===undefined &&
+          standardRankRun(currency) && eliminatedPage(view))pages=lossFinale;
       const outcome = !index && observeCurrencyOutcome(stats,view,capturedAt,start);
       if (outcome && view.phase==='outcome-animation') {
         first=undefined;
         wait=Math.min(intervalMs,250);
         continue;
       }
-      const setting = !index && !outcome && await checkSettings(settings,frame,sequence,stats);
+      const setting = !index && !outcome && await checkSettings(settings,frame,sequence,stats,
+        !first && !actions.length && standardRankRun(currency));
       if (['review','not-confirmed','already-attempted'].includes(setting)) {
         return finish('agent','战斗开关未确认，不重复点击。');
       }
-      if (setting==='confirm' || setting==='sent' || setting==='resized') {
+      if (setting==='confirm' || setting==='sent' || setting==='resized' || setting==='discarded') {
         first=undefined;
         wait=180;
         continue;
@@ -363,24 +417,30 @@ export async function runCurrencyResults(tab, options) {
         wait = Math.max(wait, 950);
         continue;
       }
-      if (index === 1 && actions.length && currency.runMode === 'standard' &&
+      if (pages===finale && index === 1 && actions.length && currency.runMode === 'standard' &&
           view.kind === 'currencyNotice' && view.phase === 'promotion') {
         first = undefined;
         stats.promotionFrames = (stats.promotionFrames ?? 0) + 1;
         if (++misses > 24) return finish('agent','职级动画后未出现可核实的下一步。');
         continue;
       }
-      if (view.kind === 'unknown' || (actions.length && view.kind === 'currencyResult' && view.phase === finale[index - 1][0])) {
+      if (view.kind === 'unknown' || (actions.length && view.kind === 'currencyResult' && view.phase === pages[index - 1][0])) {
         first = undefined;
         stats.unknown += Number(view.kind === 'unknown');
         if (++misses > 12) return finish('agent','结算页没有按预期切换，保留最后一次操作。');
         continue;
       }
-      if (index === finale.length && view.kind === 'currencyHub') return finish('done','已保存本局记录并返回货币战争首页。');
-      const step = finale[index];
+      if (index === pages.length && view.kind === 'currencyHub') return finish('done','已保存本局记录并返回货币战争首页。');
+      const step = pages[index];
       if (!step || view.kind !== 'currencyResult' || view.phase !== step[0]) {
         return finish('agent','当前页面与本局结算顺序不符。');
       }
+      if(pages===lossFinale && (!standardRankRun(currency) || view.assist || view.readOnly ||
+          view.language==='en' || index<3 && (view.language!=='zh' || view.eliminated!==true)))
+        return finish('agent','本页缺少标准博弈落败结算凭据。');
+      if(view.promoted && (!standardRankRun(currency) || view.assist || view.language!=='zh' ||
+          pages!==finale || ![1,2].includes(index)))
+        return finish('agent','需核实标准博弈晋升赛的职级和结算页。');
       if (view.language === 'en' && (currency.runMode !== 'standard' || currency.version !== '4.8')) {
         return finish('agent','英文终局目前仅核验过 4.8 标准博弈。');
       }
@@ -389,19 +449,22 @@ export async function runCurrencyResults(tab, options) {
       if (!at || observation.readOnly) return finish('agent','未核实可用的结算控件。');
       const buttonY = at[1] / rgba.height;
       if (!first) {
-        first = { width, height, capturedAt, language:view.language, buttonY };
+        first = { width, height, capturedAt, language:view.language, promoted:view.promoted, buttonY };
         continue;
       }
       if (first.width !== width || first.height !== height || first.language !== view.language ||
+          first.promoted!==view.promoted ||
           Math.abs(first.buttonY - buttonY) > .005 || now() - first.capturedAt > 15_000) {
         return finish('agent','两次画面的点击区域不一致或画面过期。');
       }
       const capture = { width:rgba.width, height:rgba.height, left:0, top:0, sourceWidth:width, sourceHeight:height };
       current = { flow:'currency', version:currency.version, season:currency.season, runMode:currency.runMode,
-        screen, buttons:[button], victory:true, finalNode:true, pendingChoice:false, jpeg,
+        screen, buttons:[button], victory:pages===finale, finalNode:true, pendingChoice:false, jpeg,
+        ...(pages===lossFinale?{eliminated:true,resultPhase:phase}:{}),
         controls:[{ action, enabled:true, at, sequence, capture }],
         observation:{ ...observation, sequence, stateKey:screen, screenVerified:true } };
-      const receipt = { source:'currency-' + phase, family:'currency', capturedAt };
+      const receipt = { source:'currency-' + phase, family:'currency', capturedAt,
+        ...(pages===lossFinale?{outcome:'eliminated'}:{}) };
       await onReceipt({ ...receipt }, Buffer.from(jpeg));
       receipts.push(receipt);
       current.resultRecorded = true;

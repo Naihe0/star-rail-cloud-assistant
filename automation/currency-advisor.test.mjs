@@ -208,6 +208,46 @@ test('standard supply, team and shop use the current mode, including the net gai
   assert.doesNotMatch(lineup.candidates[0].reasons.join(' '),/达到 2 人档/);
 });
 
+test('a must-win shop distinguishes an upgrade now from an unaffordable second copy',()=>{
+  const cards=['知更鸟','真珠','风堇','云璃','符玄'];
+  const guide={front:['飞霄'],back:['真珠','风堇','知更鸟'],core:['飞霄','风堇']};
+  const state={guide,reserve:0,freeBench:1,owned:['飞霄','真珠','风堇'],
+    starReady:[],chasing:['风堇'],powerNow:{field:['飞霄','真珠','风堇'],twoAway:['风堇']}};
+  const opts={...standard,version:'4.8'};
+  const offers=cards.map((name,i)=>({id:'s'+(i+1),name,cost:[2,1,4,2,3][i]}));
+  const shop={coins:8,complete:true,refreshCost:2,freeRefresh:false,unresolved:[],offers};
+  const view={kind:'preparation',family:'currency',shopOpen:true};
+  const compare=(change={},board={})=>compareCurrencyShop({...view,shop:{...shop,...board}},
+    {...opts,state:{...state,...change}});
+  assert.deepEqual(compare({powerNow:undefined}).preferredIds,['s3']);
+  const r=compare();
+  assert.equal(r.noPurchase,true);
+  assert.deepEqual(r.preferredIds,[]);
+  assert.equal(r.candidates[2].impact,'bench');
+  assert.match(r.candidates[2].reasons.join(' '),/4 金.*6 金/);
+  assert.match(compare({},{freeRefresh:true}).candidates[2].reasons.join(' '),/4 金.*4 金/);
+  assert.deepEqual(compare({starReady:['真珠']}).preferredIds,['s2']);
+  assert.deepEqual(compare({powerNow:{field:state.owned,deploy:['知更鸟']}}).preferredIds,['s1']);
+  const alternate={front:['飞霄'],back:['真珠'],core:['飞霄']};
+  assert.equal(compare({guide:alternate}).noPurchase,true);
+  assert.match(compare({guide:alternate}).candidates[2].reasons.join(' '),/临场调整.*4 金.*6 金/);
+  assert.deepEqual(compare({guide:alternate,starReady:['风堇'],powerNow:{field:state.owned}}).preferredIds,['s3']);
+  assert.ok(compare({guide:alternate,powerNow:undefined}).missing.length);
+  const paired={offers:offers.map((v,i)=>i===3?{...offers[2],id:'s4'}:v)};
+  const pair=compare({},paired);
+  assert.deepEqual(pair.preferredIds,['s3']);
+  assert.deepEqual(pair.candidates[2].pair,{otherId:'s4',cost:8});
+  assert.equal(compare({reserve:1},paired).noPurchase,true);
+  assert.equal(compare({freeBench:0},paired).noPurchase,true);
+  for(const change of [{powerNow:true},{powerNow:{field:['未持有']}},
+    {powerNow:{field:['飞霄'],deploy:['飞霄']}},{powerNow:{field:[],twoAway:['真珠']}},
+    {starReady:['风堇']},{powerNow:{field:state.owned,twoAway:'风堇'}}]) {
+    const invalid=compare(change);
+    assert.deepEqual(invalid.preferredIds,[]);
+    assert.ok(invalid.missing.length);
+  }
+});
+
 test('shop scores only a complete frame and respects per-run stop and chase targets', () => {
   const offers = ['大黑塔','星期日','缇宝','阿格莱雅','阿格莱雅'].map((name,i) =>
     ({id:'s'+(i+1),name,cost:[2,2,4,5,5][i]}));

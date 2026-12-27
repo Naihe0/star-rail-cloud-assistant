@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { currencyActions, decideCurrency } from './currency.mjs';
+import { currencyActions, decideCurrency, isCurrencyIntermission, isCurrencyOutcome } from './currency.mjs';
+
+test('post-win destination hints never become results or actionable prompts',()=>{
+  for(const page of [{kind:'bossPreview'},{kind:'planeTransition'},
+    {kind:'choice',choiceKind:'hacker',readOnly:true},
+    {kind:'choice',choiceKind:'duet',readOnly:true},
+    {kind:'choice',choiceKind:'black-market',readOnly:true}]){
+    const v={...page,family:'currency'};
+    assert.equal(isCurrencyIntermission(v),true);
+    assert.equal(isCurrencyOutcome(v),false);
+    assert.equal(isCurrencyIntermission({...v,assist:{readOnly:true}}),false);
+    assert.equal(isCurrencyIntermission({...v,family:'other'}),false);
+  }
+  for(const page of [{kind:'choice',choiceKind:'hacker'},{kind:'battleResult'},
+    {kind:'choice',choiceKind:'duet'},
+    {kind:'choice',choiceKind:'black-market'},{kind:'currencyResult'},{kind:'choice',readOnly:true}])
+    assert.equal(isCurrencyIntermission({...page,family:'currency'}),false);
+});
 
 const current = { version: '4.7', season: 'Voyage Into the Canvas' };
 const playing = { ...current, goal: { kind: 'rank', runMode: 'standard' }, runMode: 'standard' };

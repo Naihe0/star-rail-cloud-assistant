@@ -7,6 +7,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32.SafeHandles;
 
 namespace RailLocal {
 internal static partial class Worker {
@@ -30,12 +31,44 @@ internal static partial class Worker {
               (e is InvalidOperationException || e is Microsoft.CSharp.RuntimeBinder.RuntimeBinderException ?
                   e.Message : new StackTrace(e).GetFrame(0).GetMethod().Name));
     }
+    // Process.SessionId / ProcessName on .NET Framework can enumerate the
+    // process list on every mouse sample. Query only the two bound PIDs.
+    // Nothing is cached across samples, including a successful check.
+    [DllImport("kernel32.dll",SetLastError=true)]
+    static extern bool ProcessIdToSessionId(int pid,out int session);
+    [DllImport("kernel32.dll",EntryPoint="OpenProcess",SetLastError=true)]
+    static extern SafeProcessHandle OpenIdentityProcess(uint access,bool inherit,int pid);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    static extern bool GetProcessTimes(SafeProcessHandle handle,out long created,out long exit,out long kernel,out long user);
+    [DllImport("kernel32.dll",SetLastError=true,CharSet=CharSet.Unicode,ExactSpelling=true)]
+    static extern bool QueryFullProcessImageNameW(SafeProcessHandle handle,uint flags,System.Text.StringBuilder path,ref int length);
+    [DllImport("kernel32.dll",SetLastError=true)]
+    static extern uint WaitForSingleObject(SafeProcessHandle handle,uint timeout);
+    static bool InSession(int pid,int expected) {
+        int session;
+        return pid>0 && expected>0 && ProcessIdToSessionId(pid,out session) && session==expected;
+    }
+    static bool MatchesLiveHost(int pid,int session,long birth) {
+        const uint QueryLimitedInformation=0x1000, Synchronize=0x100000, WaitTimeout=258;
+        using(var h=OpenIdentityProcess(QueryLimitedInformation|Synchronize,false,pid)) {
+            long created,exit,kernel,user;
+            if (h.IsInvalid || !GetProcessTimes(h,out created,out exit,out kernel,out user) ||
+                created!=birth || !InSession(pid,session)) return false;
+            var path=new System.Text.StringBuilder(512);
+            int length=path.Capacity;
+            if(!QueryFullProcessImageNameW(h,0,path,ref length)) {
+                if(Marshal.GetLastWin32Error()!=122)return false;
+                path=new System.Text.StringBuilder(32768);
+                length=path.Capacity;
+                if(!QueryFullProcessImageNameW(h,0,path,ref length))return false;
+            }
+            return length>0 && length==path.Length && Path.GetFileName(path.ToString())=="RailHost.exe" &&
+                WaitForSingleObject(h,0)==WaitTimeout;
+        }
+    }
     static void MatchHost() {
         Isolation.CheckPair(parent,child,epoch);
-        using(var host=Process.GetProcessById(hostPid)) {
-            if (host.StartTime.ToUniversalTime().ToFileTimeUtc()!=hostStart || host.SessionId!=parent ||
-                host.ProcessName!="RailHost" || host.HasExited) throw new InvalidOperationException("stale-host");
-        }
+        if(!MatchesLiveHost(hostPid,parent,hostStart))throw new InvalidOperationException("stale-host");
     }
     static void Guard() {
         if(File.Exists(Path.Combine(Dir,"manual.flag"))) throw new InvalidOperationException("manual-mode");
@@ -212,7 +245,7 @@ internal static partial class Worker {
         if (!RegularDesktop()) throw new InvalidOperationException("secure-or-locked-desktop");
         if (target==IntPtr.Zero || Isolation.GetForegroundWindow()!=target ||
             Isolation.GetWindowThreadProcessId(target,out actual)==0 || actual!=pid ||
-            Process.GetProcessById(actual).SessionId!=child)
+            !InSession(actual,child))
             throw new InvalidOperationException("window-not-active-in-child");
     }
     static void CheckTarget(IntPtr target,int pid,Point? cursor,bool focusTest) {

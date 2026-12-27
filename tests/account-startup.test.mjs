@@ -6,6 +6,7 @@ import {mkdtemp,readFile,readdir,unlink,rmdir,writeFile,mkdir,rm} from 'node:fs/
 import {join,resolve,dirname,basename} from 'node:path'
 import {tmpdir} from 'node:os'
 import {fileURLToPath} from 'node:url'
+import {psEnv} from '../plugins/star-rail/lib/suite.mjs'
 
 const run=promisify(execFile)
 const src=file=>fileURLToPath(new URL('../native/windows/'+file,import.meta.url))
@@ -159,6 +160,6 @@ test('Windows PowerShell routes dynamic starts only with current consent and a c
     "'verified'"
   ].join('\n'))
   const {stdout}=await run(ps,['-NoProfile','-NonInteractive','-File',fixture],
-    {cwd:dir,env:{...process.env,LOCALAPPDATA:dir,PSModulePath:join(dirname(ps),'Modules')},windowsHide:true,timeout:15000})
+    {cwd:dir,env:{...psEnv(ps),LOCALAPPDATA:dir},windowsHide:true,timeout:15000})
   assert.equal(stdout.trim(),'verified')
 })

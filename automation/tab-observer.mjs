@@ -4,6 +4,26 @@ import { Buffer } from 'node:buffer';
 // Only an unchanged JPEG from this observer can reuse the checked pixels.
 // The evidence is private and single-use, never trusted from the caller.
 const originals = new WeakMap();
+const reviewCopies = new WeakMap();
+
+// Keep the verifier's JPEG separate from the transport. Only a copy made
+// here can hand the decoded pixels back to this exact capture. The caller
+// cannot supply pixels, and editing its decode cannot affect the observer.
+export function copyViewportForReview(screenshot) {
+  const copy = Buffer.from(screenshot);
+  reviewCopies.set(copy, screenshot);
+  return copy;
+}
+
+export async function decodeReviewViewport(jpeg) {
+  const capture = reviewCopies.get(jpeg);
+  if (!capture) return decodeTrainingJpeg(jpeg);
+  reviewCopies.delete(jpeg);
+  const bytes = Buffer.from(jpeg);
+  const image = await decodeTrainingJpeg(bytes);
+  originals.set(capture, {bytes, pixels: new WeakRef(image)});
+  return { ...image, data: new Uint8Array(image.data) };
+}
 
 export function takeDecodedViewport(frame, jpeg) {
   const original = originals.get(frame);
@@ -56,7 +76,7 @@ export function createTabObserver(tab, verify, { captureViewport } = {}) {
       return { observation: evidence };
     }
     const bytes = Buffer.from(ArrayBuffer.isView(screenshot) ? screenshot : new Uint8Array(screenshot));
-    const image = await decodeTrainingJpeg(bytes);
+    const image = takeDecodedViewport(screenshot, bytes) ?? await decodeTrainingJpeg(bytes);
     const { width = image.width, height = image.height, coordinateSpace = 'tab-click' } = evidence;
     if (coordinateSpace !== 'tab-click' || (evidence.width === undefined) !== (evidence.height === undefined) ||
         ![width, height].every(n => Number.isSafeInteger(n) && n > 0) ||

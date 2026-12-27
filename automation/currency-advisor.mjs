@@ -35,15 +35,15 @@ const standardOffers = new Map([
   ['Delayed Returns', ['战斗经过 60 行动值后，全队伤害增幅提高 40%。', 'delayed-damage']],
 ]);
 
-function standardInvestment(options, state, frame) {
+function standardInvestment(options, state, resolve) {
   const candidates = options.map(option => {
     const row = result(option.id);
-    const local = standardCard(frame,'investment',option.name);
+    const local = resolve(option.name);
     const fact = local ? [local.effect,local.goal] : standardOffers.get(option.name);
     if (!fact) row.missing.push('请核对标准博弈新卡牌。');
     else {
       row.reasons.push(fact[0]);
-      row.priority = Number(fact[1] === state.investmentGoal);
+      row.priority = Number(named(fact[1]) && fact[1] === state.investmentGoal);
     }
     return row;
   });
@@ -398,9 +398,51 @@ function guideMatch(option, state, row) {
   } else row.reasons.push('尚未持有该阵容的核心。');
 }
 
-function shopMatch(option, state, row) {
+// Optional last-life / boss advice. This is evidence about the current turn,
+// not a fixed HP threshold, a commitment to spend, or an automatic click.
+function helpsThisBattle(option,state,row,offers) {
+  const p=state.powerNow;
+  if(p===undefined)return true;
+  const {name,id,cost,owned,upgrades}=option;
+  const active=p.field.includes(name);
+  if(active && !owned || p.twoAway?.includes(name) && upgrades) {
+    row.missing.push('上场名单、持有状态与升星提示冲突。');
+    return false;
+  }
+  if(active && upgrades) {
+    row.impact='upgrade';
+    return true;
+  }
+  if(!active && p.deploy?.includes(name)) {
+    row.impact='deploy';
+    add(row,4,'已核实本轮可以直接上场或替换。');
+    return true;
+  }
+  row.impact='bench';
+  if(!p.twoAway?.includes(name)) {
+    row.reasons.push('暂未核实本战能上场或升星，先作为后续候选。');
+    return false;
+  }
+  const other=offers.find(c=>c.id!==id && c.name===name && c.cost===cost && c.owned && !c.upgrades);
+  const budget=state.gold-state.reserve;
+  if(other && name!=='星神★阿哈' && 2*cost<=budget) {
+    row.impact='pair';
+    row.pair={otherId:other.id,cost:2*cost};
+    add(row,6,'需要同货架两张一起买才升星，先核实两格和总价。');
+    return true;
+  }
+  row.reasons.push('只买这一张还不能升星。');
+  if(!other && count(state.refreshCost) && name!=='星神★阿哈') {
+    const need=state.refreshCost+cost;
+    row.reasons.push(`按当前报价，买后可用 ${budget-cost} 金，再刷新一次并买同价卡至少要 ${need} 金。`);
+  }
+  return false;
+}
+
+function shopMatch(option, state, row, offers) {
   const { guide, gold, reserve, freeBench, openSlots, oneShort } = state;
   const { name, cost, upgrades, owned } = option;
+  const playsNow=n=>state.powerNow?.field.includes(n) || state.powerNow?.deploy?.includes(n);
   if (!guideValid(guide) || ![gold,reserve,freeBench,cost].every(count) || cost < 1 ||
       !named(name) || typeof upgrades !== 'boolean' || typeof owned !== 'boolean' || (upgrades && !owned)) {
     row.missing.push('核对攻略、局内金币、保留金额、备战席空位、价格和升星提示。');
@@ -413,7 +455,7 @@ function shopMatch(option, state, row) {
   }
   if (state.chasing !== undefined && (!names(state.chasing) ||
       state.chasing.some(n => state.finished?.includes(n) || !guide.core.includes(n) &&
-        !guide.front.includes(n) && !guide.back.includes(n)))) {
+        !guide.front.includes(n) && !guide.back.includes(n) && !playsNow(n)))) {
     row.missing.push('核对本轮追卡目标，排除已完成或不在当前阵容中的角色。');
     return;
   }
@@ -425,21 +467,24 @@ function shopMatch(option, state, row) {
     row.reasons.push('超出本轮可用金币或缺少空位。');
     return;
   }
-  if (!guide.front.includes(name) && !guide.back.includes(name)) {
+  const inGuide=guide.front.includes(name) || guide.back.includes(name);
+  if (!inGuide && !playsNow(name)) {
     row.reasons.push('不在已选攻略的阵容内。');
     return;
   }
+  if(!inGuide)row.reasons.push('攻略外的临场调整，按本轮实际阵容判断。');
   if ((openSlots !== undefined || oneShort !== undefined) &&
       (!count(openSlots) || !names(oneShort) ||
        (!owned && openSlots && oneShort.length && (!names(option.bonds) || !option.bonds.length)))) {
     row.missing.push('核对可上阵空位、差一人的羁绊和可补位角色的本局羁绊。');
     return;
   }
+  if(!helpsThisBattle(option,state,row,offers))return;
   if (guide.core.includes(name)) add(row, 8, '攻略核心。');
   if (state.chasing?.includes(name)) add(row, 5, '在本轮明确追卡名单中。');
   if (upgrades) add(row, 7, '本次购买能直接升星。');
   if (!owned) add(row, 4, '补齐攻略中尚缺的成员。');
-  if (row.priority) addBuild(row, state, name, guide.front.includes(name) ? 'front' : 'back');
+  if (row.priority && inGuide) addBuild(row, state, name, guide.front.includes(name) ? 'front' : 'back');
   if (!owned && openSlots > 0 && oneShort.length) {
     const activates = option.bonds.filter(b => oneShort.includes(b));
     if (activates.length) add(row, 4 * activates.length, '补入空位可激活下一档 ' + activates.join('、'));
@@ -580,15 +625,26 @@ export function compareCurrencyShop(view, scope, extra) {
     bonds:lookup(name, 'lineup-character', scope.runMode, extra)?.fields.bondsZh,
   }));
   const state = { ...scope.state, gold: scope.state.gold ?? view.shop.coins };
+  if(state.powerNow!==undefined)state.refreshCost=view.shop.freeRefresh===true?0:view.shop.refreshCost;
   return adviseCurrency({ ...scope, state, kind:'shop', candidates }, extra);
 }
 
 function guideAdvice(frame) {
   const { kind, state = {}, runMode } = frame;
+  if(kind==='shop' && state.powerNow!==undefined) {
+    const p=state.powerNow;
+    if(!object(p) || !names(p.field) || p.deploy!==undefined && !names(p.deploy) ||
+        p.twoAway!==undefined && !names(p.twoAway) ||
+        state.starReady!==undefined && !names(state.starReady) || state.finished!==undefined && !names(state.finished) ||
+        p.deploy?.some(n=>p.field.includes(n)) || p.twoAway?.some(n=>!p.field.includes(n)) ||
+        state.owned!==undefined && (!names(state.owned) || p.field.some(n=>!state.owned.includes(n))) ||
+        p.twoAway?.some(n=>state.starReady?.includes(n) || state.finished?.includes(n)))
+      return {candidates:[],preferredIds:[],missing:['核对上场、可直接换入和还差两张升星的名单。']};
+  }
   const candidates = frame.candidates.map(option => {
     const row = result(option.id);
     if (kind === 'guide') guideMatch(option, state, row);
-    else if (kind === 'shop') shopMatch(option, state, row);
+    else if (kind === 'shop') shopMatch(option, state, row, frame.candidates);
     else loadoutMatch(option, state, row, kind, runMode);
     return row;
   });
@@ -642,9 +698,12 @@ export function adviseCurrency(frame, extra) {
     return empty('需要本帧完整候选及互不重复的标识。');
   }
   const state = { ...frame.state, [supplements]:extra };
-  if (frame.version === '4.8' && frame.runMode === 'standard' && frame.kind === 'investment' &&
-      options.some(c => standardOffers.has(c.name) || standardCard(frame,'investment',c.name)))
-    return standardInvestment(options, state, frame);
+  if (frame.version === '4.8' && frame.runMode === 'standard' && frame.kind === 'investment') {
+    const resolve=name=>standardCard(frame,'investment',name) ?? (named(name)?
+      extra?.find(r=>r.kind==='investment' && formKey(r.name)===formKey(name))?.standard:undefined);
+    if(options.some(c=>standardOffers.has(c.name) || resolve(c.name)))
+      return standardInvestment(options,state,resolve);
+  }
   if (guided) return guideAdvice({...frame,state});
   const records = frame.kind === 'lineup' ? [] : options.map(c =>
     lookup(c.name, frame.kind === 'supply' ? 'lineup-character' : 'investment', frame.runMode, extra));

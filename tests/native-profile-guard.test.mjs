@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { promisify } from 'node:util';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, rmdir, unlink } from 'node:fs/promises';
+import { mkdtemp, readFile, rmdir, unlink, writeFile, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +10,119 @@ import { fileURLToPath } from 'node:url';
 const run = promisify(execFile);
 const local = name => fileURLToPath(new URL(name, import.meta.url));
 const native = name => local('../native/windows/'+name);
+
+test('isolated guide shutdown can only request a normal close of the original game',async()=>{
+  const game=await readFile(native('Worker.Game.cs'),'utf8');
+  const pipe=await readFile(native('Worker.Pipe.cs'),'utf8');
+  const client=await readFile(local('../native/client.mjs'),'utf8');
+  const close=game.slice(game.indexOf('static bool CloseGameBehindGuide()'),game.indexOf('static IntPtr GameWindow()'));
+  for(const proof of ['Guard();','!RegularDesktop()','!InSession(game.Id,child)',
+    'game.StartTime.ToFileTimeUtc()!=startStamp','Process.GetProcessesByName("StarRail").Length!=1',
+    '!IsWindowEnabled(hwnd)','!IsWindowVisible(hwnd)','pid!=game.Id','"UnityWndClass"','"Chrome_WidgetWin_1"',
+    'browser.SessionId!=child','browser.ProcessName!="chrome"','browser.MainWindowHandle!=fg',
+    'browser.StartTime.ToFileTimeUtc()<=startStamp','Isolation.GetForegroundWindow()!=fg','game.MainWindowHandle!=hwnd'])
+    assert.ok(close.includes(proof),proof);
+  assert.match(close,/return game\.CloseMainWindow\(\);/);
+  assert.doesNotMatch(close,/browser\.Close|\.Kill\(|SendInput|SendMessage|PostMessage|SetForegroundWindow|keybd_event|mouse_event/);
+  assert.match(pipe,/line=="close-behind-guide" && replayHandle==IntPtr\.Zero\) \{\s+ticket=null;\s+return new \{ok=CloseGameBehindGuide\(\)\}/);
+  assert.match(pipe,/line=="close-game" && replayHandle==IntPtr\.Zero\) \{\s+ticket=null;\s+GameWindow\(\);/);
+  const caller=client.slice(client.indexOf('export async function closeBehindGuide'),client.indexOf('export async function openNativeSession'));
+  assert.match(caller,/expected\.replay!==false[\s\S]*!checkBinding\(expected\)\(identity\)[\s\S]*!checkBinding\(identity\)\(status\)[\s\S]*status\.status!=='window-not-active-in-child'/);
+});
+
+test('Windows frame guard checks a live process, its session, image name and exact start time',
+  {skip:process.platform!=='win32'},async()=>{
+    const dir=await mkdtemp(join(tmpdir(),'rail-frame-check-'));
+    const compiler=join(process.env.WINDIR,'Microsoft.NET','Framework64','v4.0.30319','csc.exe');
+    const src=join(dir,'Probe.cs'),worker=join(dir,'LocalWorker.cs');
+    const exe=join(dir,'IdentityFixture.exe'),other=join(dir,'WrongImage.exe');
+    try {
+      const code=await readFile(native('Worker.cs'),'utf8');
+      assert.ok(code.includes('Isolation.CheckPair(parent,child,epoch);'));
+      await writeFile(worker,code.replace('"RailHost.exe"','"IdentityFixture.exe"'));
+      await writeFile(src,`using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+namespace RailLocal {
+internal static partial class Worker {
+    static bool SameSamples(int sw,int sh,int w,int h) {
+        var fmt=PixelFormat.Format24bppRgb;
+        using(var src=new Bitmap(sw,sh,fmt))
+        using(var dst=new Bitmap(w,h,fmt)) {
+            var a=src.LockBits(new Rectangle(Point.Empty,src.Size),ImageLockMode.WriteOnly,fmt);
+            int pitch=a.Stride;
+            byte[] bytes=new byte[pitch*sh];
+            new Random(409).NextBytes(bytes);
+            Marshal.Copy(bytes,0,a.Scan0,bytes.Length);
+            src.UnlockBits(a);
+            Resize(src,dst);
+            var b=dst.LockBits(new Rectangle(Point.Empty,dst.Size),ImageLockMode.ReadOnly,fmt);
+            int stride=b.Stride;
+            byte[] result=new byte[stride*h];
+            Marshal.Copy(b.Scan0,result,0,result.Length);
+            dst.UnlockBits(b);
+            double dx=(double)sw/w,dy=(double)sh/h;
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)for(int c=0;c<3;c++) {
+                int t=(int)((y+.25)*dy)*pitch,u=(int)((y+.75)*dy)*pitch;
+                int l=(int)((x+.25)*dx)*3+c,r=(int)((x+.75)*dx)*3+c;
+                int expected=(bytes[t+l]+bytes[t+r]+bytes[u+l]+bytes[u+r]+2)>>2;
+                if(result[y*stride+x*3+c]!=expected)return false;
+            }
+            return true;
+        }
+    }
+    public static int Probe(bool goodName) {
+        using(var p=Process.GetCurrentProcess()) {
+            int id=p.Id, s=p.SessionId;
+            long birth=p.StartTime.ToFileTimeUtc();
+            if(MatchesLiveHost(id,s,birth)!=(s>0 && goodName))return 1;
+            if(MatchesLiveHost(id,s+1,birth) || MatchesLiveHost(id,s,birth+1))return 2;
+            if(InSession(0,s) || InSession(id,s+1) || InSession(id,s)!=(s>0))return 3;
+            if(MatchesLiveHost(0,s,birth))return 4;
+            if(!SameSamples(1920,1080,1280,720) || !SameSamples(99,51,66,34) ||
+               !SameSamples(1919,1080,1280,720) || !SameSamples(1920,1080,1280,721))return 5;
+            long due=0;
+            if(StraightDragPause(0,ref due)!=18 || due!=18 ||
+               StraightDragPause(22,ref due)!=14 || due!=36 ||
+               StraightDragPause(151,ref due)!=8 || due!=159 ||
+               StraightDragPause(160,ref due)!=17 || due!=177)return 6;
+            long tick=0;
+            due=0;
+            for(int j=0;j<96;j++) {
+                tick+=j%7;
+                int pause=StraightDragPause(tick,ref due);
+                if(pause<8 || pause>18 || tick+pause!=18*(j+1))return 7;
+                tick+=pause;
+            }
+            Console.WriteLine("verified");
+            return 0;
+        }
+    }
+}
+internal static class Probe {
+    public static int Main(string[] args) { return Worker.Probe(args.Length==0); }
+}
+}`);
+      const related=(await readdir(native(''))).filter(s=>/^Worker\..*\.cs$/.test(s));
+      const files=[worker,src,...[...related,'Host.Reconnect.cs','Isolation.cs','VendorGuard.cs',
+        'VendorTasks.cs','VendorLink.cs'].map(native)];
+      const common=['/nologo','/platform:x64','/optimize+','/target:exe','/main:RailLocal.Probe',
+        '/codepage:65001','/reference:System.Security.dll'];
+      for(const image of [exe,other]){
+        const service=image===other;
+        const options=service?['/define:RAIL_SERVICE','/reference:System.ServiceProcess.dll',
+          ...['Contract.cs','Approved.cs','GameTrust.cs'].map(n=>native('service/'+n))]:[];
+        await run(compiler,[...common,'/out:'+image,...options,...files],{windowsHide:true});
+        const answer=await run(image,service?['wrong-image']:[],{windowsHide:true});
+        assert.equal(answer.stdout.trim(),'verified');
+      }
+    } finally {
+      for(const file of [exe,other,src,worker])await unlink(file).catch(e=>{if(e.code!=='ENOENT')throw e;});
+      await rmdir(dir);
+    }
+  });
 
 test('profile guard precedes login, startup writes, game launch and UAC', async () => {
   const load = name => readFile(native(name),'utf8');

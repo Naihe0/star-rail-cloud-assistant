@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import codec from 'jpeg-js';
 import { decodeTrainingJpeg } from './decode-jpeg.mjs';
 import { createFrameReader, watchBattle } from './observe-game.mjs';
-import { createTabObserver, takeDecodedViewport } from './tab-observer.mjs';
+import { createTabObserver, takeDecodedViewport, copyViewportForReview, decodeReviewViewport } from './tab-observer.mjs';
 import { runDailyClaims } from './daily-claims.mjs';
 import { scanScreen, reviewJpeg, reviewRegions } from './screen-scan.mjs';
 
@@ -11,6 +11,42 @@ const scope = { sessionId: 'demo', cycleId: 'today' };
 const meta = { ...scope, auth: 'ready', blocker: 'none', coordinateSpace: 'tab-click', width: 100, height: 50 };
 const jpeg = (width, height) => codec.encode({ width, height, data: new Uint8Array(width * height * 4).fill(65) }).data;
 const blank = jpeg(100, 50);
+
+test('native review reuses a decode only for the exact capture, without sharing mutable pixels', async () => {
+  const a = Buffer.from(blank), b = Buffer.from(blank);
+  const verified = await decodeReviewViewport(copyViewportForReview(a));
+  const expected = verified.data[0];
+  verified.data[0] ^= 255;
+  assert.equal(takeDecodedViewport(b, b), undefined);
+  const original = takeDecodedViewport(a, Buffer.from(blank));
+  assert.equal(original.data[0], expected);
+  assert.equal(takeDecodedViewport(a, a), undefined);
+  const copy = copyViewportForReview(b);
+  await decodeReviewViewport(copy);
+  assert.equal(takeDecodedViewport(b, Buffer.from([0])), undefined);
+  assert.equal(takeDecodedViewport(b, b), undefined);
+  await decodeReviewViewport(copy);
+  assert.equal(takeDecodedViewport(b, b), undefined);
+});
+
+test('native observer validates new bytes, scope and auth even after the review decoded the JPEG', async () => {
+  const screenshot = Buffer.from(blank);
+  const tab = { getAXStateAndScreenshot: () => ({ screenshot }) };
+  const verified = await decodeReviewViewport(copyViewportForReview(screenshot));
+  const live = createTabObserver(tab, () => meta);
+  const frame = await live();
+  assert.equal(takeDecodedViewport(screenshot, screenshot), undefined);
+  assert.deepEqual(takeDecodedViewport(frame, frame.jpeg).data, verified.data);
+  await decodeReviewViewport(copyViewportForReview(screenshot));
+  screenshot[0] = 0;
+  await assert.rejects(live());
+  const blocked = createTabObserver(tab, () => ({ ...meta, auth: 'expired' }));
+  assert.equal((await blocked()).jpeg, undefined);
+  const copy = copyViewportForReview(blank);
+  await decodeReviewViewport(copy);
+  const invalid = createTabObserver({getAXStateAndScreenshot: () => ({screenshot:blank})}, () => ({...meta, width:200}));
+  await assert.rejects(invalid(), /画幅/);
+});
 
 test('only the original unmodified viewport can reuse its decode once', async () => {
   const screenshot = Buffer.from(blank);
